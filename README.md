@@ -634,6 +634,73 @@ arianet balance invoices [--status paid] [--page 2 --limit 20]
 arianet balance invoices get <number>         # Invoice with its line items
 ```
 
+### MCP server (AI tools)
+
+`arianet mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server on
+stdin/stdout. An MCP client (an AI assistant, an IDE, an agent) starts it and gets:
+
+- **one tool per operation of every Arianet API**: VPS (`api_*`, `vps_*`), Cloud (`cloud_*`),
+  dedicated servers (`baremetal_*`), hosting (`hosting_*`), SMS (`sms_*`), BaaS (`baas_*`),
+  wallet, invoices, SSH keys, firewalls and API tokens (`api_*`). The tools are generated from
+  the published OpenAPI descriptions (vendored in `specs/`), so a new endpoint becomes a tool
+  with the next release. `search_api` finds the right one by words;
+- **app tools**: `analyze` (detect the frontend, backend, Docker, migrations, mobile app and the
+  environment variable names in a directory), `plan` (map each part to Arianet products with the
+  real plans and an estimated monthly price; creates nothing), `deploy` (run the approved plan step
+  by step, write the app's BaaS config and `arianet.toml`), `status`, `logs`, `rollback`, and
+  `connect-git` (coming soon).
+
+It uses your CLI token (`arianet configure`, `ARIANET_TOKEN` or `--token`): the token's scopes
+decide what the client can do, and every call is in your activity log as that token.
+
+**Safety.** Read tools run at once. Anything that creates, changes or deletes something runs only
+after you confirm it, and anything that costs money (orders, plan changes, renewals, add-ons, SMS)
+first shows its price. A client that supports MCP *elicitation* asks you directly; with any other
+client the tool answers with the exact request (method, URL, body, price) and a one-time token,
+valid for 10 minutes and only for those exact arguments, that the assistant sends back after you
+say yes. Secrets in answers are redacted; a secret a create returns once (a root password, an S3
+key) is saved to a file only you can read (`~/.config/arianet/mcp-secrets/`) instead of being shown,
+and reveal endpoints show a key only with `reveal: true` after your confirmation. Long lists are cut
+to 50 items with a hint for the next page.
+
+Add it to an MCP client as a stdio server; most clients take a JSON entry like this:
+
+```json
+{
+  "mcpServers": {
+    "arianet": {
+      "command": "arianet",
+      "args": ["mcp"],
+      "env": { "ARIANET_TOKEN": "<an API token with the scopes you want to allow>" }
+    }
+  }
+}
+```
+
+Leave out `env` to use the token saved by `arianet configure`. Useful flags:
+
+```bash
+arianet mcp --products baas,cloud   # only these products' API tools (fewer tools for the model)
+arianet mcp --read-only             # only tools that change nothing
+arianet mcp --tools meta            # search_api / describe_api / call_api instead of ~500 tools
+arianet mcp --confirm token         # always the token flow, even with elicitation
+arianet mcp --dir ~/code/my-app     # where analyze/plan/deploy work (default: current directory)
+```
+
+A typical session: *"deploy this project to Arianet"*: the assistant calls `analyze`, then `plan`
+and shows you the plan with prices; after your yes it calls `deploy`, which asks again before each
+paid or changing step (create the BaaS project, create the site, upload the build, apply SQL
+migrations, create a server). `deploy` writes the project's endpoint and **anon key** into the
+frontend's env file (`.env.production.local` for Vite/Next, `.env` for Nuxt/Expo,
+`arianet_config.json` for Flutter) and never a service key; `arianet.toml` records what was
+created (no secrets) so `status`, `logs`, `rollback` and the next `deploy` find it.
+
+Maintainers: `scripts/refresh-specs.sh` fetches every product's `/v1/openapi.json` through the
+gateway and regenerates `internal/mcp/catalog/catalog.json` (`go generate ./internal/mcp/...`);
+with `ARIANET_GATEWAY_REPO=<arianet-api checkout>` it also re-reads the gateway's products,
+scopes and routes into `specs/gateway.json`. CI fails when an operation or a gateway product has
+no tool, and a weekly job reports when the published specs changed.
+
 ---
 
 ## Global Flags

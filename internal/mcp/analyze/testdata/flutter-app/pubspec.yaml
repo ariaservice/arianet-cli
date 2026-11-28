@@ -1,0 +1,6 @@
+name: shop_mobile
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  image_picker: ^1.0.0

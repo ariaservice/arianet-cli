@@ -436,12 +436,25 @@ arianet sms webhook get|set --url <url>|rotate-secret
 
 `arianet baas` manages Arianet BaaS projects through `<api-url>/baas/v1`. A project is a
 PostgreSQL database with a public endpoint (REST, auth, storage) and its keys; projects run in
-region `thr-1`. Token scopes: `baas:projects:read` (reads, including `migration list`, `db pull`,
-`db diff`, `gen types`, `advisors`), `baas:projects:manage` (create, rename, delete, pause, resume,
-plan, `domains`, `transfer`, `api-settings set`), `baas:keys:manage` (reveal and rotate keys,
-`env`), `baas:sql:execute` (`sql`, `db push`, `db pull --mark-applied`), `baas:storage:manage`
-(storage writes), `baas:auth-users:manage` (auth users create and delete), `baas:functions:manage`
-(functions deploy, delete, download and secrets changes).
+region `thr-1`. Every action of the BaaS console has a command (`arianet baas api` sends any other
+request). Token scopes: `baas:projects:read` (reads, including `migration list`, `db pull`,
+`db diff`, `gen types`, `advisors`, `logs`, `reports`), `baas:projects:manage` (create, rename,
+move, delete, pause, resume, plan, `domains`, `transfer`, `api-settings set`, auth settings,
+providers, hooks, secrets and templates, `db settings`/`ssl`/`network`, backups and restores),
+`baas:keys:manage` (reveal and rotate keys, `env`, `vault`, `db password reset`),
+`baas:sql:execute` (`sql`, `db push`, `db pull --mark-applied`, `tables`, the `db` objects,
+`db import`, `cron`, `queues`, `webhooks`, `snippets`), `baas:storage:manage` (storage writes,
+storage policies, S3 keys), `baas:auth-users:manage` (auth users changes, sessions, factors),
+`baas:functions:manage` (functions deploy, delete, download, source, invoke, config and secrets
+changes).
+
+Commands that destroy something (drop, delete, revoke, purge, disable...) ask first; `--yes`
+skips the question. Deleting a project, restoring a backup and resetting the database password
+need the project's ref typed with `--confirm`. Secrets are never printed unless you ask for them
+(`keys reveal`, `vault reveal`, `auth hooks set --generate-secret`) or the service shows a new one
+once (`storage s3-keys create`, `webhooks create`, `db password reset`); secret values are read
+from files (`--value-file`, `--secret-file`, `-` for standard input) so they stay out of your shell
+history.
 
 Run `arianet baas link` once in your app's directory: it writes `arianet/.baas/project.json`
 (project ID, ref, name, endpoint, region; no secret) and every command below that takes the
@@ -455,6 +468,7 @@ arianet baas projects list | get <id>
 arianet baas projects create --name shop --plan free [--region thr-1] [--wait]
 arianet baas projects rename <id> --name <name> | pause <id> | resume <id> | plan <id> <plan-code>
 arianet baas projects delete <id> --confirm <ref>        # the ref from "projects get"
+arianet baas projects move <id> --workspace 3 | actions <id> | connect <id> | pause-schedule <id>
 arianet baas actions list|get|wait
 
 # Link this directory to a project (then <id> can be left out)
@@ -469,6 +483,36 @@ arianet baas keys rotate <id>
 # SQL: one transaction, the rows of the last statement that returned rows
 arianet baas sql <id> "select * from todos limit 10"
 arianet baas sql <id> -f report.sql --read-only --json
+arianet baas snippets list|create|update|delete <id> ...   # saved SQL snippets
+
+# Tables (a table is schema.table; public when no schema is given)
+arianet baas tables list <id> [--schema app] | get <id> todos | schemas <id> | column-types <id>
+arianet baas tables create <id> --name todos --column id:bigint:pk:identity --column title:text:notnull \
+  --column done:boolean:default=false            # or --file table.json; RLS on unless --rls=false
+arianet baas tables alter <id> todos [--name tasks] [--comment ...] [--rls=false] | drop <id> todos [--cascade]
+arianet baas tables columns add|alter|drop <id> todos ...
+arianet baas tables constraints add|drop <id> todos ... | indexes list|create|drop <id> todos ...
+arianet baas tables rls enable|disable <id> todos | policies create|drop <id> todos ...
+arianet baas tables rows list <id> todos [--limit 20 --order id.desc --filter done.eq.false]
+arianet baas tables rows insert <id> todos --row '{"title":"milk"}' | update --key '{"id":1}' --set '{"done":true}' | delete --key '{"id":1}'
+
+# The database's objects and settings
+arianet baas db settings <id> | roles <id> | api-docs <id> | diagram <id> [--schema public]
+arianet baas db ssl enforce|allow-plain <id> | network <id> --allow 203.0.113.0/24 | --any
+arianet baas db password reset <id> --confirm <ref>     # the new password is shown once
+arianet baas db schemas list|create|drop <id> ... | extensions list|enable|disable <id> ...
+arianet baas db enums list|create|add-value|rename-value|drop <id> ...
+arianet baas db functions list|create|drop <id> ... | triggers list|create|enable|disable|drop <id> ...
+arianet baas db views list|create|preview|refresh|security|drop <id> ...
+arianet baas db api-schemas get|set <id> [--schema public,app]   # the schemas the REST API serves
+arianet baas db export <id> --table todos [--out todos.csv] | --query "select ..."
+arianet baas db import <id> todos todos.csv [--no-header --column title,done] | import-limits <id>
+
+# Backups, restore, reports
+arianet baas backups list|create <id> | download <id> <backup-id> [file.dump]
+arianet baas backups restore <id> <backup-id> --confirm <ref> [--wait]
+arianet baas backups pitr <id> --to 2026-11-28T09:30:00Z --confirm <ref> [--wait]
+arianet baas reports <id> [--range 1h|24h|7d|30d]
 
 # Migrations: *.sql files of arianet/migrations in name order, tracked in baas_cli.migrations
 arianet baas migration new create_todos                 # arianet/migrations/<UTC timestamp>_create_todos.sql
@@ -490,7 +534,28 @@ arianet baas storage ls <id> <bucket> [prefix]
 arianet baas storage upload <id> <bucket> ./me.png [users/42/me.png] [--upsert]
 arianet baas storage download <id> <bucket> users/42/me.png [local-file | -]
 arianet baas storage rm <id> <bucket> <path>...
-arianet baas auth users list|get|create|delete <id> ...
+arianet baas storage upload <id> <bucket> ./big.iso --resumable [--resume <upload-id>] [--chunk-size 16]
+arianet baas storage buckets get|update <id> <bucket> ... | ls <id> <bucket> --search me
+arianet baas storage copy|move <id> <bucket> <from> <to> [--to-bucket b] [--upsert]
+arianet baas storage sign <id> <bucket> <path> [--expires-in 600] | upload-url <id> <bucket> <path>
+arianet baas storage uploads status|cancel <id> <upload-id>
+arianet baas storage policies list|create|preview|drop <id> ...   # e.g. --template public_read --bucket avatars
+arianet baas storage s3-keys list|create|revoke <id> ...   # a new key's secret is shown once
+arianet baas auth users list|get|create|update|delete|send <id> ...
+arianet baas auth users sessions list|revoke|revoke-all <id> <user-id> ... | factors list|delete <id> <user-id> ...
+arianet baas auth settings get <id> [--section mfa] | set <id> [--site-url ...] [--mfa-totp-enroll] [--rate-emails-per-hour 30] ...
+arianet baas auth providers list <id> | set <id> google --enabled --client-id ... --secret-file f | disable <id> google
+arianet baas auth hooks list <id> | set <id> send_email --enabled --uri https://... [--generate-secret] | disable <id> <hook>
+arianet baas auth secrets set <id> smtp --value-file f | unset <id> smtp
+arianet baas auth templates list|get|set|preview|reset <id> <kind> ... | smtp test <id> --to me@example.com
+arianet baas auth audit <id> [--action login] | sms <id> [--phone 0912...]
+
+# Realtime, Cron jobs, queues, Database Webhooks, Vault
+arianet baas realtime info <id> | enable <id> todos [--old-records] | disable <id> todos
+arianet baas cron list|create|update|enable|disable|run|runs|delete|preview <id> ...
+arianet baas queues list|create|delete|messages|send|delete-message|purge <id> ...
+arianet baas webhooks list|get|create|update|delete|deliveries <id> ...
+arianet baas vault list|create|update|reveal|delete <id> ...   # create --value-file f
 
 # Edge functions: code in arianet/functions/<name>/index.ts, shared code in arianet/functions/_shared/
 arianet baas functions new hello-world
@@ -501,9 +566,13 @@ arianet baas functions download <id> <name> [--version 2] [--force]
 arianet baas functions secrets list <id>
 arianet baas functions secrets set <id> STRIPE_KEY=sk_live_123 [--env-file .env]
 arianet baas functions secrets unset <id> STRIPE_KEY
+arianet baas functions update <id> <name> --verify-jwt=false | invoke <id> <name> [--body '{}'] [--role service_role]
+arianet baas functions logs|stats|source <id> <name> ... | activate <id> <name> <version>   # rollback
+arianet baas functions config get|set <id> [--expose-service-key=false]
 
 # Logs and use
-arianet baas logs <id> [--source gateway|auth|storage|rest|sql] [--since 1h] [--status 5]
+arianet baas logs <id> [--source gateway|auth|storage|rest|sql|functions|realtime] [--since 1h] [--status 5] [--level error]
+arianet baas logs get <id> <log-id> | logs queries list|save|delete <id> ...
 arianet baas usage <id>
 
 # Advisors, custom domains, transfer, API settings

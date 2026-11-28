@@ -546,7 +546,7 @@ func TestBaaSHelpNamesTheFunctionsScope(t *testing.T) {
 	for _, c := range fn.Commands() {
 		names = append(names, c.Name())
 	}
-	if strings.Join(names, ",") != "delete,deploy,download,get,list,new,secrets,serve" {
+	if strings.Join(names, ",") != "activate,config,delete,deploy,download,get,invoke,list,logs,new,secrets,serve,source,stats,update" {
 		t.Errorf("subcommands %v", names)
 	}
 }

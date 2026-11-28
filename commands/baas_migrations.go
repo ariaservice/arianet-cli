@@ -295,8 +295,10 @@ a header comment. Write the SQL into it and apply it with arianet baas db push.`
 // ─── db push / pull / diff ───────────────────────────────────────────────────
 
 func (p *product) baasDBCmd() *cobra.Command {
-	cmd := &cobra.Command{Use: "db", Short: "Apply migration files, write the schema to a file, or compare both with the project"}
+	cmd := &cobra.Command{Use: "db", Aliases: []string{"database"},
+		Short: "Migrations (push, pull, diff) and the database: settings, schemas, extensions, enums, functions, triggers, views, import, export"}
 	cmd.AddCommand(p.baasDBPushCmd(), p.baasDBPullCmd(), p.baasDBDiffCmd())
+	cmd.AddCommand(p.baasDatabaseCmds()...)
 	return cmd
 }
 

@@ -454,6 +454,7 @@ Deploy, delete, download and secrets changes need the baas:functions:manage scop
 		p.baasFunctionsSecretsCmd(),
 		p.baasFunctionsServeCmd(dirOf),
 	)
+	cmd.AddCommand(p.baasFunctionsExtraCmds()...)
 	return cmd
 }
 

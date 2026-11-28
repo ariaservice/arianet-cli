@@ -457,7 +457,8 @@ providers, hooks, secrets and templates, `db settings`/`ssl`/`network`, backups 
 `baas:sql:execute` (`sql`, `db push`, `db pull --mark-applied`, `tables`, the `db` objects,
 `db import`, `cron`, `queues`, `webhooks`, `snippets`), `baas:storage:manage` (storage writes,
 storage policies, S3 keys), `baas:auth-users:manage` (auth users changes, sessions, factors),
-`baas:functions:manage` (functions deploy, delete, download, source, invoke, config and secrets
+`baas:sites:manage` (sites create, update, delete, deploy, rollback, deployments delete;
+`sites domains add` needs `baas:projects:manage`), `baas:functions:manage` (functions deploy, delete, download, source, invoke, config and secrets
 changes).
 
 Commands that destroy something (drop, delete, revoke, purge, disable...) ask first; `--yes`
@@ -582,6 +583,15 @@ arianet baas functions update <id> <name> --verify-jwt=false | invoke <id> <name
 arianet baas functions logs|stats|source <id> <name> ... | activate <id> <name> <version>   # rollback
 arianet baas functions config get|set <id> [--expose-service-key=false]
 
+# Sites: static and single-page sites at https://<site>.site.arianet.app and custom domains
+arianet baas sites list <id> | get <id> <site> | delete <id> <site>
+arianet baas sites create <id> --name shop [--spa-fallback] [--clean-urls] [--header '/assets/* Cache-Control: public, max-age=600'] [--redirect '/old/* /new 301']
+arianet baas sites update <id> <site> [--name store] [--clean-urls=false] [--clear-headers] [--clear-redirects] ...
+arianet baas sites deploy [<id>] ./dist --site shop [--create] [--no-promote]   # pack, upload, make live
+arianet baas sites deployments [<id>] [--site shop] | deployments get|delete [<id>] <deployment-id> [--site shop]
+arianet baas sites rollback [<id>] [<deployment-id>] --site shop   # default: the ready one before the live one
+arianet baas sites domains add [<id>] www.example.com --site shop
+
 # Logs and use
 arianet baas logs <id> [--source gateway|auth|storage|rest|sql|functions|realtime] [--since 1h] [--status 5] [--level error]
 arianet baas logs get <id> <log-id> | logs queries list|save|delete <id> ...
@@ -624,6 +634,18 @@ by default needs a project JWT (`--no-verify-jwt` for webhooks). Functions get
 `ARIANET_BAAS_URL`, `ARIANET_BAAS_ANON_KEY`, `ARIANET_BAAS_DB_URL` and the project's secrets as
 environment variables. Limits (number of functions, bundle size, invocations a month) come
 from the plan and are shown by `functions list`.
+
+`sites deploy` packs the directory's regular files into a tar.gz at their relative paths
+(symbolic links and other special files are skipped with a warning; `.git`, `.DS_Store` and the
+paths listed in `.arianetignore` — one glob a line, `#` comments, `dir/` for directories only,
+`/path` from the directory's root — are left out), refuses it before uploading when it has more
+files or bytes than the plan allows a deployment, sends it straight to the deployment's upload
+URL (keyless: the token is in the URL; a progress bar on a terminal), finalizes it and prints
+the site's URL. `--no-promote` leaves the deployment ready but not live; `rollback` (also
+`promote`) makes an earlier ready deployment live at once. Every deployment is kept unchanged
+(the 10 newest besides the live one); the live one cannot be deleted. In a linked directory a
+single number given to `rollback` is the deployment ID. Token scope: `baas:sites:manage` for
+every change but `sites domains add` (`baas:projects:manage`, like `domains add`).
 
 ### Balance & Invoices
 

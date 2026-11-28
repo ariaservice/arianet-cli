@@ -1,0 +1,17 @@
+{
+ "legacy": [
+  {"method": "GET", "path": "/balance", "scope": "balance:read"},
+  {"method": "POST", "path": "/servers", "scope": "servers:write", "create": true}
+ ],
+ "services": [
+  {
+   "key": "shop",
+   "grants": [
+    {"scope": "shop:read", "actions": ["shop:view"]},
+    {"scope": "shop:write", "actions": ["shop:view", "shop:manage", "shop:keys"]}
+   ],
+   "public_paths": ["/openapi.json"],
+   "create_paths": ["/items"]
+  }
+ ]
+}

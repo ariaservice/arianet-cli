@@ -1,0 +1,27 @@
+openapi: 3.0.3
+info: {title: Legacy API, version: 1.0.0}
+paths:
+  /balance:
+    get:
+      operationId: getBalance
+      summary: Wallet balance
+      responses:
+        200: {description: OK}
+  /servers:
+    post:
+      operationId: createServer
+      summary: Create a server
+      parameters:
+        - {name: Idempotency-Key, in: header, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id]
+              properties:
+                plan_id: {type: integer}
+                hostname: {type: string, nullable: true}
+      responses:
+        202: {description: Accepted}

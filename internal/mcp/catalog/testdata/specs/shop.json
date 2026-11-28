@@ -1,0 +1,45 @@
+{
+ "openapi": "3.1.0",
+ "info": {"title": "Shop API", "version": "1.0.0"},
+ "components": {
+  "schemas": {
+   "Item": {"type": "object", "properties": {"id": {"type": "integer", "readOnly": true}, "name": {"type": "string", "example": "x"}, "child": {"$ref": "#/components/schemas/Item"}}, "required": ["id", "name"]}
+  },
+  "parameters": {"ID": {"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}, "description": "Item id."}}
+ },
+ "paths": {
+  "/openapi.json": {"get": {"operationId": "getOpenAPI", "responses": {"200": {"description": "OK"}}}},
+  "/items": {
+   "get": {"operationId": "listItems", "summary": "List items", "x-permission": "shop:view",
+    "parameters": [{"name": "page", "in": "query", "schema": {"type": "integer"}}, {"name": "body", "in": "query", "schema": {"type": "string"}}],
+    "responses": {"200": {"description": "OK"}}},
+   "post": {"operationId": "createItem", "summary": "Create an item", "x-permission": "shop:manage",
+    "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Item"}}}},
+    "responses": {"201": {"description": "Created"}}}
+  },
+  "/quote": {"post": {"operationId": "quote", "summary": "Price an item", "x-permission": "shop:view",
+    "requestBody": {"content": {"application/json": {"schema": {"type": "object"}}}}, "responses": {"200": {"description": "OK"}}}},
+  "/items/{id}": {
+   "parameters": [{"$ref": "#/components/parameters/ID"}],
+   "delete": {"operationId": "deleteItem", "summary": "Delete an item", "x-permission": "shop:manage", "responses": {"204": {"description": "Gone"}}}
+  },
+  "/items/{id}/actions/{op}": {"post": {"operationId": "itemAction", "summary": "Run an action", "x-permission": "shop:manage",
+    "parameters": [{"$ref": "#/components/parameters/ID"}, {"name": "op", "in": "path", "required": true, "schema": {"type": "string"}}],
+    "responses": {"200": {"description": "OK"}}}},
+  "/items/{id}/keys/reveal": {"post": {"operationId": "revealItemKey", "summary": "Show the item's key", "x-permission": "shop:keys",
+    "parameters": [{"$ref": "#/components/parameters/ID"}], "responses": {"200": {"description": "OK"}}}},
+  "/items/{id}/plan": {"put": {"operationId": "changeItemPlan", "summary": "Move to another plan", "x-permission": "shop:manage",
+    "parameters": [{"$ref": "#/components/parameters/ID"}],
+    "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"plan": {"type": "string"}}}}}},
+    "responses": {"200": {"description": "OK"}, "402": {"description": "Insufficient balance"}}}},
+  "/plans": {"get": {"operationId": "listPlans", "summary": "Plans", "responses": {"200": {"description": "OK"}}}},
+  "/notes": {"post": {"summary": "Add a note", "x-iam-action": "shop:manage",
+    "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"text": {"type": "string"}}}}}},
+    "responses": {"201": {"description": "OK"}}}},
+  "/events": {"get": {"operationId": "streamEvents", "summary": "Events", "x-permission": "shop:view", "responses": {"200": {"description": "OK", "content": {"text/event-stream": {}}}}}},
+  "/export": {"get": {"operationId": "exportItems", "summary": "Export", "x-permission": "shop:view", "responses": {"200": {"description": "OK", "content": {"application/zip": {}}}}}},
+  "/console/ws": {"get": {"operationId": "consoleSocket", "summary": "Console WebSocket", "responses": {"101": {"description": "Switching"}}}},
+  "/uploads": {"post": {"operationId": "uploadFile", "summary": "Upload a file", "x-permission": "shop:manage",
+    "requestBody": {"required": true, "content": {"application/octet-stream": {}}}, "responses": {"201": {"description": "OK"}}}}
+ }
+}

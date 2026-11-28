@@ -1,0 +1,422 @@
+{
+ "source": "arianet-api origin/main 223f988",
+ "legacy": [
+  {
+   "method": "DELETE",
+   "path": "/auth/logout"
+  },
+  {
+   "method": "GET",
+   "path": "/auth/me"
+  },
+  {
+   "method": "GET",
+   "path": "/auth/tokens",
+   "scope": "tokens:read"
+  },
+  {
+   "method": "DELETE",
+   "path": "/auth/tokens/{id}",
+   "scope": "tokens:write"
+  },
+  {
+   "method": "GET",
+   "path": "/balance",
+   "scope": "balance:read"
+  },
+  {
+   "method": "GET",
+   "path": "/balance/transactions",
+   "scope": "balance:read"
+  },
+  {
+   "method": "GET",
+   "path": "/firewalls",
+   "scope": "firewalls:read"
+  },
+  {
+   "method": "POST",
+   "path": "/firewalls",
+   "scope": "firewalls:write"
+  },
+  {
+   "method": "DELETE",
+   "path": "/firewalls/{id}",
+   "scope": "firewalls:write"
+  },
+  {
+   "method": "GET",
+   "path": "/firewalls/{id}",
+   "scope": "firewalls:read"
+  },
+  {
+   "method": "PUT",
+   "path": "/firewalls/{id}",
+   "scope": "firewalls:write"
+  },
+  {
+   "method": "POST",
+   "path": "/firewalls/{id}/attach",
+   "scope": "firewalls:write"
+  },
+  {
+   "method": "POST",
+   "path": "/firewalls/{id}/detach",
+   "scope": "firewalls:write"
+  },
+  {
+   "method": "POST",
+   "path": "/firewalls/{id}/rules",
+   "scope": "firewalls:write"
+  },
+  {
+   "method": "DELETE",
+   "path": "/firewalls/{id}/rules/{rule_id}",
+   "scope": "firewalls:write"
+  },
+  {
+   "method": "GET",
+   "path": "/invoices",
+   "scope": "invoices:read"
+  },
+  {
+   "method": "GET",
+   "path": "/invoices/{number}",
+   "scope": "invoices:read"
+  },
+  {
+   "method": "GET",
+   "path": "/os/datacenter/{datacenter_id}",
+   "scope": "os:read"
+  },
+  {
+   "method": "GET",
+   "path": "/plans/datacenter/{datacenter_id}",
+   "scope": "plans:read"
+  },
+  {
+   "method": "GET",
+   "path": "/plans/{id}",
+   "scope": "plans:read"
+  },
+  {
+   "method": "GET",
+   "path": "/regions",
+   "scope": "regions:read"
+  },
+  {
+   "method": "GET",
+   "path": "/servers",
+   "scope": "servers:read"
+  },
+  {
+   "method": "POST",
+   "path": "/servers",
+   "scope": "servers:write",
+   "create": true
+  },
+  {
+   "method": "DELETE",
+   "path": "/servers/{id}",
+   "scope": "servers:write"
+  },
+  {
+   "method": "GET",
+   "path": "/servers/{id}",
+   "scope": "servers:read"
+  },
+  {
+   "method": "GET",
+   "path": "/servers/{id}/actions",
+   "scope": "servers:read"
+  },
+  {
+   "method": "POST",
+   "path": "/servers/{id}/power-off",
+   "scope": "servers:write"
+  },
+  {
+   "method": "POST",
+   "path": "/servers/{id}/power-on",
+   "scope": "servers:write"
+  },
+  {
+   "method": "POST",
+   "path": "/servers/{id}/reinstall",
+   "scope": "servers:write"
+  },
+  {
+   "method": "POST",
+   "path": "/servers/{id}/rename",
+   "scope": "servers:write"
+  },
+  {
+   "method": "POST",
+   "path": "/servers/{id}/restart",
+   "scope": "servers:write"
+  },
+  {
+   "method": "GET",
+   "path": "/servers/{id}/status",
+   "scope": "servers:read"
+  },
+  {
+   "method": "POST",
+   "path": "/servers/{id}/toggle-protection",
+   "scope": "servers:write"
+  },
+  {
+   "method": "GET",
+   "path": "/ssh-keys",
+   "scope": "ssh-keys:read"
+  },
+  {
+   "method": "POST",
+   "path": "/ssh-keys",
+   "scope": "ssh-keys:write"
+  },
+  {
+   "method": "DELETE",
+   "path": "/ssh-keys/{id}",
+   "scope": "ssh-keys:write"
+  },
+  {
+   "method": "GET",
+   "path": "/ssh-keys/{id}",
+   "scope": "ssh-keys:read"
+  },
+  {
+   "method": "PUT",
+   "path": "/ssh-keys/{id}",
+   "scope": "ssh-keys:write"
+  }
+ ],
+ "services": [
+  {
+   "key": "cloud",
+   "grants": [
+    {
+     "scope": "cloud:servers:read",
+     "actions": [
+      "cloud:servers:read"
+     ]
+    },
+    {
+     "scope": "cloud:servers:write",
+     "actions": [
+      "cloud:servers:write"
+     ]
+    }
+   ],
+   "public_paths": [
+    "/openapi.json",
+    "/public/pricing"
+   ],
+   "create_paths": [
+    "/servers"
+   ]
+  },
+  {
+   "key": "hosting",
+   "grants": [
+    {
+     "scope": "hosting:accounts:read",
+     "actions": [
+      "hosting:view",
+      "hosting:dns:view",
+      "hosting:email:view",
+      "hosting:database:view"
+     ]
+    },
+    {
+     "scope": "hosting:accounts:write",
+     "actions": [
+      "hosting:view",
+      "hosting:manage",
+      "hosting:panel:access",
+      "hosting:dns:view",
+      "hosting:dns:manage",
+      "hosting:email:view",
+      "hosting:email:manage",
+      "hosting:database:view",
+      "hosting:database:manage",
+      "hosting:reseller:manage",
+      "hosting:php:manage",
+      "hosting:shell:manage",
+      "hosting:redis:manage",
+      "hosting:traffic:manage"
+     ]
+    }
+   ],
+   "public_paths": [
+    "/openapi.json"
+   ],
+   "create_paths": [
+    "/accounts"
+   ]
+  },
+  {
+   "key": "vps",
+   "grants": [
+    {
+     "scope": "vps:servers:read",
+     "actions": [
+      "vps:view"
+     ]
+    },
+    {
+     "scope": "vps:servers:write",
+     "actions": [
+      "vps:view",
+      "vps:manage",
+      "vps:power:manage",
+      "vps:console:access",
+      "vps:reinstall:manage",
+      "vps:resize:manage",
+      "vps:password:manage"
+     ]
+    }
+   ],
+   "public_paths": [
+    "/openapi.json"
+   ],
+   "create_paths": [
+    "/servers"
+   ]
+  },
+  {
+   "key": "baremetal",
+   "grants": [
+    {
+     "scope": "baremetal:servers:read",
+     "actions": [
+      "baremetal:view"
+     ]
+    },
+    {
+     "scope": "baremetal:servers:write",
+     "actions": [
+      "baremetal:view",
+      "baremetal:manage",
+      "baremetal:renew"
+     ]
+    }
+   ],
+   "public_paths": [
+    "/openapi.json"
+   ],
+   "create_paths": [
+    "/orders"
+   ]
+  },
+  {
+   "key": "sms",
+   "grants": [
+    {
+     "scope": "sms:messages:read",
+     "actions": [
+      "sms:messages:read",
+      "sms:reports:read"
+     ]
+    },
+    {
+     "scope": "sms:messages:write",
+     "actions": [
+      "sms:messages:read",
+      "sms:messages:send",
+      "sms:blocklist:write",
+      "sms:webhooks:write",
+      "sms:lines:request"
+     ]
+    },
+    {
+     "scope": "sms:lines:read",
+     "actions": [
+      "sms:lines:read"
+     ]
+    },
+    {
+     "scope": "sms:templates:read",
+     "actions": [
+      "sms:templates:read"
+     ]
+    },
+    {
+     "scope": "sms:templates:write",
+     "actions": [
+      "sms:templates:read",
+      "sms:templates:write"
+     ]
+    }
+   ],
+   "public_paths": [
+    "/openapi.json"
+   ]
+  },
+  {
+   "key": "baas",
+   "grants": [
+    {
+     "scope": "baas:projects:read",
+     "actions": [
+      "baas:view"
+     ]
+    },
+    {
+     "scope": "baas:projects:manage",
+     "actions": [
+      "baas:view",
+      "baas:projects:manage",
+      "baas:manage"
+     ]
+    },
+    {
+     "scope": "baas:keys:manage",
+     "actions": [
+      "baas:keys:manage"
+     ]
+    },
+    {
+     "scope": "baas:sql:execute",
+     "actions": [
+      "baas:sql:execute"
+     ]
+    },
+    {
+     "scope": "baas:storage:manage",
+     "actions": [
+      "baas:view",
+      "baas:storage:manage"
+     ]
+    },
+    {
+     "scope": "baas:auth-users:manage",
+     "actions": [
+      "baas:view",
+      "baas:auth-users:manage"
+     ]
+    },
+    {
+     "scope": "baas:functions:manage",
+     "actions": [
+      "baas:view",
+      "baas:functions:manage"
+     ]
+    },
+    {
+     "scope": "baas:sites:manage",
+     "actions": [
+      "baas:view",
+      "baas:sites:manage"
+     ]
+    }
+   ],
+   "public_paths": [
+    "/openapi.json"
+   ],
+   "create_paths": [
+    "/projects"
+   ]
+  }
+ ]
+}

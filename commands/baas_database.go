@@ -226,7 +226,7 @@ func (p *product) baasTablesCmd() *cobra.Command {
 				{"comment", "comment", "string", `column comment ("" removes it)`, false},
 			}}),
 		p.command(endpoint{use: "drop <project-id> <table> <column>", aliases: []string{"rm"}, short: "Drop a column and its data",
-			method: http.MethodDelete, path: "/projects/{0}/tables/{1}/columns/{2}", nargs: 3, tableArgs: []int{1},
+			example: "  arianet baas tables columns drop 12 todos notes --yes", method: http.MethodDelete, path: "/projects/{0}/tables/{1}/columns/{2}", nargs: 3, tableArgs: []int{1},
 			boolQuery: []queryFlag{{"cascade", "cascade", "also drop what depends on it"}},
 			confirm:   "Drop column {2} of {1} with its data?", done: "Column {2} dropped."}),
 	)
@@ -249,13 +249,13 @@ func (p *product) baasTablesCmd() *cobra.Command {
 				{"not-valid", "not_valid", "bool", "do not check the existing rows", false},
 			}}),
 		p.command(endpoint{use: "drop <project-id> <table> <constraint>", aliases: []string{"rm"}, short: "Drop a constraint",
-			method: http.MethodDelete, path: "/projects/{0}/tables/{1}/constraints/{2}", nargs: 3, tableArgs: []int{1},
+			example: "  arianet baas tables constraints drop 12 todos todos_owner_fkey --yes", method: http.MethodDelete, path: "/projects/{0}/tables/{1}/constraints/{2}", nargs: 3, tableArgs: []int{1},
 			boolQuery: []queryFlag{{"cascade", "cascade", "also drop what depends on it"}},
 			confirm:   "Drop constraint {2} of {1}?", done: "Constraint {2} dropped."}),
 	)
 
 	indexes := subgroup("indexes", "List, create or drop a table's indexes", []string{"index"},
-		p.command(endpoint{use: "list <project-id> <table>", aliases: []string{"ls"}, short: "List a table's indexes", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id> <table>", aliases: []string{"ls"}, short: "List a table's indexes", example: "  arianet baas tables indexes list 12 todos", method: http.MethodGet,
 			path: "/projects/{0}/tables/{1}/indexes", nargs: 2, tableArgs: []int{1}, cols: baasIndexCols}),
 		p.command(endpoint{use: "create <project-id> <table>", short: "Create an index", method: http.MethodPost,
 			path: "/projects/{0}/tables/{1}/indexes", nargs: 2, tableArgs: []int{1}, rawBody: true, done: "Index created on {1}.",
@@ -269,17 +269,17 @@ func (p *product) baasTablesCmd() *cobra.Command {
 				{"concurrently", "concurrently", "bool", "build without locking writes", false},
 			}}),
 		p.command(endpoint{use: "drop <project-id> <table> <index>", aliases: []string{"rm"}, short: "Drop an index",
-			method: http.MethodDelete, path: "/projects/{0}/tables/{1}/indexes/{2}", nargs: 3, tableArgs: []int{1},
+			example: "  arianet baas tables indexes drop 12 todos todos_owner_created_at_idx --concurrently --yes", method: http.MethodDelete, path: "/projects/{0}/tables/{1}/indexes/{2}", nargs: 3, tableArgs: []int{1},
 			boolQuery: []queryFlag{{"concurrently", "concurrently", "drop without locking writes"}},
 			confirm:   "Drop index {2} of {1}?", done: "Index {2} dropped."}),
 	)
 
 	rls := subgroup("rls", "Turn a table's row level security on or off", nil,
 		p.command(endpoint{use: "enable <project-id> <table>", aliases: []string{"on"}, short: "Turn row level security on",
-			method: http.MethodPut, path: "/projects/{0}/tables/{1}/rls", nargs: 2, tableArgs: []int{1}, fixed: map[string]any{"enabled": true},
+			example: "  arianet baas tables rls enable 12 todos", method: http.MethodPut, path: "/projects/{0}/tables/{1}/rls", nargs: 2, tableArgs: []int{1}, fixed: map[string]any{"enabled": true},
 			body: []bodyFlag{{"force", "force", "bool", "also for the table's owner", false}}, done: "Row level security of {1} is on."}),
 		p.command(endpoint{use: "disable <project-id> <table>", aliases: []string{"off"}, short: "Turn row level security off (every role reads everything it is granted)",
-			method: http.MethodPut, path: "/projects/{0}/tables/{1}/rls", nargs: 2, tableArgs: []int{1}, fixed: map[string]any{"enabled": false},
+			example: "  arianet baas tables rls disable 12 todos --yes", method: http.MethodPut, path: "/projects/{0}/tables/{1}/rls", nargs: 2, tableArgs: []int{1}, fixed: map[string]any{"enabled": false},
 			confirm: "Turn row level security of {1} off? Its policies stop applying.", done: "Row level security of {1} is off."}),
 	)
 
@@ -297,7 +297,7 @@ func (p *product) baasTablesCmd() *cobra.Command {
 				{"with-check", "with_check", "string", "WITH CHECK expression", false},
 			}}),
 		p.command(endpoint{use: "drop <project-id> <table> <policy>", aliases: []string{"rm"}, short: "Drop a policy",
-			method: http.MethodDelete, path: "/projects/{0}/tables/{1}/policies/{2}", nargs: 3, tableArgs: []int{1},
+			example: "  arianet baas tables policies drop 12 todos 'owners read' --yes", method: http.MethodDelete, path: "/projects/{0}/tables/{1}/policies/{2}", nargs: 3, tableArgs: []int{1},
 			confirm: "Drop policy {2} of {1}?", done: "Policy {2} dropped."}),
 	)
 
@@ -326,10 +326,10 @@ func (p *product) baasTablesCmd() *cobra.Command {
 	)
 
 	return subgroup("tables", "Create, change and drop tables, their columns, indexes, policies and rows", []string{"table"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's tables and views", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's tables and views", example: "  arianet baas tables list 12\n  arianet baas tables list 12 --schema app", method: http.MethodGet,
 			path: "/projects/{0}/tables", nargs: 1, cols: baasTableListCols, query: []queryFlag{{"schema", "schema", "schema (default public)"}}}),
 		p.command(endpoint{use: "get <project-id> <table>", aliases: []string{"show"}, short: "Show a table: columns, constraints, indexes, policies, triggers",
-			method: http.MethodGet, path: "/projects/{0}/tables/{1}", nargs: 2, tableArgs: []int{1}, render: renderTableDetail}),
+			example: "  arianet baas tables get 12 todos\n  arianet baas tables get 12 app.orders -o json", method: http.MethodGet, path: "/projects/{0}/tables/{1}", nargs: 2, tableArgs: []int{1}, render: renderTableDetail}),
 		create,
 		p.command(endpoint{use: "alter <project-id> <table>", short: "Change a table's comment, row level security or name", method: http.MethodPatch,
 			path: "/projects/{0}/tables/{1}", nargs: 2, tableArgs: []int{1}, done: "Table {1} changed.",
@@ -340,13 +340,13 @@ func (p *product) baasTablesCmd() *cobra.Command {
 				{"rls", "rls_enabled", "bool", "row level security on or off", false},
 			}}),
 		p.command(endpoint{use: "drop <project-id> <table>", aliases: []string{"rm", "delete"}, short: "Drop a table and its data",
-			method: http.MethodDelete, path: "/projects/{0}/tables/{1}", nargs: 2, tableArgs: []int{1},
+			example: "  arianet baas tables drop 12 todos --yes\n  arianet baas tables drop 12 app.orders --cascade --yes", method: http.MethodDelete, path: "/projects/{0}/tables/{1}", nargs: 2, tableArgs: []int{1},
 			boolQuery: []queryFlag{{"cascade", "cascade", "also drop what depends on it"}},
 			confirm:   "Drop table {1} with all its rows?", done: "Table {1} dropped."}),
 		columns, constraints, indexes, rls, policies, rows,
-		p.command(endpoint{use: "schemas <project-id>", short: "List the schemas tables can be in", method: http.MethodGet,
+		p.command(endpoint{use: "schemas <project-id>", short: "List the schemas tables can be in", example: "  arianet baas tables schemas 12", method: http.MethodGet,
 			path: "/projects/{0}/schemas", nargs: 1, cols: cols("Name", "name", "Yours", "owned", "Platform", "platform")}),
-		p.command(endpoint{use: "column-types <project-id>", short: "List your enum types, for a column's type", method: http.MethodGet,
+		p.command(endpoint{use: "column-types <project-id>", short: "List your enum types, for a column's type", example: "  arianet baas tables column-types 12", method: http.MethodGet,
 			path: "/projects/{0}/column-types", nargs: 1, render: func(p *printer.Printer, obj map[string]any) {
 				data, _ := obj["data"].(map[string]any)
 				printSubtable(p, "Enum types", data["enums"], cols("Schema", "schema", "Name", "name", "Values", "values"))
@@ -386,12 +386,12 @@ func renderDatabaseSettings(p *printer.Printer, obj map[string]any) {
 
 func (p *product) baasDatabaseCmds() []*cobra.Command {
 	settings := p.command(endpoint{use: "settings <project-id>", short: "Show the connection strings, SSL, allowed networks, timeout and size",
-		method: http.MethodGet, path: "/projects/{0}/database/settings", nargs: 1, render: renderDatabaseSettings})
+		example: "  arianet baas db settings 12", method: http.MethodGet, path: "/projects/{0}/database/settings", nargs: 1, render: renderDatabaseSettings})
 
 	ssl := subgroup("ssl", "Require SSL on the external database endpoint, or allow plain connections", nil,
-		p.command(endpoint{use: "enforce <project-id>", aliases: []string{"on"}, short: "Refuse connections without SSL", method: http.MethodPut,
+		p.command(endpoint{use: "enforce <project-id>", aliases: []string{"on"}, short: "Refuse connections without SSL", example: "  arianet baas db ssl enforce 12", method: http.MethodPut,
 			path: "/projects/{0}/database/ssl", nargs: 1, fixed: map[string]any{"enforced": true}, done: "SSL is required for project #{0}."}),
-		p.command(endpoint{use: "allow-plain <project-id>", aliases: []string{"off"}, short: "Accept connections without SSL too", method: http.MethodPut,
+		p.command(endpoint{use: "allow-plain <project-id>", aliases: []string{"off"}, short: "Accept connections without SSL too", example: "  arianet baas db ssl allow-plain 12 --yes", method: http.MethodPut,
 			path: "/projects/{0}/database/ssl", nargs: 1, fixed: map[string]any{"enforced": false},
 			confirm: "Accept unencrypted database connections to project #{0}?", done: "SSL is optional for project #{0}."}),
 	)
@@ -429,7 +429,7 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 
 	schemas := subgroup("schemas", "List, create or drop schemas", []string{"schema"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the schemas with counts, and which the REST API serves",
-			method: http.MethodGet, path: "/projects/{0}/database/schemas", nargs: 1,
+			example: "  arianet baas db schemas list 12", method: http.MethodGet, path: "/projects/{0}/database/schemas", nargs: 1,
 			cols: cols("Name", "name", "Owner", "owner", "Yours", "owned", "Protected", "protected", "Served by API", "exposed",
 				"API usage", "api_usage", "Tables", "tables", "Views", "views", "Functions", "functions", "Comment", "comment")}),
 		p.command(endpoint{use: "create <project-id> <name>", short: "Create a schema. " + baasSQLDDLNote, method: http.MethodPost,
@@ -441,26 +441,26 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 			},
 			prepare: argField(1, "name")}),
 		p.command(endpoint{use: "drop <project-id> <schema>", aliases: []string{"rm"}, short: "Drop a schema (public and the platform's are protected)",
-			method: http.MethodDelete, path: "/projects/{0}/database/schemas/{1}", nargs: 2,
+			example: "  arianet baas db schemas drop 12 app --cascade --yes", method: http.MethodDelete, path: "/projects/{0}/database/schemas/{1}", nargs: 2,
 			boolQuery: []queryFlag{{"cascade", "cascade", "also drop every object in it"}},
 			confirm:   "Drop schema {1}?", done: "Schema {1} dropped."}),
 	)
 
 	extensions := subgroup("extensions", "List, enable or disable PostgreSQL extensions", []string{"extension", "ext"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the extensions on offer and their state",
-			method: http.MethodGet, path: "/projects/{0}/database/extensions", nargs: 1,
+			example: "  arianet baas db extensions list 12", method: http.MethodGet, path: "/projects/{0}/database/extensions", nargs: 1,
 			cols: cols("Name", "name", "Enabled", "enabled", "Version", "installed_version", "Default version", "default_version",
 				"Schema", "schema", "Category", "category", "Description", "description")}),
-		p.command(endpoint{use: "enable <project-id> <name>", short: "Enable an extension (into the extensions schema)", method: http.MethodPost,
+		p.command(endpoint{use: "enable <project-id> <name>", short: "Enable an extension (into the extensions schema)", example: "  arianet baas db extensions enable 12 pg_trgm", method: http.MethodPost,
 			path: "/projects/{0}/database/extensions/{1}/enable", nargs: 2, done: "Extension {1} enabled."}),
-		p.command(endpoint{use: "disable <project-id> <name>", short: "Disable an extension", method: http.MethodPost,
+		p.command(endpoint{use: "disable <project-id> <name>", short: "Disable an extension", example: "  arianet baas db extensions disable 12 pg_trgm --yes", method: http.MethodPost,
 			path: "/projects/{0}/database/extensions/{1}/disable", nargs: 2,
 			boolQuery: []queryFlag{{"cascade", "cascade", "also drop what depends on it"}},
 			confirm:   "Disable extension {1}? What uses it stops working.", done: "Extension {1} disabled."}),
 	)
 
 	enums := subgroup("enums", "List, create, change or drop enumerated types", []string{"enum"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's enumerated types", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's enumerated types", example: "  arianet baas db enums list 12 --schema public", method: http.MethodGet,
 			path: "/projects/{0}/database/enums", nargs: 1, query: []queryFlag{{"schema", "schema", "schema (default public)"}},
 			cols: cols("Schema", "schema", "Name", "name", "Values", "values", "Yours", "owned", "Comment", "comment")}),
 		p.command(endpoint{use: "create <project-id> <name>", short: "Create an enumerated type", method: http.MethodPost,
@@ -473,16 +473,16 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 			},
 			prepare: argField(1, "name")}),
 		p.command(endpoint{use: "add-value <project-id> <type> <value>", short: "Add a value (at the end, or --before / --after another)",
-			method: http.MethodPost, path: "/projects/{0}/database/enums/{1}/values", nargs: 3, tableArgs: []int{1}, done: "Value added to {1}.",
+			example: "  arianet baas db enums add-value 12 status review --after draft", method: http.MethodPost, path: "/projects/{0}/database/enums/{1}/values", nargs: 3, tableArgs: []int{1}, done: "Value added to {1}.",
 			body: []bodyFlag{
 				{"before", "before", "string", "put it before this value", false},
 				{"after", "after", "string", "put it after this value", false},
 			},
 			prepare: argField(2, "value")}),
-		p.command(endpoint{use: "rename-value <project-id> <type> <value> <new-name>", short: "Rename a value", method: http.MethodPut,
+		p.command(endpoint{use: "rename-value <project-id> <type> <value> <new-name>", short: "Rename a value", example: "  arianet baas db enums rename-value 12 status archived retired", method: http.MethodPut,
 			path: "/projects/{0}/database/enums/{1}/values/{2}", nargs: 4, tableArgs: []int{1}, done: "Value {2} of {1} renamed to {3}.",
 			prepare: argField(3, "name")}),
-		p.command(endpoint{use: "drop <project-id> <type>", aliases: []string{"rm"}, short: "Drop an enumerated type", method: http.MethodDelete,
+		p.command(endpoint{use: "drop <project-id> <type>", aliases: []string{"rm"}, short: "Drop an enumerated type", example: "  arianet baas db enums drop 12 status --yes", method: http.MethodDelete,
 			path: "/projects/{0}/database/enums/{1}", nargs: 2, tableArgs: []int{1},
 			boolQuery: []queryFlag{{"cascade", "cascade", "also drop the columns that use it"}},
 			confirm:   "Drop type {1}?", done: "Type {1} dropped."}),
@@ -514,19 +514,19 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 	fnCreate.Flags().StringArrayVar(&fnArgs, "arg", nil, "an argument as [name]:type[:in|out|inout|variadic][:default=<expression>] (repeatable)")
 	fnCreate.Flags().StringVar(&fnBodyFile, "body-file", "", "read the function body from this file (- for standard input)")
 	functions := subgroup("functions", "List, create or drop SQL functions (callable at /rest/v1/rpc/<name>)", []string{"function", "fn"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's functions", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's functions", example: "  arianet baas db functions list 12 --schema public", method: http.MethodGet,
 			path: "/projects/{0}/database/functions", nargs: 1, query: []queryFlag{{"schema", "schema", "schema (default public)"}},
 			cols: cols("OID", "oid", "Schema", "schema", "Name", "name", "Kind", "kind", "Arguments", "arguments", "Returns", "returns",
 				"Language", "language", "Security definer", "security_definer", "Volatility", "volatility", "API may call", "api_execute")}),
 		fnCreate,
 		p.command(endpoint{use: "drop <project-id> <oid>", aliases: []string{"rm"}, short: "Drop a function, named by its OID (db functions list)",
-			method: http.MethodDelete, path: "/projects/{0}/database/functions/{1}", nargs: 2,
+			example: "  arianet baas db functions drop 12 16842 --yes", method: http.MethodDelete, path: "/projects/{0}/database/functions/{1}", nargs: 2,
 			boolQuery: []queryFlag{{"cascade", "cascade", "also drop what depends on it"}},
 			confirm:   "Drop function #{1}?", done: "Function #{1} dropped."}),
 	)
 
 	triggers := subgroup("triggers", "List, create, enable, disable or drop triggers", []string{"trigger"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the triggers on a schema's tables", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the triggers on a schema's tables", example: "  arianet baas db triggers list 12 --schema public", method: http.MethodGet,
 			path: "/projects/{0}/database/triggers", nargs: 1, query: []queryFlag{{"schema", "schema", "schema (default public)"}},
 			cols: cols("Schema", "schema", "Table", "table", "Name", "name", "Enabled", "enabled", "Timing", "timing", "Events", "events",
 				"Orientation", "orientation", "Function", "function_name")}),
@@ -547,19 +547,19 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 				body["name"] = args[2]
 				return body, nil
 			}}),
-		p.command(endpoint{use: "enable <project-id> <table> <trigger>", short: "Enable a trigger", method: http.MethodPut,
+		p.command(endpoint{use: "enable <project-id> <table> <trigger>", short: "Enable a trigger", example: "  arianet baas db triggers enable 12 todos set_updated", method: http.MethodPut,
 			path: "/projects/{0}/database/triggers/{1}/{2}", nargs: 3, tableArgs: []int{1}, fixed: map[string]any{"enabled": true},
 			done: "Trigger {2} on {1} enabled."}),
-		p.command(endpoint{use: "disable <project-id> <table> <trigger>", short: "Disable a trigger", method: http.MethodPut,
+		p.command(endpoint{use: "disable <project-id> <table> <trigger>", short: "Disable a trigger", example: "  arianet baas db triggers disable 12 todos set_updated", method: http.MethodPut,
 			path: "/projects/{0}/database/triggers/{1}/{2}", nargs: 3, tableArgs: []int{1}, fixed: map[string]any{"enabled": false},
 			done: "Trigger {2} on {1} disabled."}),
-		p.command(endpoint{use: "drop <project-id> <table> <trigger>", aliases: []string{"rm"}, short: "Drop a trigger", method: http.MethodDelete,
+		p.command(endpoint{use: "drop <project-id> <table> <trigger>", aliases: []string{"rm"}, short: "Drop a trigger", example: "  arianet baas db triggers drop 12 todos set_updated --yes", method: http.MethodDelete,
 			path: "/projects/{0}/database/triggers/{1}/{2}", nargs: 3, tableArgs: []int{1},
 			confirm: "Drop trigger {2} on {1}?", done: "Trigger {2} dropped."}),
 	)
 
 	views := subgroup("views", "List, create, refresh or drop views and materialized views", []string{"view"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's views", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List a schema's views", example: "  arianet baas db views list 12 --schema public", method: http.MethodGet,
 			path: "/projects/{0}/database/views", nargs: 1, query: []queryFlag{{"schema", "schema", "schema (default public)"}},
 			cols: cols("Schema", "schema", "Name", "name", "Kind", "kind", "Security invoker", "security_invoker", "Populated", "populated",
 				"Columns", "columns", "Size", "size_bytes", "Comment", "comment")}),
@@ -577,14 +577,14 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 			},
 			prepare: argField(1, "name")}),
 		p.baasViewPreviewCmd(),
-		p.command(endpoint{use: "refresh <project-id> <view>", short: "Refresh a materialized view", method: http.MethodPost,
+		p.command(endpoint{use: "refresh <project-id> <view>", short: "Refresh a materialized view", example: "  arianet baas db views refresh 12 daily_totals --concurrently", method: http.MethodPost,
 			path: "/projects/{0}/database/views/{1}/refresh", nargs: 2, tableArgs: []int{1}, done: "View {1} refreshed.",
 			body: []bodyFlag{{"concurrently", "concurrently", "bool", "stay readable meanwhile (needs a unique index)", false}}}),
 		p.command(endpoint{use: "security <project-id> <view>", short: "Turn a view's security_invoker on or off", method: http.MethodPut,
 			path: "/projects/{0}/database/views/{1}/security", nargs: 2, tableArgs: []int{1}, done: "Security of view {1} changed.",
 			example: "  arianet baas db views security 12 open_todos --invoker=true",
 			body:    []bodyFlag{{"invoker", "security_invoker", "bool", "check the caller's rights", true}}}),
-		p.command(endpoint{use: "drop <project-id> <view>", aliases: []string{"rm"}, short: "Drop a view", method: http.MethodDelete,
+		p.command(endpoint{use: "drop <project-id> <view>", aliases: []string{"rm"}, short: "Drop a view", example: "  arianet baas db views drop 12 open_todos --yes\n  arianet baas db views drop 12 daily_totals --materialized --yes", method: http.MethodDelete,
 			path: "/projects/{0}/database/views/{1}", nargs: 2, tableArgs: []int{1},
 			boolQuery: []queryFlag{{"materialized", "materialized", "it is a materialized view"}, {"cascade", "cascade", "also drop what depends on it"}},
 			confirm:   "Drop view {1}?", done: "View {1} dropped."}),
@@ -592,7 +592,7 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 
 	apiSchemas := subgroup("api-schemas", "Show or set the schemas the REST API serves", []string{"exposed-schemas"},
 		p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show the schemas the REST API serves (the default first)",
-			method: http.MethodGet, path: "/projects/{0}/database/api-settings", nargs: 1,
+			example: "  arianet baas db api-schemas get 12", method: http.MethodGet, path: "/projects/{0}/database/api-settings", nargs: 1,
 			cols: cols("Schemas", "exposed_schemas", "REST URL", "rest_url", "At most", "max_exposed_schemas")}),
 		p.command(endpoint{use: "set <project-id>", short: "Set the schemas the REST API serves (1-20, the default first); the REST runtime restarts",
 			method: http.MethodPut, path: "/projects/{0}/database/api-settings", nargs: 1, done: "Schemas served by the REST API of project #{0} updated.",
@@ -602,12 +602,12 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 
 	return []*cobra.Command{
 		settings, ssl, network, password, schemas, extensions, enums, functions, triggers, views, apiSchemas,
-		p.command(endpoint{use: "roles <project-id>", short: "List the API roles and your database roles", method: http.MethodGet,
+		p.command(endpoint{use: "roles <project-id>", short: "List the API roles and your database roles", example: "  arianet baas db roles 12", method: http.MethodGet,
 			path: "/projects/{0}/database/roles", nargs: 1,
 			cols: cols("Name", "name", "Purpose", "purpose", "Can log in", "can_login", "Bypasses RLS", "bypass_rls", "Member of", "member_of",
 				"Connection limit", "connection_limit", "Current", "current")}),
 		p.command(endpoint{use: "api-docs <project-id>", short: "Show the REST API reference: every table, view and function it serves (-o json for all of it)",
-			method: http.MethodGet, path: "/projects/{0}/database/api-docs", nargs: 1, render: func(p *printer.Printer, obj map[string]any) {
+			example: "  arianet baas db api-docs 12\n  arianet baas db api-docs 12 -o json > api.json", method: http.MethodGet, path: "/projects/{0}/database/api-docs", nargs: 1, render: func(p *printer.Printer, obj map[string]any) {
 				data, _ := obj["data"].(map[string]any)
 				printFields(p, data, cols("Endpoint", "endpoint", "REST URL", "rest_url"))
 				for _, s := range itemsOf(data["schemas"]) {
@@ -617,7 +617,7 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 				printer.Info("Add -o json for the columns, relations and examples.")
 			}}),
 		p.command(endpoint{use: "diagram <project-id>", short: "Show a schema's tables and foreign keys (-o json for the columns)",
-			method: http.MethodGet, path: "/projects/{0}/database/diagram", nargs: 1, query: []queryFlag{{"schema", "schema", "schema (default public)"}},
+			example: "  arianet baas db diagram 12 --schema public", method: http.MethodGet, path: "/projects/{0}/database/diagram", nargs: 1, query: []queryFlag{{"schema", "schema", "schema (default public)"}},
 			render: func(p *printer.Printer, obj map[string]any) {
 				data, _ := obj["data"].(map[string]any)
 				printSubtable(p, "Tables", data["tables"], cols("Schema", "schema", "Name", "name", "Kind", "kind", "Columns", "columns"))
@@ -627,7 +627,7 @@ func (p *product) baasDatabaseCmds() []*cobra.Command {
 		p.baasExportCmd(),
 		p.baasImportCmd(),
 		p.command(endpoint{use: "import-limits <project-id>", short: "Show how much one CSV import takes on the project's plan",
-			method: http.MethodGet, path: "/projects/{0}/database/import", nargs: 1, cols: cols("Max rows", "max_rows", "Max bytes", "max_bytes")}),
+			example: "  arianet baas db import-limits 12", method: http.MethodGet, path: "/projects/{0}/database/import", nargs: 1, cols: cols("Max rows", "max_rows", "Max bytes", "max_bytes")}),
 	}
 }
 

@@ -77,9 +77,9 @@ Projects run in region thr-1.`)
 	_ = cmd.PersistentFlags().MarkHidden("api-base")
 
 	projects := subgroup("projects", "Create and manage projects", []string{"project"},
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List your projects", method: http.MethodGet,
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List your projects", example: "  arianet baas projects list\n  arianet baas projects list -o json", method: http.MethodGet,
 			path: "/projects", cols: baasProjectCols}),
-		p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show one project", method: http.MethodGet,
+		p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show one project", example: "  arianet baas projects get 12", method: http.MethodGet,
 			path: "/projects/{0}", nargs: 1, cols: baasProjectCols}),
 		p.command(endpoint{use: "create", short: "Create a project (billed from the moment its database exists)", method: http.MethodPost,
 			path: "/projects", done: "Project created; it is being provisioned.",
@@ -89,38 +89,38 @@ Projects run in region thr-1.`)
 				{"plan", "plan", "string", "plan code (arianet baas plans)", true},
 				{"workspace", "workspace_id", "int", "workspace ID (optional)", false},
 			}}),
-		p.command(endpoint{use: "rename <project-id>", short: "Rename a project", method: http.MethodPatch, path: "/projects/{0}", nargs: 1,
+		p.command(endpoint{use: "rename <project-id>", short: "Rename a project", example: "  arianet baas projects rename 12 --name shop-staging", method: http.MethodPatch, path: "/projects/{0}", nargs: 1,
 			done: "Project #{0} renamed.", body: []bodyFlag{{"name", "name", "string", "new name", true}}}),
 		p.command(endpoint{use: "delete <project-id>", aliases: []string{"rm"}, short: "Delete a project and all its data", method: http.MethodPost,
 			path: "/projects/{0}/delete", nargs: 1, done: "Project #{0} is being deleted.",
 			example: "  arianet baas projects delete 12 --confirm abcdefghij0123456789",
 			body:    []bodyFlag{{"confirm", "confirm", "string", "the project's ref, typed to confirm (arianet baas projects get)", true}}}),
-		p.command(endpoint{use: "pause <project-id>", short: "Pause a project: its database refuses connections, its data is kept", method: http.MethodPost,
+		p.command(endpoint{use: "pause <project-id>", short: "Pause a project: its database refuses connections, its data is kept", example: "  arianet baas projects pause 12 --wait", method: http.MethodPost,
 			path: "/projects/{0}/pause", nargs: 1, done: "Project #{0} is being paused."}),
-		p.command(endpoint{use: "resume <project-id>", short: "Resume a paused project", method: http.MethodPost,
+		p.command(endpoint{use: "resume <project-id>", short: "Resume a paused project", example: "  arianet baas projects resume 12 --wait", method: http.MethodPost,
 			path: "/projects/{0}/resume", nargs: 1, done: "Project #{0} is being resumed."}),
 		p.baasPlanCmd(),
 	)
 	projects.AddCommand(p.baasProjectExtraCmds()...)
 
 	keys := subgroup("keys", "Show, reveal and rotate a project's keys", []string{"key"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the project's keys (previews only)", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the project's keys (previews only)", example: "  arianet baas keys list 12", method: http.MethodGet,
 			path: "/projects/{0}/keys", nargs: 1, cols: baasKeyCols}),
 		p.command(endpoint{use: "reveal <project-id> <kind>", short: "Show one key (" + strings.Join(baasKeyKinds, ", ") + "); recorded in your activity log",
 			method: http.MethodPost, path: "/projects/{0}/keys/{1}/reveal", nargs: 2, done: "Key {1} of project #{0}:",
 			example: "  arianet baas keys reveal 12 anon\n  arianet baas keys reveal 12 database -o json"}),
 		p.command(endpoint{use: "rotate <project-id>", short: "Issue new anon and service keys; the previous ones keep working for the overlap",
-			method: http.MethodPost, path: "/projects/{0}/keys/rotate", nargs: 1,
+			example: "  arianet baas keys rotate 12 --wait", method: http.MethodPost, path: "/projects/{0}/keys/rotate", nargs: 1,
 			confirm: "Rotate the signing key of project #{0}? New anon and service keys are issued; the current ones are revoked after the overlap.",
 			done:    "Keys of project #{0} rotated."}),
 	)
 
-	userList := p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the project's users", method: http.MethodGet,
+	userList := p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the project's users", example: "  arianet baas auth users list 12 --search @example.com --per-page 50", method: http.MethodGet,
 		path: "/projects/{0}/auth/users", nargs: 1, cols: baasUserCols,
 		query: []queryFlag{{"search", "q", "search the email, phone or ID"}, {"page", "page", "page number"}, {"per-page", "per_page", "users per page (at most 200)"}}})
 	users := subgroup("users", "Manage the project's end users", []string{"user"},
 		userList,
-		p.command(endpoint{use: "get <project-id> <user-id>", aliases: []string{"show"}, short: "Show one user", method: http.MethodGet,
+		p.command(endpoint{use: "get <project-id> <user-id>", aliases: []string{"show"}, short: "Show one user", example: "  arianet baas auth users get 12 6f1c2a9e-4b7d-4e1a-9c3f-2d8b5a7e1f40", method: http.MethodGet,
 			path: "/projects/{0}/auth/users/{1}", nargs: 2}),
 		p.command(endpoint{use: "create <project-id>", short: "Create a user", method: http.MethodPost, path: "/projects/{0}/auth/users", nargs: 1,
 			done: "User created.", example: "  arianet baas auth users create 12 --email ana@example.com --password 'S3cret-pass' --email-confirm",
@@ -131,7 +131,7 @@ Projects run in region thr-1.`)
 				{"email-confirm", "email_confirm", "bool", "mark the email as confirmed", false},
 				{"phone-confirm", "phone_confirm", "bool", "mark the phone as confirmed", false},
 			}}),
-		p.command(endpoint{use: "delete <project-id> <user-id>", aliases: []string{"rm"}, short: "Delete a user", method: http.MethodDelete,
+		p.command(endpoint{use: "delete <project-id> <user-id>", aliases: []string{"rm"}, short: "Delete a user", example: "  arianet baas auth users delete 12 6f1c2a9e-4b7d-4e1a-9c3f-2d8b5a7e1f40 --yes", method: http.MethodDelete,
 			path: "/projects/{0}/auth/users/{1}", nargs: 2, confirm: "Delete user {1} of project #{0}?", done: "User {1} deleted."}),
 	)
 	users.AddCommand(p.baasAuthUserCmds()...)
@@ -139,7 +139,7 @@ Projects run in region thr-1.`)
 	auth.AddCommand(p.baasAuthConfigCmds()...)
 
 	cmd.AddCommand(
-		p.command(endpoint{use: "plans", short: "List the plans and their limits", method: http.MethodGet, path: "/plans",
+		p.command(endpoint{use: "plans", short: "List the plans and their limits", example: "  arianet baas plans\n  arianet baas plans -o json", method: http.MethodGet, path: "/plans",
 			cols: []col{{header: "Code", key: "code"}, {header: "Name", key: "name"}, {header: "Free", key: "free"},
 				{header: "Database bytes", key: "limits.db_bytes"}, {header: "Storage bytes", key: "limits.storage_bytes"},
 				{header: "Monthly users", key: "limits.mau"}, {header: "Projects", key: "limits.max_projects_per_account"}}}),
@@ -169,7 +169,7 @@ Projects run in region thr-1.`)
 		p.baasVaultCmd(),
 		p.baasBackupsCmd(),
 		p.baasReportsCmd(),
-		p.command(endpoint{use: "usage <project-id>", short: "Show this month's use against the plan", method: http.MethodGet,
+		p.command(endpoint{use: "usage <project-id>", short: "Show this month's use against the plan", example: "  arianet baas usage 12", method: http.MethodGet,
 			path: "/projects/{0}/usage", nargs: 1, render: renderBaaSUsage}),
 		p.actionsCmd(),
 		p.apiCmd(),
@@ -342,9 +342,9 @@ func (p *product) baasStorageCmd() *cobra.Command {
 				{"size-limit", "file_size_limit", "int", "largest object in bytes", false},
 				{"types", "allowed_mime_types", "strings", "allowed content types, e.g. image/png,image/jpeg", false},
 			}}),
-		p.command(endpoint{use: "delete <project-id> <bucket>", aliases: []string{"rm"}, short: "Delete an empty bucket", method: http.MethodDelete,
+		p.command(endpoint{use: "delete <project-id> <bucket>", aliases: []string{"rm"}, short: "Delete an empty bucket", example: "  arianet baas storage buckets delete 12 avatars --yes", method: http.MethodDelete,
 			path: "/projects/{0}/storage/buckets/{1}", nargs: 2, confirm: "Delete bucket {1}?", done: "Bucket {1} deleted."}),
-		p.command(endpoint{use: "empty <project-id> <bucket>", short: "Delete every object of a bucket", method: http.MethodPost,
+		p.command(endpoint{use: "empty <project-id> <bucket>", short: "Delete every object of a bucket", example: "  arianet baas storage buckets empty 12 avatars --yes", method: http.MethodPost,
 			path: "/projects/{0}/storage/buckets/{1}/empty", nargs: 2, confirm: "Delete every object in bucket {1}?", done: "Bucket {1} emptied."}),
 	)
 
@@ -356,6 +356,7 @@ func (p *product) baasStorageCmd() *cobra.Command {
 		Use:     "ls [project-id] <bucket> [prefix]",
 		Aliases: []string{"list"},
 		Short:   "List a folder of a bucket",
+		Example: "  arianet baas storage ls 12 avatars\n  arianet baas storage ls 12 avatars users/42/ --search .png",
 		Args:    projectArgsRange(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 1, 2)
@@ -469,6 +470,7 @@ func (p *product) baasStorageCmd() *cobra.Command {
 		Use:     "download [project-id] <bucket> <object-path> [local-file]",
 		Aliases: []string{"get"},
 		Short:   "Download an object (to the object's file name, or - for standard output)",
+		Example: "  arianet baas storage download 12 avatars users/42/me.png\n  arianet baas storage download 12 exports report.csv - | head",
 		Args:    projectArgsRange(2, 3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 2, 3)
@@ -522,6 +524,7 @@ func (p *product) baasStorageCmd() *cobra.Command {
 		Use:     "rm [project-id] <bucket> <object-path>...",
 		Aliases: []string{"delete"},
 		Short:   "Delete objects",
+		Example: "  arianet baas storage rm 12 avatars users/42/me.png users/42/old.png --yes",
 		Args:    projectArgsRange(2, -1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 2, -1)

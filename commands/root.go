@@ -126,6 +126,7 @@ func init() {
 		newBaaSCmd(),
 		newVersionCmd(),
 		newUpgradeCmd(),
+		newDocsCmd(),
 	)
 }
 

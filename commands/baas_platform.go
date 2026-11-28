@@ -235,13 +235,13 @@ func (p *product) domainChange(use, short, example, pathSuffix, done, bodyField 
 func (p *product) baasDomainsCmd() *cobra.Command {
 	return subgroup("domains", "Serve the project at your own hostname (paid plans)", []string{"domain"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the custom domains and the DNS records each needs",
-			method: http.MethodGet, path: "/projects/{0}/domains", nargs: 1, render: renderDomains}),
+			example: "  arianet baas domains list 12", method: http.MethodGet, path: "/projects/{0}/domains", nargs: 1, render: renderDomains}),
 		p.domainChange("add [project-id] <hostname>", "Add a custom domain; prints the CNAME and TXT records to create",
 			"  arianet baas domains add api.example.com", "", "Added %s (%s). Create these records, then run arianet baas domains check.", "hostname"),
 		p.domainChange("check [project-id] <domain-id>", "Check the DNS records now; once both are right the certificate is issued",
 			"  arianet baas domains check 7", "/check", "%s is %s.", ""),
 		p.command(endpoint{use: "remove <project-id> <domain-id>", aliases: []string{"rm", "delete"}, short: "Remove a custom domain",
-			method: http.MethodDelete, path: "/projects/{0}/domains/{1}", nargs: 2,
+			example: "  arianet baas domains remove 12 7 --yes", method: http.MethodDelete, path: "/projects/{0}/domains/{1}", nargs: 2,
 			confirm: "Remove custom domain #{1} of project #{0}? The project stops answering at it.", done: "Domain #{1} removed."}),
 	)
 }
@@ -261,15 +261,15 @@ func (p *product) baasTransferCmd() *cobra.Command {
 			{"confirm", "confirm", "string", "the project's ref, typed to confirm", true},
 		}})
 	cmd.AddCommand(
-		p.command(endpoint{use: "status <project-id>", short: "Show the project's pending transfer", method: http.MethodGet,
+		p.command(endpoint{use: "status <project-id>", short: "Show the project's pending transfer", example: "  arianet baas transfer status 12", method: http.MethodGet,
 			path: "/projects/{0}/transfer", nargs: 1, cols: baasTransferCols}),
-		p.command(endpoint{use: "cancel <project-id>", short: "Cancel the project's pending transfer", method: http.MethodDelete,
+		p.command(endpoint{use: "cancel <project-id>", short: "Cancel the project's pending transfer", example: "  arianet baas transfer cancel 12 --yes", method: http.MethodDelete,
 			path: "/projects/{0}/transfer", nargs: 1, confirm: "Cancel the pending transfer of project #{0}?", done: "Transfer of project #{0} cancelled."}),
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List pending transfers to or from your account", method: http.MethodGet,
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List pending transfers to or from your account", example: "  arianet baas transfer list\n  arianet baas transfer list --direction outgoing", method: http.MethodGet,
 			path: "/transfers", cols: baasTransferCols, query: []queryFlag{{"direction", "direction", "incoming or outgoing"}}}),
 		p.command(endpoint{use: "accept <transfer-id>", short: "Accept a transfer to your account (billed as a new project of its plan)",
-			method: http.MethodPost, path: "/transfers/{0}/accept", nargs: 1, done: "Transfer #{0} accepted; the project is now yours."}),
-		p.command(endpoint{use: "decline <transfer-id>", short: "Decline a transfer to your account", method: http.MethodPost,
+			example: "  arianet baas transfer accept 31 --wait", method: http.MethodPost, path: "/transfers/{0}/accept", nargs: 1, done: "Transfer #{0} accepted; the project is now yours."}),
+		p.command(endpoint{use: "decline <transfer-id>", short: "Decline a transfer to your account", example: "  arianet baas transfer decline 31", method: http.MethodPost,
 			path: "/transfers/{0}/decline", nargs: 1, done: "Transfer #{0} declined."}),
 	)
 	return cmd
@@ -282,7 +282,7 @@ func (p *product) baasAPISettingsCmd() *cobra.Command {
 		{header: "Max rows limit", key: "max_rows_limit"}, {header: "Default max rows", key: "defaults.max_rows"},
 		{header: "Default JWT expiry (s)", key: "defaults.jwt_expiry_seconds"}}
 	return subgroup("api-settings", "Show or change the REST row limit and the JWT expiry", []string{"api-setting"},
-		p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show the API settings", method: http.MethodGet,
+		p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show the API settings", example: "  arianet baas api-settings get 12", method: http.MethodGet,
 			path: "/projects/{0}/settings/api", nargs: 1, cols: cols}),
 		p.command(endpoint{use: "set <project-id>", short: "Change the API settings", method: http.MethodPut,
 			path: "/projects/{0}/settings/api", nargs: 1, done: "API settings of project #{0} updated.",

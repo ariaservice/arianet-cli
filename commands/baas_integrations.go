@@ -95,12 +95,12 @@ func renderRealtime(p *printer.Printer, obj map[string]any) {
 func (p *product) baasRealtimeCmd() *cobra.Command {
 	return subgroup("realtime", "The realtime endpoint and the tables whose changes it sends", nil,
 		p.command(endpoint{use: "info <project-id>", aliases: []string{"get", "show"}, short: "Show the realtime URLs, limits and the tables enabled",
-			method: http.MethodGet, path: "/projects/{0}/realtime", nargs: 1, render: renderRealtime}),
+			example: "  arianet baas realtime info 12", method: http.MethodGet, path: "/projects/{0}/realtime", nargs: 1, render: renderRealtime}),
 		p.command(endpoint{use: "enable <project-id> <table>", short: "Send a table's changes to realtime subscribers (Postgres Changes)",
-			method: http.MethodPut, path: "/projects/{0}/tables/{1}/realtime", nargs: 2, tableArgs: []int{1}, fixed: map[string]any{"enabled": true},
+			example: "  arianet baas realtime enable 12 todos --old-records", method: http.MethodPut, path: "/projects/{0}/tables/{1}/realtime", nargs: 2, tableArgs: []int{1}, fixed: map[string]any{"enabled": true},
 			body: []bodyFlag{{"old-records", "old_records", "bool", "include the old row in updates and deletes (REPLICA IDENTITY FULL)", false}},
 			done: "Realtime is on for {1}."}),
-		p.command(endpoint{use: "disable <project-id> <table>", short: "Stop sending a table's changes", method: http.MethodPut,
+		p.command(endpoint{use: "disable <project-id> <table>", short: "Stop sending a table's changes", example: "  arianet baas realtime disable 12 todos", method: http.MethodPut,
 			path: "/projects/{0}/tables/{1}/realtime", nargs: 2, tableArgs: []int{1}, fixed: map[string]any{"enabled": false},
 			done: "Realtime is off for {1}."}),
 	)
@@ -167,7 +167,7 @@ func (p *product) baasCronCmd() *cobra.Command {
 			return cronKind(args, body)
 		}}
 	return subgroup("cron", "Run SQL or call a URL on a schedule (Cron jobs)", []string{"crons"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the Cron jobs", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the Cron jobs", example: "  arianet baas cron list 12", method: http.MethodGet,
 			path: "/projects/{0}/cron/jobs", nargs: 1, cols: baasCronCols}),
 		p.command(create),
 		p.command(endpoint{use: "update <project-id> <job-id>", short: "Change a Cron job (the flags given; the rest stays)", method: http.MethodPut,
@@ -187,17 +187,17 @@ func (p *product) baasCronCmd() *cobra.Command {
 				}
 				return merged, nil
 			}}),
-		p.command(endpoint{use: "enable <project-id> <job-id>", short: "Turn a Cron job on", method: http.MethodPut,
+		p.command(endpoint{use: "enable <project-id> <job-id>", short: "Turn a Cron job on", example: "  arianet baas cron enable 12 3", method: http.MethodPut,
 			path: "/projects/{0}/cron/jobs/{1}/enabled", nargs: 2, fixed: map[string]any{"enabled": true}, done: "Cron job #{1} is on."}),
-		p.command(endpoint{use: "disable <project-id> <job-id>", short: "Turn a Cron job off", method: http.MethodPut,
+		p.command(endpoint{use: "disable <project-id> <job-id>", short: "Turn a Cron job off", example: "  arianet baas cron disable 12 3", method: http.MethodPut,
 			path: "/projects/{0}/cron/jobs/{1}/enabled", nargs: 2, fixed: map[string]any{"enabled": false}, done: "Cron job #{1} is off."}),
-		p.command(endpoint{use: "run <project-id> <job-id>", short: "Run a Cron job once, now", method: http.MethodPost,
+		p.command(endpoint{use: "run <project-id> <job-id>", short: "Run a Cron job once, now", example: "  arianet baas cron run 12 3", method: http.MethodPost,
 			path: "/projects/{0}/cron/jobs/{1}/run", nargs: 2, done: "Cron job #{1} started."}),
 		p.command(endpoint{use: "runs <project-id> <job-id>", aliases: []string{"history"}, short: "Show a Cron job's runs (7 days)",
-			method: http.MethodGet, path: "/projects/{0}/cron/jobs/{1}/runs", nargs: 2,
+			example: "  arianet baas cron runs 12 3 --limit 20", method: http.MethodGet, path: "/projects/{0}/cron/jobs/{1}/runs", nargs: 2,
 			query: []queryFlag{{"limit", "limit", "at most this many runs"}, {"before", "before", "the next page: runs before this ID"}},
 			cols:  cols("ID", "id", "Status", "status", "Trigger", "trigger", "Started", "started_at", "Finished", "finished_at", "ms", "duration_ms", "Message", "message")}),
-		p.command(endpoint{use: "delete <project-id> <job-id>", aliases: []string{"rm"}, short: "Delete a Cron job", method: http.MethodDelete,
+		p.command(endpoint{use: "delete <project-id> <job-id>", aliases: []string{"rm"}, short: "Delete a Cron job", example: "  arianet baas cron delete 12 3 --yes", method: http.MethodDelete,
 			path: "/projects/{0}/cron/jobs/{1}", nargs: 2, confirm: "Delete Cron job #{1} of project #{0}?", done: "Cron job #{1} deleted."}),
 		p.command(endpoint{use: "preview <project-id> <schedule>", short: "Check a schedule: its shortest interval and next five runs",
 			method: http.MethodPost, path: "/projects/{0}/cron/preview", nargs: 2, done: "Schedule {1}:", prepare: argField(1, "schedule"),
@@ -209,17 +209,17 @@ func (p *product) baasCronCmd() *cobra.Command {
 
 func (p *product) baasQueuesCmd() *cobra.Command {
 	return subgroup("queues", "Message queues in the database", []string{"queue"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the queues", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the queues", example: "  arianet baas queues list 12", method: http.MethodGet,
 			path: "/projects/{0}/queues", nargs: 1,
 			cols: cols("Name", "name", "Length", "length", "Total messages", "total_messages", "Oldest (s)", "oldest_age_seconds",
 				"Newest (s)", "newest_age_seconds", "Created", "created_at")}),
-		p.command(endpoint{use: "create <project-id> <name>", short: "Create a queue", method: http.MethodPost,
+		p.command(endpoint{use: "create <project-id> <name>", short: "Create a queue", example: "  arianet baas queues create 12 emails", method: http.MethodPost,
 			path: "/projects/{0}/queues", nargs: 2, done: "Queue {1} created.", prepare: argField(1, "name")}),
 		p.command(endpoint{use: "delete <project-id> <queue>", aliases: []string{"rm", "drop"}, short: "Delete a queue and its messages",
-			method: http.MethodDelete, path: "/projects/{0}/queues/{1}", nargs: 2,
+			example: "  arianet baas queues delete 12 emails --yes", method: http.MethodDelete, path: "/projects/{0}/queues/{1}", nargs: 2,
 			confirm: "Delete queue {1} with all its messages?", done: "Queue {1} deleted."}),
 		p.command(endpoint{use: "messages <project-id> <queue>", aliases: []string{"read"}, short: "Show a queue's messages (or its archive)",
-			method: http.MethodGet, path: "/projects/{0}/queues/{1}/messages", nargs: 2,
+			example: "  arianet baas queues messages 12 emails --limit 20\n  arianet baas queues messages 12 emails --archived", method: http.MethodGet, path: "/projects/{0}/queues/{1}/messages", nargs: 2,
 			query:     []queryFlag{{"limit", "limit", "at most this many messages"}},
 			boolQuery: []queryFlag{{"archived", "archived", "show the archive instead"}},
 			cols: cols("ID", "msg_id", "Reads", "read_ct", "Enqueued", "enqueued_at", "Visible at", "vt", "Archived", "archived_at",
@@ -231,9 +231,9 @@ func (p *product) baasQueuesCmd() *cobra.Command {
 				{"message", "message", "json", "the message as JSON", true},
 				{"delay", "delay_seconds", "int", "seconds before it can be read", false},
 			}}),
-		p.command(endpoint{use: "delete-message <project-id> <queue> <message-id>", short: "Delete one message", method: http.MethodDelete,
+		p.command(endpoint{use: "delete-message <project-id> <queue> <message-id>", short: "Delete one message", example: "  arianet baas queues delete-message 12 emails 41 --yes", method: http.MethodDelete,
 			path: "/projects/{0}/queues/{1}/messages/{2}", nargs: 3, confirm: "Delete message #{2} of queue {1}?", done: "Message #{2} deleted."}),
-		p.command(endpoint{use: "purge <project-id> <queue>", short: "Delete every message of a queue (the archive stays)", method: http.MethodPost,
+		p.command(endpoint{use: "purge <project-id> <queue>", short: "Delete every message of a queue (the archive stays)", example: "  arianet baas queues purge 12 emails --yes", method: http.MethodPost,
 			path: "/projects/{0}/queues/{1}/purge", nargs: 2, confirm: "Delete every message of queue {1}?", done: "Queue {1} purged."}),
 	)
 }
@@ -267,9 +267,9 @@ func (p *product) baasWebhooksCmd() *cobra.Command {
 		return obj, nil
 	}
 	return subgroup("webhooks", "Database Webhooks: POST a table's inserts, updates and deletes to a URL", []string{"webhook"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the webhooks", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the webhooks", example: "  arianet baas webhooks list 12", method: http.MethodGet,
 			path: "/projects/{0}/webhooks", nargs: 1, cols: baasWebhookCols}),
-		p.command(endpoint{use: "get <project-id> <webhook-id>", aliases: []string{"show"}, short: "Show one webhook", method: http.MethodGet,
+		p.command(endpoint{use: "get <project-id> <webhook-id>", aliases: []string{"show"}, short: "Show one webhook", example: "  arianet baas webhooks get 12 4", method: http.MethodGet,
 			path: "/projects/{0}/webhooks/{1}", nargs: 2}),
 		p.command(endpoint{use: "create <project-id>", short: "Create a webhook; its signing secret is shown once", method: http.MethodPost,
 			path: "/projects/{0}/webhooks", nargs: 1, done: "Webhook created. Its signing secret is shown only this once:",
@@ -280,8 +280,8 @@ func (p *product) baasWebhooksCmd() *cobra.Command {
 			example: "  arianet baas webhooks update 12 4 --enabled=false",
 			prepare: updateFromCurrent(currentHook, "name", "schema", "table", "events", "url", "headers", "timeout_ms", "enabled")}),
 		p.command(endpoint{use: "delete <project-id> <webhook-id>", aliases: []string{"rm"}, short: "Delete a webhook, its trigger and its queued events",
-			method: http.MethodDelete, path: "/projects/{0}/webhooks/{1}", nargs: 2, confirm: "Delete webhook #{1} of project #{0}?", done: "Webhook #{1} deleted."}),
-		p.command(endpoint{use: "deliveries <project-id> <webhook-id>", short: "Show a webhook's deliveries (7 days)", method: http.MethodGet,
+			example: "  arianet baas webhooks delete 12 4 --yes", method: http.MethodDelete, path: "/projects/{0}/webhooks/{1}", nargs: 2, confirm: "Delete webhook #{1} of project #{0}?", done: "Webhook #{1} deleted."}),
+		p.command(endpoint{use: "deliveries <project-id> <webhook-id>", short: "Show a webhook's deliveries (7 days)", example: "  arianet baas webhooks deliveries 12 4 --status failed --limit 20", method: http.MethodGet,
 			path: "/projects/{0}/webhooks/{1}/deliveries", nargs: 2,
 			query: []queryFlag{{"status", "status", "only retrying, success or failed"}, {"limit", "limit", "at most this many"},
 				{"before", "before", "the next page: deliveries before this ID"}},
@@ -319,17 +319,17 @@ func (p *product) baasVaultCmd() *cobra.Command {
 		path: "/projects/{0}/vault/secrets", nargs: 1, done: "Secret stored.", body: flags, prepare: secretBody(&createFile),
 		example: "  arianet baas vault create 12 --name stripe_key --value-file ./stripe.key\n  printf %s \"$KEY\" | arianet baas vault create 12 --name api_key --value-file -"})
 	create.Flags().StringVar(&createFile, "value-file", "", "read the value from this file (- for standard input)")
-	update := p.command(endpoint{use: "update <project-id> <secret-id>", short: "Change a secret's name, description or value", method: http.MethodPut,
+	update := p.command(endpoint{use: "update <project-id> <secret-id>", short: "Change a secret's name, description or value", example: "  arianet baas vault update 12 9 --value-file ./payment.key\n  arianet baas vault update 12 9 --description 'live key'", method: http.MethodPut,
 		path: "/projects/{0}/vault/secrets/{1}", nargs: 2, done: "Secret {1} changed.", body: flags, prepare: secretBody(&updateFile)})
 	update.Flags().StringVar(&updateFile, "value-file", "", "read the value from this file (- for standard input)")
 	return subgroup("vault", "Secrets stored encrypted with the project's own key, readable from your SQL", nil,
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the secrets (never their values)", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the secrets (never their values)", example: "  arianet baas vault list 12", method: http.MethodGet,
 			path: "/projects/{0}/vault/secrets", nargs: 1,
 			cols: cols("ID", "id", "Name", "name", "Description", "description", "Created", "created_at", "Updated", "updated_at")}),
 		create, update,
-		p.command(endpoint{use: "reveal <project-id> <secret-id>", short: "Show a secret's value; recorded in your activity log", method: http.MethodPost,
+		p.command(endpoint{use: "reveal <project-id> <secret-id>", short: "Show a secret's value; recorded in your activity log", example: "  arianet baas vault reveal 12 9", method: http.MethodPost,
 			path: "/projects/{0}/vault/secrets/{1}/reveal", nargs: 2, done: "Secret {1}:"}),
-		p.command(endpoint{use: "delete <project-id> <secret-id>", aliases: []string{"rm"}, short: "Delete a secret", method: http.MethodDelete,
+		p.command(endpoint{use: "delete <project-id> <secret-id>", aliases: []string{"rm"}, short: "Delete a secret", example: "  arianet baas vault delete 12 9 --yes", method: http.MethodDelete,
 			path: "/projects/{0}/vault/secrets/{1}", nargs: 2, confirm: "Delete secret {1} of project #{0}?", done: "Secret {1} deleted."}),
 	)
 }

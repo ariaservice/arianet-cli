@@ -79,9 +79,10 @@ func newLogoutCmd() *cobra.Command {
 	var yes bool
 
 	cmd := &cobra.Command{
-		Use:   "logout",
-		Short: "Revoke the current API token",
-		Long:  "Revokes the current API token on the server and removes it from your local config.",
+		Use:     "logout",
+		Short:   "Revoke the current API token",
+		Long:    "Revokes the current API token on the server and removes it from your local config.",
+		Example: "  arianet auth logout\n  arianet auth logout --yes",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !yes {
 				if !confirm("Revoke current API token and log out?") {

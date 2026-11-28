@@ -259,7 +259,7 @@ func templateBody(bodyFile *string) func([]string, map[string]any) (map[string]a
 func (p *product) baasAuthConfigCmds() []*cobra.Command {
 	var section string
 	get := p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show the auth settings, providers and hooks",
-		method: http.MethodGet, path: "/projects/{0}/auth/settings", nargs: 1, render: func(pr *printer.Printer, obj map[string]any) {
+		example: "  arianet baas auth settings get 12\n  arianet baas auth settings get 12 --section mfa -o json", method: http.MethodGet, path: "/projects/{0}/auth/settings", nargs: 1, render: func(pr *printer.Printer, obj map[string]any) {
 			renderAuthSettings(section)(pr, obj)
 		}})
 	get.Flags().StringVar(&section, "section", "", "only general, sessions, mfa, rate_limits, smtp, captcha, providers or hooks")
@@ -301,10 +301,10 @@ func (p *product) baasAuthConfigCmds() []*cobra.Command {
 		}})
 	providerSet.Flags().StringVar(&providerSecret, "secret-file", "", "read the client secret from this file (- for standard input); stored sealed")
 	providers := subgroup("providers", "External sign-in providers (OAuth / OpenID Connect)", []string{"provider"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the providers and which are on", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the providers and which are on", example: "  arianet baas auth providers list 12", method: http.MethodGet,
 			path: "/projects/{0}/auth/settings", nargs: 1, render: renderAuthSettings("providers")}),
 		providerSet,
-		p.command(endpoint{use: "disable <project-id> <provider>", short: "Turn a provider off", method: http.MethodPut,
+		p.command(endpoint{use: "disable <project-id> <provider>", short: "Turn a provider off", example: "  arianet baas auth providers disable 12 custom:corp", method: http.MethodPut,
 			path: "/projects/{0}/auth/settings", nargs: 2, fixed: map[string]any{"enabled": false}, done: "Provider {1} of project #{0} is off.",
 			prepare: p.namedSetting("providers")}),
 	)
@@ -327,10 +327,10 @@ func (p *product) baasAuthConfigCmds() []*cobra.Command {
 		}})
 	hookSet.Flags().BoolVar(&generateHookSecret, "generate-secret", false, "make a new signing secret for an https hook and show it once")
 	hooks := subgroup("hooks", "Auth hooks: custom access token claims, send email or SMS yourself, verification attempts", []string{"hook"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the hooks and which are on", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the hooks and which are on", example: "  arianet baas auth hooks list 12", method: http.MethodGet,
 			path: "/projects/{0}/auth/settings", nargs: 1, render: renderAuthSettings("hooks")}),
 		hookSet,
-		p.command(endpoint{use: "disable <project-id> <hook>", short: "Turn a hook off", method: http.MethodPut,
+		p.command(endpoint{use: "disable <project-id> <hook>", short: "Turn a hook off", example: "  arianet baas auth hooks disable 12 custom_access_token", method: http.MethodPut,
 			path: "/projects/{0}/auth/settings", nargs: 2, fixed: map[string]any{"enabled": false}, done: "Hook {1} of project #{0} is off.",
 			prepare: p.namedSetting("hooks")}),
 	)
@@ -348,7 +348,7 @@ func (p *product) baasAuthConfigCmds() []*cobra.Command {
 	secretSet.Flags().StringVar(&secretFile, "value-file", "", "read the value from this file (- for standard input)")
 	secrets := subgroup("secrets", "Secrets of the auth configuration: provider:<name>, smtp, captcha, hook:<kind>", []string{"secret"},
 		secretSet,
-		p.command(endpoint{use: "unset <project-id> <name>", aliases: []string{"rm", "delete"}, short: "Remove a secret", method: http.MethodDelete,
+		p.command(endpoint{use: "unset <project-id> <name>", aliases: []string{"rm", "delete"}, short: "Remove a secret", example: "  arianet baas auth secrets unset 12 hook:send_email --yes", method: http.MethodDelete,
 			path: "/projects/{0}/auth/secrets/{1}", nargs: 2, confirm: "Remove secret {1} of project #{0}?", done: "Secret {1} removed."}),
 	)
 
@@ -388,27 +388,27 @@ func (p *product) baasAuthConfigCmds() []*cobra.Command {
 		body:    tplBody, prepare: templateBody(&setBodyFile)})
 	tplSet.Flags().StringVar(&setBodyFile, "body-file", "", "read the HTML body from this file (- for standard input)")
 	tplPreview := p.command(endpoint{use: "preview <project-id> <kind>", short: "Render a template with example data (nothing is stored or sent)",
-		method: http.MethodPost, path: "/projects/{0}/auth/templates/{1}/preview", nargs: 2, done: "Preview of {1}:",
+		example: "  arianet baas auth templates preview 12 signup --subject 'Welcome to Shop' --body-file ./signup.html", method: http.MethodPost, path: "/projects/{0}/auth/templates/{1}/preview", nargs: 2, done: "Preview of {1}:",
 		body: tplBody, prepare: templateBody(&previewBodyFile)})
 	tplPreview.Flags().StringVar(&previewBodyFile, "body-file", "", "read the HTML body from this file (- for standard input)")
 	templates := subgroup("templates", "The emails auth sends: confirm sign-up, invite, magic link, recovery, email change", []string{"template", "emails"},
-		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the templates and which are your own", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the templates and which are your own", example: "  arianet baas auth templates list 12", method: http.MethodGet,
 			path: "/projects/{0}/auth/templates", nargs: 1, cols: cols("Kind", "kind", "Yours", "custom", "Subject", "subject", "Updated", "updated_at")}),
 		p.baasTemplateGetCmd(),
 		tplSet, tplPreview,
-		p.command(endpoint{use: "reset <project-id> <kind>", short: "Go back to the platform's message", method: http.MethodDelete,
+		p.command(endpoint{use: "reset <project-id> <kind>", short: "Go back to the platform's message", example: "  arianet baas auth templates reset 12 recovery --yes", method: http.MethodDelete,
 			path: "/projects/{0}/auth/templates/{1}", nargs: 2, confirm: "Drop your template {1} of project #{0}?", done: "Template {1} reset."}),
 	)
 
 	audit := p.command(endpoint{use: "audit <project-id>", short: "Show the auth events (sign-ins, sign-ups, token refreshes...), newest first",
-		method: http.MethodGet, path: "/projects/{0}/auth/audit", nargs: 1,
+		example: "  arianet baas auth audit 12 --action login --from 2026-11-01T00:00:00Z\n  arianet baas auth audit 12 --search ana@example.com", method: http.MethodGet, path: "/projects/{0}/auth/audit", nargs: 1,
 		query: []queryFlag{{"page", "page", "page number"}, {"per-page", "per_page", "entries per page"}, {"action", "action", "only this action, e.g. login"},
 			{"actor", "actor_id", "only this user's"}, {"search", "q", "search the entries"}, {"ip", "ip", "only from this address"},
 			{"from", "from", "only after this time (RFC 3339)"}, {"to", "to", "only before this time (RFC 3339)"}},
 		render: renderEntries(cols("Time", "created_at", "Action", "payload.action", "Actor", "payload.actor_username", "Actor ID", "payload.actor_id",
 			"IP", "ip_address"), "No auth events.")})
 	sms := p.command(endpoint{use: "sms <project-id>", short: "Show the SMS log: each code sent, its delivery state, line and operator",
-		method: http.MethodGet, path: "/projects/{0}/auth/sms", nargs: 1,
+		example: "  arianet baas auth sms 12 --phone 09121234567", method: http.MethodGet, path: "/projects/{0}/auth/sms", nargs: 1,
 		query: []queryFlag{{"page", "page", "page number"}, {"per-page", "per_page", "entries per page"}, {"phone", "phone", "only this phone number"}},
 		render: renderEntries(cols("Time", "created_at", "Phone", "phone", "Kind", "kind", "Code", "code_hint", "Status", "status",
 			"Line", "sender", "Operator", "provider", "Delivered", "delivered_at", "Error", "error"), "No SMS sent.")})
@@ -443,9 +443,10 @@ func (p *product) putAuthSecret(id, name string, body map[string]any) error {
 
 func (p *product) baasTemplateGetCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "get [project-id] <kind>",
-		Short: "Print a template's subject and body",
-		Args:  projectArgsRange(1, 1),
+		Use:     "get [project-id] <kind>",
+		Short:   "Print a template's subject and body",
+		Example: "  arianet baas auth templates get 12 signup",
+		Args:    projectArgsRange(1, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 1, 1)
 			if err != nil {
@@ -474,20 +475,20 @@ func (p *product) baasTemplateGetCmd() *cobra.Command {
 // baasAuthUserCmds are a user's changes, sessions and factors.
 func (p *product) baasAuthUserCmds() []*cobra.Command {
 	sessions := subgroup("sessions", "A user's sessions", []string{"session"},
-		p.command(endpoint{use: "list <project-id> <user-id>", aliases: []string{"ls"}, short: "List a user's sessions", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id> <user-id>", aliases: []string{"ls"}, short: "List a user's sessions", example: "  arianet baas auth users sessions list 12 6f1c2a9e-4b7d-4e1a-9c3f-2d8b5a7e1f40", method: http.MethodGet,
 			path: "/projects/{0}/auth/users/{1}/sessions", nargs: 2,
 			cols: cols("ID", "id", "Created", "created_at", "Refreshed", "refreshed_at", "Ends", "not_after", "AAL", "aal", "IP", "ip", "User agent", "user_agent")}),
-		p.command(endpoint{use: "revoke <project-id> <user-id> <session-id>", short: "End one session", method: http.MethodDelete,
+		p.command(endpoint{use: "revoke <project-id> <user-id> <session-id>", short: "End one session", example: "  arianet baas auth users sessions revoke 12 6f1c2a9e-4b7d-4e1a-9c3f-2d8b5a7e1f40 0d9e8f7a-6b5c-4d3e-2f1a-0b9c8d7e6f5a --yes", method: http.MethodDelete,
 			path: "/projects/{0}/auth/users/{1}/sessions/{2}", nargs: 3, confirm: "End session {2} of user {1}?", done: "Session {2} ended."}),
-		p.command(endpoint{use: "revoke-all <project-id> <user-id>", short: "End every session of a user (signs them out everywhere)", method: http.MethodDelete,
+		p.command(endpoint{use: "revoke-all <project-id> <user-id>", short: "End every session of a user (signs them out everywhere)", example: "  arianet baas auth users sessions revoke-all 12 6f1c2a9e-4b7d-4e1a-9c3f-2d8b5a7e1f40 --yes", method: http.MethodDelete,
 			path: "/projects/{0}/auth/users/{1}/sessions", nargs: 2, confirm: "Sign user {1} out everywhere?", done: "Every session of user {1} ended."}),
 	)
 	factors := subgroup("factors", "A user's MFA factors", []string{"factor", "mfa"},
-		p.command(endpoint{use: "list <project-id> <user-id>", aliases: []string{"ls"}, short: "List a user's MFA factors", method: http.MethodGet,
+		p.command(endpoint{use: "list <project-id> <user-id>", aliases: []string{"ls"}, short: "List a user's MFA factors", example: "  arianet baas auth users factors list 12 6f1c2a9e-4b7d-4e1a-9c3f-2d8b5a7e1f40", method: http.MethodGet,
 			path: "/projects/{0}/auth/users/{1}/factors", nargs: 2,
 			cols: cols("ID", "id", "Name", "friendly_name", "Type", "factor_type", "Status", "status", "Phone", "phone", "Created", "created_at")}),
 		p.command(endpoint{use: "delete <project-id> <user-id> <factor-id>", aliases: []string{"rm"}, short: "Remove an MFA factor (its sessions go back to aal1)",
-			method: http.MethodDelete, path: "/projects/{0}/auth/users/{1}/factors/{2}", nargs: 3,
+			example: "  arianet baas auth users factors delete 12 6f1c2a9e-4b7d-4e1a-9c3f-2d8b5a7e1f40 b2e4c6d8-1a3f-4c5e-8d7b-9f0a1b2c3d4e --yes", method: http.MethodDelete, path: "/projects/{0}/auth/users/{1}/factors/{2}", nargs: 3,
 			confirm: "Remove factor {2} of user {1}?", done: "Factor {2} removed."}),
 	)
 	return []*cobra.Command{

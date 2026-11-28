@@ -20,6 +20,10 @@ jobs:
         with:
           go-version: stable
       - run: go vet ./...
+      # Every command has a Short and every leaf command an Example: the
+      # generated docs reference shows them (arianet-infra-tasks#1373).
+      - name: Check the command help
+        run: go run ./cmd/arianet docs check
       - run: go test -race -count=1 ./...
       - run: go build ./...
 

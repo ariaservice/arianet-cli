@@ -201,9 +201,10 @@ The file holds no secret and can be committed.`,
 
 func (p *product) baasUnlinkCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "unlink",
-		Short: "Remove this directory's project link",
-		Args:  cobra.NoArgs,
+		Use:     "unlink",
+		Short:   "Remove this directory's project link",
+		Example: "  arianet baas unlink",
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			l, _ := readBaaSLink()
 			if err := os.Remove(baasLinkFile); errors.Is(err, fs.ErrNotExist) {

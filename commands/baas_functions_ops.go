@@ -19,7 +19,7 @@ import (
 func (p *product) baasFunctionsExtraCmds() []*cobra.Command {
 	var file string
 	source := p.command(endpoint{use: "source <project-id> <name>", short: "List a version's text files, or print one with --file",
-		method: http.MethodGet, path: "/projects/{0}/functions/{1}/source", nargs: 2,
+		example: "  arianet baas functions source 12 hello-world\n  arianet baas functions source 12 hello-world --version 3 --file index.ts", method: http.MethodGet, path: "/projects/{0}/functions/{1}/source", nargs: 2,
 		query: []queryFlag{{"version", "version", "the version (default: the active one)"}},
 		render: func(pr *printer.Printer, obj map[string]any) {
 			data, _ := obj["data"].(map[string]any)
@@ -53,13 +53,13 @@ func (p *product) baasFunctionsExtraCmds() []*cobra.Command {
 			body:    []bodyFlag{{"verify-jwt", "verify_jwt", "bool", "a call needs a project JWT", true}}}),
 		p.baasFunctionsInvokeCmd(),
 		p.command(endpoint{use: "logs <project-id> <name>", short: "Show the function's invocations and console lines (7 days), newest first",
-			method: http.MethodGet, path: "/projects/{0}/functions/{1}/logs", nargs: 2,
+			example: "  arianet baas functions logs 12 hello-world --kind invocation --limit 50", method: http.MethodGet, path: "/projects/{0}/functions/{1}/logs", nargs: 2,
 			query: []queryFlag{{"kind", "kind", "only log or invocation"}, {"limit", "limit", "at most this many"},
 				{"before", "before", "the next page: entries before this ID"}},
 			cols: cols("ID", "id", "Time", "at", "Kind", "kind", "Level", "level", "Status", "status", "ms", "duration_ms", "Method", "method",
 				"Version", "version", "Message", "message")}),
 		p.command(endpoint{use: "stats <project-id> <name>", short: "Show invocations, errors and the average duration (24h or 7d)",
-			method: http.MethodGet, path: "/projects/{0}/functions/{1}/stats", nargs: 2,
+			example: "  arianet baas functions stats 12 hello-world --range 7d", method: http.MethodGet, path: "/projects/{0}/functions/{1}/stats", nargs: 2,
 			query: []queryFlag{{"range", "range", "24h (default) or 7d"}},
 			render: func(pr *printer.Printer, obj map[string]any) {
 				data, _ := obj["data"].(map[string]any)
@@ -68,10 +68,10 @@ func (p *product) baasFunctionsExtraCmds() []*cobra.Command {
 			}}),
 		source,
 		p.command(endpoint{use: "activate <project-id> <name> <version>", aliases: []string{"rollback"}, short: "Make an earlier version active again",
-			method: http.MethodPost, path: "/projects/{0}/functions/{1}/versions/{2}/activate", nargs: 3,
+			example: "  arianet baas functions activate 12 hello-world 3 --yes", method: http.MethodPost, path: "/projects/{0}/functions/{1}/versions/{2}/activate", nargs: 3,
 			confirm: "Make version {2} of function {1} the active one?", done: "Version {2} of function {1} is active."}),
 		subgroup("config", "Settings of every function of the project", nil,
-			p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show the functions settings", method: http.MethodGet,
+			p.command(endpoint{use: "get <project-id>", aliases: []string{"show"}, short: "Show the functions settings", example: "  arianet baas functions config get 12", method: http.MethodGet,
 				path: "/projects/{0}/functions/config", nargs: 1, cols: cols("Service key in functions", "expose_service_key")}),
 			p.command(endpoint{use: "set <project-id>", short: "Change the functions settings", method: http.MethodPut,
 				path: "/projects/{0}/functions/config", nargs: 1, done: "Functions settings of project #{0} updated.",

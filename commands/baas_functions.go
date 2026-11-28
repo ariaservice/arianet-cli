@@ -442,13 +442,13 @@ Deploy, delete, download and secrets changes need the baas:functions:manage scop
 		p.baasFunctionsNewCmd(dirOf),
 		p.baasFunctionsListCmd(),
 		p.command(endpoint{use: "get <project-id> <name>", aliases: []string{"show"}, short: "Show one function and its latest versions",
-			method: http.MethodGet, path: "/projects/{0}/functions/{1}", nargs: 2,
+			example: "  arianet baas functions get 12 hello-world", method: http.MethodGet, path: "/projects/{0}/functions/{1}", nargs: 2,
 			cols: []col{{header: "Name", key: "name"}, {header: "Version", key: "version"}, {header: "Verify JWT", key: "verify_jwt"},
 				{header: "Entrypoint", key: "entrypoint"}, {header: "Size", key: "size_bytes"}, {header: "SHA-256", key: "sha256"},
 				{header: "URL", key: "url"}, {header: "Created", key: "created_at"}, {header: "Deployed", key: "deployed_at"}}}),
 		p.baasFunctionsDeployCmd(dirOf),
 		p.command(endpoint{use: "delete <project-id> <name>", aliases: []string{"rm"}, short: "Delete a function and all its versions",
-			method: http.MethodDelete, path: "/projects/{0}/functions/{1}", nargs: 2,
+			example: "  arianet baas functions delete 12 hello-world --yes", method: http.MethodDelete, path: "/projects/{0}/functions/{1}", nargs: 2,
 			confirm: "Delete function {1} of project #{0}? Its URL stops answering.", done: "Function {1} deleted."}),
 		p.baasFunctionsDownloadCmd(dirOf),
 		p.baasFunctionsSecretsCmd(),
@@ -540,6 +540,7 @@ func (p *product) baasFunctionsListCmd() *cobra.Command {
 		Use:     "list [project-id]",
 		Aliases: []string{"ls"},
 		Short:   "List the project's functions with the plan's limits and this month's use",
+		Example: "  arianet baas functions list 12",
 		Args:    projectArgsRange(0, 0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 0, 0)
@@ -736,6 +737,7 @@ func (p *product) baasFunctionsSecretsCmd() *cobra.Command {
 		Use:     "list [project-id]",
 		Aliases: []string{"ls"},
 		Short:   "List the secrets' names and digests (values are never shown)",
+		Example: "  arianet baas functions secrets list 12",
 		Args:    projectArgsRange(0, 0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 0, 0)

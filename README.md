@@ -682,7 +682,7 @@ Leave out `env` to use the token saved by `arianet configure`. Useful flags:
 ```bash
 arianet mcp --products baas,cloud   # only these products' API tools (fewer tools for the model)
 arianet mcp --read-only             # only tools that change nothing
-arianet mcp --tools meta            # search_api / describe_api / call_api instead of ~500 tools
+arianet mcp --tools all             # one tool per API operation (~500 tools) instead of search_api / describe_api / call_api
 arianet mcp --confirm token         # always the token flow, even with elicitation
 arianet mcp --dir ~/code/my-app     # where analyze/plan/deploy work (default: current directory)
 ```

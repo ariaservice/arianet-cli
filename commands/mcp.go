@@ -120,7 +120,7 @@ Add it to an MCP client as a stdio server with the command "arianet" and the arg
 	cmd.Flags().StringVar(&products, "products", "", "serve only these products' API tools, comma separated: "+strings.Join(mcpProductKeys(), ", "))
 	cmd.Flags().BoolVar(&readOnly, "read-only", false, "serve only tools that change nothing")
 	cmd.Flags().StringVar(&confirm, "confirm", "auto", "how changes are confirmed: auto (elicitation when the client supports it, else a token), elicitation or token")
-	cmd.Flags().StringVar(&tools, "tools", "all", "all (one tool per API operation) or meta (search_api, describe_api and call_api instead, for clients with few tool slots)")
+	cmd.Flags().StringVar(&tools, "tools", "meta", "meta (default: search_api, describe_api and call_api reach every API operation in a few KiB) or all (one tool per API operation, ~500 tools)")
 	cmd.Flags().StringVar(&dir, "dir", "", "project directory the app tools work in (default: the current directory)")
 	return cmd
 }

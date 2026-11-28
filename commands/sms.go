@@ -33,7 +33,7 @@ are filled with short values (one line, at most 40 characters, no link or phone 
 is not accepted. A new account submits its activation request first (arianet sms application submit).`)
 
 	application := subgroup("application", "Your activation request: what you send and to whom", []string{"activation"},
-		p.command(endpoint{use: "get", aliases: []string{"show", "status"}, short: "Show whether the account is active and its latest request", method: http.MethodGet, path: "/application"}),
+		p.command(endpoint{use: "get", aliases: []string{"show", "status"}, short: "Show whether the account is active and its latest request", example: "  arianet sms application get", method: http.MethodGet, path: "/application"}),
 		p.command(endpoint{use: "submit", short: "Submit the activation request (reviewed before the account can send)", method: http.MethodPost,
 			path: "/application", done: "Activation request submitted; you will be told the answer.",
 			example: `  arianet sms application submit --brand "Acme Shop" --website acme.example --use-case otp --use-case transactional \
@@ -74,33 +74,33 @@ is not accepted. A new account submits its activation request first (arianet sms
 		}})
 
 	messages := subgroup("messages", "Read sent messages", []string{"message", "msg"},
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List sent messages", method: http.MethodGet, path: "/messages",
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List sent messages", example: "  arianet sms messages list --status failed\n  arianet sms messages list --to 09121234567 --batch 1204", method: http.MethodGet, path: "/messages",
 			query: append([]queryFlag{
 				{"batch", "batch_id", "only the messages of this batch"},
 				{"status", "status", "only messages in this status, e.g. delivered or failed"},
 				{"to", "to", "only messages to this number"},
 			}, pageQuery...), cols: messageCols}),
-		p.command(endpoint{use: "get <message-id>", aliases: []string{"show"}, short: "Show one message and its delivery", method: http.MethodGet,
+		p.command(endpoint{use: "get <message-id>", aliases: []string{"show"}, short: "Show one message and its delivery", example: "  arianet sms messages get 90211", method: http.MethodGet,
 			path: "/messages/{0}", nargs: 1}),
 	)
 
 	batches := subgroup("batches", "Read send batches", []string{"batch"},
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List batches", method: http.MethodGet, path: "/batches", query: pageQuery,
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List batches", example: "  arianet sms batches list --per-page 20", method: http.MethodGet, path: "/batches", query: pageQuery,
 			cols: batchCols}),
-		p.command(endpoint{use: "get <batch-id>", aliases: []string{"show"}, short: "Show one batch", method: http.MethodGet,
+		p.command(endpoint{use: "get <batch-id>", aliases: []string{"show"}, short: "Show one batch", example: "  arianet sms batches get 1204", method: http.MethodGet,
 			path: "/batches/{0}", nargs: 1}),
 	)
 
 	scheduled := subgroup("scheduled", "List and cancel scheduled sends", []string{"schedule"},
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List scheduled sends", method: http.MethodGet, path: "/scheduled", query: pageQuery}),
-		p.command(endpoint{use: "cancel <scheduled-id>", aliases: []string{"delete", "rm"}, short: "Cancel a pending scheduled send", method: http.MethodDelete,
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List scheduled sends", example: "  arianet sms scheduled list", method: http.MethodGet, path: "/scheduled", query: pageQuery}),
+		p.command(endpoint{use: "cancel <scheduled-id>", aliases: []string{"delete", "rm"}, short: "Cancel a pending scheduled send", example: "  arianet sms scheduled cancel 66 --yes", method: http.MethodDelete,
 			path: "/scheduled/{0}", nargs: 1, confirm: "Cancel scheduled send #{0}?", done: "Scheduled send #{0} cancelled."}),
 	)
 
 	lines := subgroup("lines", "List your sender lines or ask for a dedicated one", []string{"line"},
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List the sender lines you can send from", method: http.MethodGet, path: "/lines",
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List the sender lines you can send from", example: "  arianet sms lines list", method: http.MethodGet, path: "/lines",
 			query: pageQuery}),
-		p.command(endpoint{use: "request", short: "Ask for a dedicated sender line (opens a request with support)", method: http.MethodPost, path: "/lines",
+		p.command(endpoint{use: "request", short: "Ask for a dedicated sender line (opens a request with support)", example: "  arianet sms lines request --number 30001234 --note 'for OTP codes'", method: http.MethodPost, path: "/lines",
 			done: "Line requested.", body: []bodyFlag{
 				{"number", "number", "string", "the number you would like (optional)", false},
 				{"note", "note", "string", "anything support should know (optional)", false},
@@ -108,9 +108,9 @@ is not accepted. A new account submits its activation request first (arianet sms
 	)
 
 	templates := subgroup("templates", "Manage message templates", []string{"template"},
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List templates and their review status", method: http.MethodGet, path: "/templates", query: pageQuery,
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List templates and their review status", example: "  arianet sms templates list", method: http.MethodGet, path: "/templates", query: pageQuery,
 			cols: []col{{header: "ID", key: "id"}, {header: "Name", key: "name"}, {header: "Category", key: "category"}, {header: "Status", key: "status"}, {header: "Review", key: "review_reason"}}}),
-		p.command(endpoint{use: "get <template-id>", aliases: []string{"show"}, short: "Show one template", method: http.MethodGet,
+		p.command(endpoint{use: "get <template-id>", aliases: []string{"show"}, short: "Show one template", example: "  arianet sms templates get 8", method: http.MethodGet,
 			path: "/templates/{0}", nargs: 1}),
 		p.command(endpoint{use: "create", short: "Create a template (sent for review; usable once approved)", method: http.MethodPost, path: "/templates",
 			done:    "Template created and sent for review.",
@@ -120,47 +120,47 @@ is not accepted. A new account submits its activation request first (arianet sms
 				{"body", "body", "string", "template text; variable parts are written {name} (lower-case letters, digits, _)", true},
 				{"category", "category", "string", "otp or transactional (default transactional)", false},
 			}}),
-		p.command(endpoint{use: "update <template-id>", short: "Replace a template's name and text (a changed text is reviewed again)", method: http.MethodPut, path: "/templates/{0}", nargs: 1,
+		p.command(endpoint{use: "update <template-id>", short: "Replace a template's name and text (a changed text is reviewed again)", example: "  arianet sms templates update 8 --name login-code --category otp --body 'Your code: {code}'", method: http.MethodPut, path: "/templates/{0}", nargs: 1,
 			done: "Template #{0} updated.", body: []bodyFlag{
 				{"name", "name", "string", "template name", true},
 				{"body", "body", "string", "template text", true},
 				{"category", "category", "string", "otp or transactional", false},
 			}}),
-		p.command(endpoint{use: "delete <template-id>", aliases: []string{"rm"}, short: "Delete a template", method: http.MethodDelete,
+		p.command(endpoint{use: "delete <template-id>", aliases: []string{"rm"}, short: "Delete a template", example: "  arianet sms templates delete 8 --yes", method: http.MethodDelete,
 			path: "/templates/{0}", nargs: 1, confirm: "Delete template #{0}?", done: "Template #{0} deleted."}),
 	)
 
 	blocked := subgroup("blocked", "Manage numbers you never send to", []string{"blocked-recipients", "blocklist"},
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List blocked numbers", method: http.MethodGet, path: "/blocked-recipients",
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List blocked numbers", example: "  arianet sms blocked list\n  arianet sms blocked list --phone 0912", method: http.MethodGet, path: "/blocked-recipients",
 			query: append([]queryFlag{{"phone", "phone", "only numbers containing this"}}, pageQuery...)}),
-		p.command(endpoint{use: "add", short: "Block a number", method: http.MethodPost, path: "/blocked-recipients", done: "Number blocked.",
+		p.command(endpoint{use: "add", short: "Block a number", example: "  arianet sms blocked add --phone 09121234567 --note 'asked to stop'", method: http.MethodPost, path: "/blocked-recipients", done: "Number blocked.",
 			body: []bodyFlag{
 				{"phone", "phone", "string", "mobile number", true},
 				{"note", "note", "string", "why (optional)", false},
 			}}),
-		p.command(endpoint{use: "delete <id>", aliases: []string{"rm", "unblock"}, short: "Unblock a number", method: http.MethodDelete,
+		p.command(endpoint{use: "delete <id>", aliases: []string{"rm", "unblock"}, short: "Unblock a number", example: "  arianet sms blocked delete 17", method: http.MethodDelete,
 			path: "/blocked-recipients/{0}", nargs: 1, done: "Number unblocked."}),
 	)
 
 	webhook := subgroup("webhook", "Manage the webhook (batch, delivery and inbound events)", nil,
-		p.command(endpoint{use: "get", aliases: []string{"show"}, short: "Show the webhook URL and its signing secret", method: http.MethodGet, path: "/webhook"}),
-		p.command(endpoint{use: "set", short: "Set the webhook URL (an empty --url turns it off)", method: http.MethodPut, path: "/webhook", done: "Webhook updated.",
+		p.command(endpoint{use: "get", aliases: []string{"show"}, short: "Show the webhook URL and its signing secret", example: "  arianet sms webhook get", method: http.MethodGet, path: "/webhook"}),
+		p.command(endpoint{use: "set", short: "Set the webhook URL (an empty --url turns it off)", example: "  arianet sms webhook set --url https://example.com/hooks/sms --events message.delivered,message.failed\n  arianet sms webhook set --url ''", method: http.MethodPut, path: "/webhook", done: "Webhook updated.",
 			body: []bodyFlag{
 				{"url", "url", "string", "HTTPS URL that receives the events", true},
 				{"enabled", "enabled", "bool", "turn the webhook on or off", false},
 				{"events", "events", "strings", "per-message events: message.delivered,message.failed,inbound.received (batch.completed is always sent)", false},
 			}}),
-		p.command(endpoint{use: "rotate-secret", short: "Replace the webhook signing secret", method: http.MethodPost, path: "/webhook/secret",
+		p.command(endpoint{use: "rotate-secret", short: "Replace the webhook signing secret", example: "  arianet sms webhook rotate-secret --yes", method: http.MethodPost, path: "/webhook/secret",
 			confirm: "Replace the webhook signing secret? Your receiver must switch to the new one.", done: "Webhook secret replaced."}),
 	)
 
 	cmd.AddCommand(
 		application, lookup, send, messages, batches, scheduled, lines, templates, blocked, webhook,
-		p.command(endpoint{use: "inbound", short: "List messages received on your lines", method: http.MethodGet, path: "/inbound", query: pageQuery}),
-		p.command(endpoint{use: "report", short: "Show the sending summary (sent, delivered, failed, spend)", method: http.MethodGet, path: "/reports/summary",
+		p.command(endpoint{use: "inbound", short: "List messages received on your lines", example: "  arianet sms inbound --per-page 50", method: http.MethodGet, path: "/inbound", query: pageQuery}),
+		p.command(endpoint{use: "report", short: "Show the sending summary (sent, delivered, failed, spend)", example: "  arianet sms report --from 2026-11-01 --to 2026-11-30", method: http.MethodGet, path: "/reports/summary",
 			query:  []queryFlag{{"from", "from", "first day, e.g. 2026-11-01"}, {"to", "to", "last day, e.g. 2026-11-30"}},
 			render: renderSMSReport}),
-		p.command(endpoint{use: "prices", short: "Show the price per message and its volume tiers", method: http.MethodGet, path: "/prices",
+		p.command(endpoint{use: "prices", short: "Show the price per message and its volume tiers", example: "  arianet sms prices", method: http.MethodGet, path: "/prices",
 			render: renderSMSPrices}),
 		p.apiCmd(),
 	)

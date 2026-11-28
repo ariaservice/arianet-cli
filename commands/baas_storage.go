@@ -90,7 +90,7 @@ func (p *product) baasStorageExtraCmds() []*cobra.Command {
 	}
 	policies := subgroup("policies", "Row level security policies of storage: who reads and writes which objects", []string{"policy"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the policies of storage.objects and storage.buckets",
-			method: http.MethodGet, path: "/projects/{0}/storage/policies", nargs: 1, render: func(pr *printer.Printer, obj map[string]any) {
+			example: "  arianet baas storage policies list 12", method: http.MethodGet, path: "/projects/{0}/storage/policies", nargs: 1, render: func(pr *printer.Printer, obj map[string]any) {
 				for _, t := range itemsOf(obj["data"]) {
 					title := fmt.Sprintf("storage.%s (row level security %s)", str(t["table"]), map[bool]string{true: "on", false: "off"}[t["rls_enabled"] == true])
 					if len(itemsOf(t["policies"])) == 0 {
@@ -105,15 +105,15 @@ func (p *product) baasStorageExtraCmds() []*cobra.Command {
 			example: `  arianet baas storage policies create 12 --template public_read --bucket avatars
   arianet baas storage policies create 12 --template own_folder --bucket uploads --operation SELECT,INSERT`}),
 		p.command(endpoint{use: "preview <project-id>", short: "Show the SQL a policy request would run (nothing is run)",
-			method: http.MethodPost, path: "/projects/{0}/storage/policies/preview", nargs: 1, rawBody: true, body: policyBody, done: "Nothing was run."}),
+			example: "  arianet baas storage policies preview 12 --template public_read --bucket avatars", method: http.MethodPost, path: "/projects/{0}/storage/policies/preview", nargs: 1, rawBody: true, body: policyBody, done: "Nothing was run."}),
 		p.command(endpoint{use: "drop <project-id> <table> <policy>", aliases: []string{"rm"}, short: "Drop a storage policy (table: objects or buckets)",
-			method: http.MethodDelete, path: "/projects/{0}/storage/policies/{1}/{2}", nargs: 3,
+			example: "  arianet baas storage policies drop 12 objects 'avatars read' --yes", method: http.MethodDelete, path: "/projects/{0}/storage/policies/{1}/{2}", nargs: 3,
 			confirm: "Drop storage policy {2} of storage.{1}?", done: "Storage policy {2} dropped."}),
 	)
 
 	s3keys := subgroup("s3-keys", "S3 access keys (service level: they bypass the storage policies)", []string{"s3-key", "s3"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the S3 access keys (never their secrets) and the S3 endpoint",
-			method: http.MethodGet, path: "/projects/{0}/storage/s3-keys", nargs: 1, render: func(pr *printer.Printer, obj map[string]any) {
+			example: "  arianet baas storage s3-keys list 12", method: http.MethodGet, path: "/projects/{0}/storage/s3-keys", nargs: 1, render: func(pr *printer.Printer, obj map[string]any) {
 				items := itemsOf(obj["data"])
 				if len(items) == 0 {
 					printer.Info("No S3 access key yet: arianet baas storage s3-keys create")
@@ -125,18 +125,18 @@ func (p *product) baasStorageExtraCmds() []*cobra.Command {
 					printFields(pr, s3, cols("S3 endpoint", "endpoint", "Region", "region", "Path style", "force_path_style"))
 				}
 			}}),
-		p.command(endpoint{use: "create <project-id>", short: "Create an S3 access key; its secret is shown once", method: http.MethodPost,
+		p.command(endpoint{use: "create <project-id>", short: "Create an S3 access key; its secret is shown once", example: "  arianet baas storage s3-keys create 12 --description 'backup job'", method: http.MethodPost,
 			path: "/projects/{0}/storage/s3-keys", nargs: 1, done: "S3 access key created. Its secret is shown only this once - save it now:",
 			body: []bodyFlag{{"description", "description", "string", "what the key is for", false}}}),
 		p.command(endpoint{use: "revoke <project-id> <access-key-id>", aliases: []string{"rm", "delete"}, short: "Revoke an S3 access key at once",
-			method: http.MethodDelete, path: "/projects/{0}/storage/s3-keys/{1}", nargs: 2,
+			example: "  arianet baas storage s3-keys revoke 12 ak_7Q2M9XW4 --yes", method: http.MethodDelete, path: "/projects/{0}/storage/s3-keys/{1}", nargs: 2,
 			confirm: "Revoke S3 access key {1}? Clients using it stop working.", done: "S3 access key {1} revoked."}),
 	)
 
 	uploads := subgroup("uploads", "Resumable uploads of large files (storage upload --resumable)", []string{"upload-session"},
-		p.command(endpoint{use: "status <project-id> <upload-id>", short: "Show where a resumable upload stands", method: http.MethodGet,
+		p.command(endpoint{use: "status <project-id> <upload-id>", short: "Show where a resumable upload stands", example: "  arianet baas storage uploads status 12 7d3c9a1e", method: http.MethodGet,
 			path: "/projects/{0}/storage/uploads/{1}", nargs: 2, cols: cols("ID", "id", "Offset", "offset", "Size", "size", "Expires", "expires_at")}),
-		p.command(endpoint{use: "cancel <project-id> <upload-id>", short: "Cancel a resumable upload", method: http.MethodDelete,
+		p.command(endpoint{use: "cancel <project-id> <upload-id>", short: "Cancel a resumable upload", example: "  arianet baas storage uploads cancel 12 7d3c9a1e --yes", method: http.MethodDelete,
 			path: "/projects/{0}/storage/uploads/{1}", nargs: 2, confirm: "Cancel upload {1}?", done: "Upload {1} cancelled."}),
 	)
 
@@ -172,7 +172,7 @@ func (p *product) baasStorageExtraCmds() []*cobra.Command {
 // baasBucketExtraCmds join storage buckets.
 func (p *product) baasBucketExtraCmds() []*cobra.Command {
 	return []*cobra.Command{
-		p.command(endpoint{use: "get <project-id> <bucket>", aliases: []string{"show"}, short: "Show one bucket", method: http.MethodGet,
+		p.command(endpoint{use: "get <project-id> <bucket>", aliases: []string{"show"}, short: "Show one bucket", example: "  arianet baas storage buckets get 12 avatars", method: http.MethodGet,
 			path: "/projects/{0}/storage/buckets/{1}", nargs: 2}),
 		p.command(endpoint{use: "update <project-id> <bucket>", short: "Change a bucket: public, size limit, allowed types", method: http.MethodPut,
 			path: "/projects/{0}/storage/buckets/{1}", nargs: 2, done: "Bucket {1} changed.",

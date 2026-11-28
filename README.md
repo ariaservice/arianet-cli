@@ -200,7 +200,19 @@ or when `ARIANET_NO_UPDATE_NOTIFIER` is set.
 ## Commands
 
 Every command accepts `--help` with examples. IDs for `--region`, `--plan`,
-`--os` and `--ssh-key` come from the matching `list` commands.
+`--os` and `--ssh-key` come from the matching `list` commands. The full reference of every
+command, flag and example is at <https://docs.ariaservice.net/cli-reference>.
+
+The reference is generated from the command tree by a hidden maintainer command, and the release
+workflow opens a merge request with it in the documentation site on every release:
+
+```bash
+arianet docs gen --out ./ref/en --locale en   # one page per top-level command plus index.md
+arianet docs check                            # fails when a command lacks a Short or a leaf an Example (CI runs it)
+```
+
+The release job needs the repository secret `DOCS_GITLAB_TOKEN` (a project access token
+of the documentation project with the `api` scope); without it the job is skipped.
 
 ### Authentication
 

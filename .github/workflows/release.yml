@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to publish to the apt repository
+        description: Existing release tag to publish to the apt repository and the docs reference
         required: true
         default: v0.1.0
 
@@ -98,3 +98,51 @@ jobs:
           git add -A
           git commit -m "apt repository for $TAG"
           git push origin gh-pages
+
+  docs-reference:
+    # Generates the command reference from this release's command tree and
+    # opens (or updates) one merge request in the documentation site on the
+    # branch cli-ref/<tag> that replaces only the generated pages
+    # (docs/cli-reference and its English twin). Needs the DOCS_GITLAB_TOKEN
+    # secret: a GitLab project access token of Sajadonline/docusaurus-doc with
+    # the api scope (Developer role). Without it the job is skipped.
+    needs: goreleaser
+    if: ${{ !cancelled() && (needs.goreleaser.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.goreleaser.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      HAS_TOKEN: ${{ secrets.DOCS_GITLAB_TOKEN != '' }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Skip when no docs token is configured
+        if: env.HAS_TOKEN != 'true'
+        run: echo "::warning::DOCS_GITLAB_TOKEN is not set, skipping the docs reference merge request"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: env.HAS_TOKEN == 'true'
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        if: env.HAS_TOKEN == 'true'
+        with:
+          go-version: stable
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: env.HAS_TOKEN == 'true'
+        with:
+          node-version: 22
+      - name: Generate the reference
+        if: env.HAS_TOKEN == 'true'
+        run: |
+          set -euo pipefail
+          go run ./cmd/arianet docs check
+          go run ./cmd/arianet docs gen --out "$RUNNER_TEMP/cli-reference/fa" --locale fa
+          go run ./cmd/arianet docs gen --out "$RUNNER_TEMP/cli-reference/en" --locale en
+      - name: Open or update the docs merge request
+        if: env.HAS_TOKEN == 'true'
+        env:
+          DOCS_GITLAB_TOKEN: ${{ secrets.DOCS_GITLAB_TOKEN }}
+          REF_DIR: ${{ runner.temp }}/cli-reference
+          # The site's build fails on broken links, anchors and MDX: build it
+          # before pushing so a broken reference never reaches the MR.
+          DOCS_BUILD: "1"
+        run: scripts/docs-reference-mr.sh

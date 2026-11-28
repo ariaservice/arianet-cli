@@ -94,8 +94,9 @@ Examples:
 
 	// show sub-command
 	showCmd := &cobra.Command{
-		Use:   "show",
-		Short: "Show current configuration",
+		Use:     "show",
+		Short:   "Show current configuration",
+		Example: "  arianet configure show\n  arianet configure show -o json",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			existing, err := config.Load("")
 			if err != nil {

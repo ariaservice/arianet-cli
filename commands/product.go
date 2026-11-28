@@ -15,6 +15,7 @@ import (
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/config"
+	"github.com/ariaservice/arianet-cli/internal/docgen"
 	"github.com/ariaservice/arianet-cli/internal/printer"
 	"github.com/spf13/cobra"
 )
@@ -63,9 +64,10 @@ func (p *product) client() *api.CloudClient {
 // group is the product's top command with --region on every subcommand.
 func (p *product) group(use, short, long string, aliases ...string) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     use,
-		Aliases: aliases,
-		Short:   short,
+		Use:         use,
+		Aliases:     aliases,
+		Short:       short,
+		Annotations: map[string]string{docgen.AnnotationScopes: p.scopes},
 		Long: long + `
 
 The commands call ` + p.prefix + ` on the API host with your API token.
@@ -708,15 +710,16 @@ func (p *product) waitActions(cc *api.CloudClient, ids []int64, timeout time.Dur
 func (p *product) actionsCmd() *cobra.Command {
 	cmd := &cobra.Command{Use: "actions", Aliases: []string{"action"}, Short: "Follow asynchronous operations (actions)"}
 	cmd.AddCommand(
-		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List your latest operations", method: http.MethodGet,
+		p.command(endpoint{use: "list", aliases: []string{"ls"}, short: "List your latest operations", example: "  " + p.name + " actions list --limit 20", method: http.MethodGet,
 			path: "/actions", query: []queryFlag{{"limit", "limit", "at most this many"}}}),
-		p.command(endpoint{use: "get <action-id>", short: "Show one operation", method: http.MethodGet, path: "/actions/{0}", nargs: 1}),
+		p.command(endpoint{use: "get <action-id>", short: "Show one operation", example: "  " + p.name + " actions get 812", method: http.MethodGet, path: "/actions/{0}", nargs: 1}),
 	)
 	var timeout time.Duration
 	wait := &cobra.Command{
-		Use:   "wait <action-id> [<action-id>...]",
-		Short: "Wait until operations finish; exits non-zero if one fails or the timeout passes",
-		Args:  cobra.MinimumNArgs(1),
+		Use:     "wait <action-id> [<action-id>...]",
+		Short:   "Wait until operations finish; exits non-zero if one fails or the timeout passes",
+		Example: "  " + p.name + " actions wait 812 813 --timeout 10m",
+		Args:    cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ids, err := parseCloudIDs(args, "action")
 			if err != nil {

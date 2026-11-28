@@ -253,6 +253,7 @@ a header comment. Write the SQL into it and apply it with arianet baas db push.`
 		Use:     "list [project-id]",
 		Aliases: []string{"ls"},
 		Short:   "List the local migration files and the project's history: applied, pending, changed or remote only",
+		Example: "  arianet baas migration list\n  arianet baas migration list 12 --dir ./db/migrations",
 		Args:    projectArgsRange(0, 0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 0, 0)

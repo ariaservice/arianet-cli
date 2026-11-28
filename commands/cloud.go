@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ariaservice/arianet-cli/internal/api"
+	"github.com/ariaservice/arianet-cli/internal/docgen"
 	"github.com/ariaservice/arianet-cli/internal/printer"
 	"github.com/spf13/cobra"
 )
@@ -24,8 +25,9 @@ const cloudScopesHint = "The cloud commands need a token with the scopes cloud:s
 
 func newCloudCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "cloud",
-		Short: "Manage Arianet Cloud resources (servers, volumes, networks, firewalls...)",
+		Use:         "cloud",
+		Short:       "Manage Arianet Cloud resources (servers, volumes, networks, firewalls...)",
+		Annotations: map[string]string{docgen.AnnotationScopes: "cloud:servers:read (reads), cloud:servers:write (changes)"},
 		Long: `Manage Arianet Cloud: servers, volumes, private networks, firewalls,
 floating IPs, load balancers, images and actions.
 
@@ -466,6 +468,7 @@ func (r cloudResource) getCmd() *cobra.Command {
 		Use:     "get <id>",
 		Aliases: []string{"describe", "show"},
 		Short:   "Show one " + r.singular,
+		Example: "  arianet cloud " + r.plural + " get 4711\n  arianet cloud " + r.plural + " get 4711 -o json",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseCloudID(args[0], r.singular)
@@ -549,6 +552,7 @@ func (r cloudResource) deleteCmd() *cobra.Command {
 		Use:     "delete <id>",
 		Aliases: []string{"rm"},
 		Short:   "Delete a " + r.singular,
+		Example: "  arianet cloud " + r.plural + " delete 4711 --yes --wait",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := parseCloudID(args[0], r.singular)

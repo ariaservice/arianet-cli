@@ -15,8 +15,9 @@ func newRegionCmd() *cobra.Command {
 	}
 
 	cmd.AddCommand(&cobra.Command{
-		Use:   "list",
-		Short: "List all orderable locations",
+		Use:     "list",
+		Short:   "List all orderable locations",
+		Example: "  arianet region list\n  arianet region list -o json",
 		Long: `List all orderable locations.
 
 The ID column is the datacenter ID: pass it as --region to the other commands.`,

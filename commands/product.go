@@ -79,9 +79,14 @@ Add -o json to print the service's answer as is.`,
 
 // bodyFlag is a flag that sets one JSON body field when given.
 type bodyFlag struct {
-	flag     string
-	field    string
-	kind     string // string | int | bool | strings | ints | texts (repeatable, never split) | pairs (repeatable name=value, sent as an object)
+	flag  string
+	field string
+	// kind: string | int | bool | strings | ints | texts (repeatable, never
+	// split) | pairs (repeatable name=value, sent as an object) | json (one
+	// JSON value) | jsons (repeatable JSON values, sent as a list) | named
+	// (repeatable or comma separated, sent as [{"name": ...}]). A field with
+	// dots (mfa.totp_enroll) is set inside nested objects.
+	kind     string
 	usage    string
 	required bool
 }
@@ -101,10 +106,21 @@ type endpoint struct {
 	example string
 	method  string
 	// path names positional arguments as {0}, {1}...
-	path    string
-	nargs   int
-	query   []queryFlag
-	body    []bodyFlag
+	path  string
+	nargs int
+	query []queryFlag
+	// boolQuery are flags without a value that send param=true when given.
+	boolQuery []queryFlag
+	body      []bodyFlag
+	// tableArgs are the arguments that name a table as schema.table: one
+	// without a schema is in public.
+	tableArgs []int
+	// prepare, when set, turns the body built from the flags into the one
+	// sent: arguments the API takes in the body, flags the endpoint cannot
+	// describe (e.g. column specs). args start with the project ID.
+	prepare func(args []string, body map[string]any) (map[string]any, error)
+	// fixed are body fields every request sends (e.g. {"enabled": true}).
+	fixed   map[string]any
 	rawBody bool   // --data / --file for the whole JSON body
 	confirm string // a prompt, with {0}... for the arguments; --yes skips it
 	done    string // what a successful change prints, with {0}...
@@ -148,9 +164,19 @@ func (p *product) command(e endpoint) *cobra.Command {
 				}
 				args = append([]string{id}, rest...)
 			}
+			for _, i := range e.tableArgs {
+				if i < len(args) {
+					args[i] = qualifiedTable(args[i])
+				}
+			}
 			escaped := make([]string, len(args))
 			for i, a := range args {
 				a = strings.TrimSpace(a)
+				if !strings.Contains(e.path, "{"+strconv.Itoa(i)+"}") {
+					// Not in the path: an argument the body takes (see prepare).
+					escaped[i] = a
+					continue
+				}
 				if a == "" || strings.Contains(a, "/") || a == "." || a == ".." {
 					return fmt.Errorf("invalid argument %q", args[i])
 				}
@@ -164,10 +190,29 @@ func (p *product) command(e endpoint) *cobra.Command {
 					q.Set(f.param, v)
 				}
 			}
+			for _, f := range e.boolQuery {
+				if *bools["q:"+f.flag] {
+					q.Set(f.param, "true")
+				}
+			}
 
 			body, err := buildBody(cmd, e, dataJSON, dataFile, strs, ints, bools, lists)
 			if err != nil {
 				return err
+			}
+			for k, v := range e.fixed {
+				if body == nil {
+					body = map[string]any{}
+				}
+				body[k] = v
+			}
+			if e.prepare != nil {
+				if body == nil {
+					body = map[string]any{}
+				}
+				if body, err = e.prepare(args, body); err != nil {
+					return err
+				}
 			}
 
 			if e.confirm != "" && !yes && !confirm(fill(e.confirm, args)) {
@@ -193,7 +238,8 @@ func (p *product) command(e endpoint) *cobra.Command {
 				err = cc.Delete(path, q, bodyOrNil(body), &raw)
 			}
 			if err != nil {
-				handleAPIError(err)
+				// A database's refusal (BaaS DDL) is shown with its SQLSTATE and hint.
+				handleSQLError(err)
 				return nil
 			}
 			if e.method == http.MethodGet && e.render != nil && !jsonMode() {
@@ -217,6 +263,9 @@ func (p *product) command(e endpoint) *cobra.Command {
 	for _, f := range e.query {
 		strs["q:"+f.flag] = cmd.Flags().String(f.flag, "", f.usage)
 	}
+	for _, f := range e.boolQuery {
+		bools["q:"+f.flag] = cmd.Flags().Bool(f.flag, false, f.usage)
+	}
 	for _, f := range e.body {
 		usage := f.usage
 		if f.required {
@@ -227,10 +276,12 @@ func (p *product) command(e endpoint) *cobra.Command {
 			ints[f.flag] = cmd.Flags().Int64(f.flag, 0, usage)
 		case "bool":
 			bools[f.flag] = cmd.Flags().Bool(f.flag, false, usage)
-		case "strings", "ints":
+		case "strings", "ints", "named":
 			lists[f.flag] = cmd.Flags().StringArray(f.flag, nil, usage+" (repeatable, or comma separated)")
 		case "texts":
 			lists[f.flag] = cmd.Flags().StringArray(f.flag, nil, usage+" (repeatable)")
+		case "jsons":
+			lists[f.flag] = cmd.Flags().StringArray(f.flag, nil, usage+" (repeatable JSON)")
 		case "pairs":
 			lists[f.flag] = cmd.Flags().StringArray(f.flag, nil, usage+" (repeatable name=value)")
 		default:
@@ -248,6 +299,15 @@ func (p *product) command(e endpoint) *cobra.Command {
 		w.add(cmd)
 	}
 	return cmd
+}
+
+// qualifiedTable is a table name as schema.table (public when none given).
+func qualifiedTable(name string) string {
+	name = strings.TrimSpace(name)
+	if name == "" || strings.Contains(name, ".") {
+		return name
+	}
+	return "public." + name
 }
 
 func withQuery(path string, q url.Values) string {
@@ -282,7 +342,7 @@ func buildBody(cmd *cobra.Command, e endpoint, dataJSON, dataFile string,
 	}
 	for _, f := range e.body {
 		if !cmd.Flags().Changed(f.flag) {
-			if f.required && body[f.field] == nil {
+			if f.required && lookup(body, f.field) == nil {
 				return nil, fmt.Errorf("--%s is required", f.flag)
 			}
 			continue
@@ -290,25 +350,48 @@ func buildBody(cmd *cobra.Command, e endpoint, dataJSON, dataFile string,
 		if body == nil {
 			body = map[string]any{}
 		}
+		var value any
 		switch f.kind {
 		case "int":
-			body[f.field] = *ints[f.flag]
+			value = *ints[f.flag]
 		case "bool":
-			body[f.field] = *bools[f.flag]
+			value = *bools[f.flag]
 		case "strings":
-			body[f.field] = splitList(*lists[f.flag])
+			value = splitList(*lists[f.flag])
 		case "texts":
-			body[f.field] = *lists[f.flag]
+			value = *lists[f.flag]
+		case "named":
+			named := []map[string]string{}
+			for _, n := range splitList(*lists[f.flag]) {
+				named = append(named, map[string]string{"name": n})
+			}
+			value = named
+		case "json":
+			v, err := parseJSONFlag(f.flag, *strs[f.flag])
+			if err != nil {
+				return nil, err
+			}
+			value = v
+		case "jsons":
+			values := []any{}
+			for _, raw := range *lists[f.flag] {
+				v, err := parseJSONFlag(f.flag, raw)
+				if err != nil {
+					return nil, err
+				}
+				values = append(values, v)
+			}
+			value = values
 		case "pairs":
 			pairs := map[string]string{}
 			for _, v := range *lists[f.flag] {
-				name, value, ok := strings.Cut(v, "=")
+				name, pv, ok := strings.Cut(v, "=")
 				if !ok || strings.TrimSpace(name) == "" {
 					return nil, fmt.Errorf("--%s: %q is not name=value", f.flag, v)
 				}
-				pairs[strings.TrimSpace(name)] = value
+				pairs[strings.TrimSpace(name)] = pv
 			}
-			body[f.field] = pairs
+			value = pairs
 		case "ints":
 			var out []int64
 			for _, v := range splitList(*lists[f.flag]) {
@@ -318,12 +401,40 @@ func buildBody(cmd *cobra.Command, e endpoint, dataJSON, dataFile string,
 				}
 				out = append(out, n)
 			}
-			body[f.field] = out
+			value = out
 		default:
-			body[f.field] = *strs[f.flag]
+			value = *strs[f.flag]
 		}
+		setField(body, f.field, value)
 	}
 	return body, nil
+}
+
+// setField sets field of body to value; a field with dots (a.b) is set
+// inside nested objects, made when missing.
+func setField(body map[string]any, field string, value any) {
+	parts := strings.Split(field, ".")
+	cur := body
+	for _, part := range parts[:len(parts)-1] {
+		next, ok := cur[part].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			cur[part] = next
+		}
+		cur = next
+	}
+	cur[parts[len(parts)-1]] = value
+}
+
+// parseJSONFlag decodes the JSON value given to --flag.
+func parseJSONFlag(flag, raw string) (any, error) {
+	var v any
+	dec := json.NewDecoder(strings.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&v); err != nil {
+		return nil, fmt.Errorf("--%s is not valid JSON: %w", flag, err)
+	}
+	return v, nil
 }
 
 func splitList(values []string) []string {
@@ -459,7 +570,9 @@ func (p *product) reportChange(cc *api.CloudClient, raw []byte, done string, w w
 	}
 	printer.Success(done)
 	if data, ok := resp["data"].(map[string]any); ok && len(data) > 0 {
-		printFields(printer.New(cfg.Output), data, nil)
+		if data = printSQLRan(data); len(data) > 0 {
+			printFields(printer.New(cfg.Output), data, nil)
+		}
 	} else if top := topLevelFields(resp); len(top) > 0 {
 		printFields(printer.New(cfg.Output), top, nil)
 	}
@@ -475,6 +588,28 @@ func (p *product) reportChange(cc *api.CloudClient, raw []byte, done string, w w
 		}
 	}
 	exitForOutcome(outcome)
+}
+
+// printSQLRan prints the statements a database change ran ({"sql": [...]})
+// one per line and returns the answer's other fields.
+func printSQLRan(data map[string]any) map[string]any {
+	list, ok := data["sql"].([]any)
+	if !ok {
+		return data
+	}
+	if len(list) > 0 {
+		printer.Info("SQL that ran:")
+		for _, it := range list {
+			fmt.Printf("  %s\n", printer.CleanLine(cell(it)))
+		}
+	}
+	rest := map[string]any{}
+	for k, v := range data {
+		if k != "sql" {
+			rest[k] = v
+		}
+	}
+	return rest
 }
 
 // topLevelFields are the scalar fields of an answer that has no "data"

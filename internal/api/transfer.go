@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -79,9 +80,26 @@ func (cc *CloudClient) Upload(method, path string, query url.Values, body io.Rea
 
 // Download streams a GET answer's body into w and returns the bytes written.
 func (cc *CloudClient) Download(path string, query url.Values, w io.Writer) (int64, error) {
-	req, err := cc.transferRequest(http.MethodGet, path, query, nil)
+	return cc.DownloadWith(http.MethodGet, path, query, nil, w)
+}
+
+// DownloadWith streams the answer's body of a request with method and, when
+// body is not nil, body as its JSON into w (e.g. a CSV export of a query).
+func (cc *CloudClient) DownloadWith(method, path string, query url.Values, body any, w io.Writer) (int64, error) {
+	var rd io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return 0, fmt.Errorf("encode request: %w", err)
+		}
+		rd = bytes.NewReader(b)
+	}
+	req, err := cc.transferRequest(method, path, query, rd)
 	if err != nil {
 		return 0, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := cc.transferClient().Do(req)
 	if err != nil {

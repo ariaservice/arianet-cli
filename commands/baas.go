@@ -47,21 +47,27 @@ var baasKeyKinds = []string{"anon", "service", "publishable", "secret", "databas
 func newBaaSCmd() *cobra.Command {
 	var apiBase string
 	p := &product{name: "arianet baas", prefix: api.BaaSPrefix, actions: true, linkProject: true,
-		scopes: "baas:projects:read (reads, incl. migration list, db pull and diff, gen types, advisors), " +
-			"baas:projects:manage (create, rename, delete, pause, resume, plan, domains, transfer, api-settings set), " +
-			"baas:keys:manage (keys reveal and rotate, env), baas:sql:execute (sql, db push, db pull --mark-applied), " +
-			"baas:storage:manage (storage writes), baas:auth-users:manage (auth users create and delete), " +
-			"baas:functions:manage (functions deploy, delete, download and secrets changes)",
+		scopes: "baas:projects:read (reads, incl. migration list, db pull and diff, gen types, advisors, logs, reports), " +
+			"baas:projects:manage (create, rename, move, delete, pause, resume, plan, domains, transfer, api-settings set, " +
+			"auth settings, providers, hooks, secrets and templates, db settings, backups and restores), " +
+			"baas:keys:manage (keys reveal and rotate, env, vault, db password reset), " +
+			"baas:sql:execute (sql, db push, db pull --mark-applied, tables, db schemas/enums/functions/triggers/views/extensions, " +
+			"import, cron, queues, webhooks, snippets), " +
+			"baas:storage:manage (storage writes, policies, S3 keys), baas:auth-users:manage (auth users changes, sessions, factors), " +
+			"baas:functions:manage (functions deploy, delete, download, source, invoke, config and secrets changes)",
 		base: func() string {
 			if apiBase != "" {
 				return apiBase
 			}
 			return os.Getenv(EnvBaaSAPIBase)
 		}}
-	cmd := p.group("baas", "Manage BaaS projects: database, SQL, migrations, keys, storage, auth users and edge functions",
+	cmd := p.group("baas", "Manage BaaS projects: database, SQL, migrations, keys, storage, auth, edge functions, realtime, cron, backups",
 		`Arianet BaaS: each project is a PostgreSQL database with a public endpoint (REST, auth,
-storage) and its keys. Create and manage projects, run SQL, apply migrations from files,
-generate TypeScript types, deploy edge functions, and print the environment your app needs.
+storage, realtime) and its keys. Create and manage projects, run SQL, manage tables and the
+database's objects, apply migrations from files, generate TypeScript types, configure auth,
+deploy edge functions, schedule Cron jobs, queues and webhooks, keep secrets in the Vault,
+back up and restore, and print the environment your app needs. Every action of the console
+has a command here.
 
 Run arianet baas link in your app's directory once: the project ID, the first argument of
 the project commands, can then be left out there. Migration files live in arianet/migrations.
@@ -95,6 +101,7 @@ Projects run in region thr-1.`)
 			path: "/projects/{0}/resume", nargs: 1, done: "Project #{0} is being resumed."}),
 		p.baasPlanCmd(),
 	)
+	projects.AddCommand(p.baasProjectExtraCmds()...)
 
 	keys := subgroup("keys", "Show, reveal and rotate a project's keys", []string{"key"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the project's keys (previews only)", method: http.MethodGet,
@@ -127,7 +134,9 @@ Projects run in region thr-1.`)
 		p.command(endpoint{use: "delete <project-id> <user-id>", aliases: []string{"rm"}, short: "Delete a user", method: http.MethodDelete,
 			path: "/projects/{0}/auth/users/{1}", nargs: 2, confirm: "Delete user {1} of project #{0}?", done: "User {1} deleted."}),
 	)
-	auth := subgroup("auth", "The project's end-user authentication", nil, users)
+	users.AddCommand(p.baasAuthUserCmds()...)
+	auth := subgroup("auth", "The project's end-user authentication: users, settings, providers, hooks, templates, logs", nil, users)
+	auth.AddCommand(p.baasAuthConfigCmds()...)
 
 	cmd.AddCommand(
 		p.command(endpoint{use: "plans", short: "List the plans and their limits", method: http.MethodGet, path: "/plans",
@@ -151,6 +160,15 @@ Projects run in region thr-1.`)
 		p.baasDomainsCmd(),
 		p.baasTransferCmd(),
 		p.baasAPISettingsCmd(),
+		p.baasTablesCmd(),
+		p.baasSnippetsCmd(),
+		p.baasRealtimeCmd(),
+		p.baasCronCmd(),
+		p.baasQueuesCmd(),
+		p.baasWebhooksCmd(),
+		p.baasVaultCmd(),
+		p.baasBackupsCmd(),
+		p.baasReportsCmd(),
 		p.command(endpoint{use: "usage <project-id>", short: "Show this month's use against the plan", method: http.MethodGet,
 			path: "/projects/{0}/usage", nargs: 1, render: renderBaaSUsage}),
 		p.actionsCmd(),
@@ -228,7 +246,7 @@ func renderBaaSUsage(p *printer.Printer, obj map[string]any) {
 // ─── logs ────────────────────────────────────────────────────────────────────
 
 func (p *product) baasLogsCmd() *cobra.Command {
-	var source, search string
+	var source, search, level, method, until string
 	var since time.Duration
 	var limit, status int
 	var before int64
@@ -253,6 +271,15 @@ func (p *product) baasLogsCmd() *cobra.Command {
 			}
 			if search != "" {
 				q.Set("q", search)
+			}
+			if level != "" {
+				q.Set("level", level)
+			}
+			if method != "" {
+				q.Set("method", strings.ToUpper(method))
+			}
+			if until != "" {
+				q.Set("to", until)
 			}
 			if status > 0 {
 				q.Set("status", fmt.Sprint(status))
@@ -281,7 +308,11 @@ func (p *product) baasLogsCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&source, "source", "", "only this component: gateway, auth, storage, rest or sql")
+	cmd.Flags().StringVar(&source, "source", "", "only this component: gateway, auth, storage, rest, sql, functions or realtime")
+	cmd.Flags().StringVar(&level, "level", "", "only this level: info, warning or error")
+	cmd.Flags().StringVar(&method, "method", "", "only this HTTP method")
+	cmd.Flags().StringVar(&until, "until", "", "only entries older than this time (RFC 3339)")
+	cmd.AddCommand(p.baasLogsExtraCmds()...)
 	cmd.Flags().DurationVar(&since, "since", 0, "only entries newer than this, e.g. 30m or 24h")
 	cmd.Flags().StringVar(&search, "search", "", "only paths containing this")
 	cmd.Flags().IntVar(&status, "status", 0, "only this status class: 2, 3, 4 or 5")
@@ -317,7 +348,10 @@ func (p *product) baasStorageCmd() *cobra.Command {
 			path: "/projects/{0}/storage/buckets/{1}/empty", nargs: 2, confirm: "Delete every object in bucket {1}?", done: "Bucket {1} emptied."}),
 	)
 
+	buckets.AddCommand(p.baasBucketExtraCmds()...)
+
 	var lsLimit, lsOffset int
+	var lsSearch string
 	ls := &cobra.Command{
 		Use:     "ls [project-id] <bucket> [prefix]",
 		Aliases: []string{"list"},
@@ -339,6 +373,9 @@ func (p *product) baasStorageCmd() *cobra.Command {
 			if lsOffset > 0 {
 				q.Set("offset", fmt.Sprint(lsOffset))
 			}
+			if lsSearch != "" {
+				q.Set("search", lsSearch)
+			}
 			cc := p.client()
 			if cc == nil {
 				return nil
@@ -355,9 +392,11 @@ func (p *product) baasStorageCmd() *cobra.Command {
 	}
 	ls.Flags().IntVar(&lsLimit, "limit", 0, "at most this many entries (1-1000)")
 	ls.Flags().IntVar(&lsOffset, "offset", 0, "skip this many entries")
+	ls.Flags().StringVar(&lsSearch, "search", "", "only names containing this")
 
-	var upsert bool
-	var contentType string
+	var upsert, resumable bool
+	var contentType, resumeID string
+	var chunkMiB int64
 	upload := &cobra.Command{
 		Use:     "upload [project-id] <bucket> <local-file> [object-path]",
 		Aliases: []string{"put", "cp"},
@@ -400,7 +439,15 @@ func (p *product) baasStorageCmd() *cobra.Command {
 				return nil
 			}
 			var raw json.RawMessage
-			if err := cc.Upload(http.MethodPut, bucketPath(id, args[1])+"/object", q, f, st.Size(), ct, &raw); err != nil {
+			if resumable || resumeID != "" {
+				if chunkMiB < 1 || chunkMiB > 64 {
+					return fmt.Errorf("--chunk-size is 1 to 64 (MiB)")
+				}
+				if raw, err = resumableUpload(cc, id, args[1], object, f, st.Size(), ct, upsert, resumeID, chunkMiB<<20); err != nil {
+					handleAPIError(err)
+					return nil
+				}
+			} else if err := cc.Upload(http.MethodPut, bucketPath(id, args[1])+"/object", q, f, st.Size(), ct, &raw); err != nil {
 				handleAPIError(err)
 				return nil
 			}
@@ -414,6 +461,9 @@ func (p *product) baasStorageCmd() *cobra.Command {
 	}
 	upload.Flags().BoolVar(&upsert, "upsert", false, "replace an object that exists")
 	upload.Flags().StringVar(&contentType, "content-type", "", "content type to store (default: from the file extension)")
+	upload.Flags().BoolVar(&resumable, "resumable", false, "send a large file in chunks; an interrupted upload continues with --resume")
+	upload.Flags().StringVar(&resumeID, "resume", "", "continue the resumable upload with this ID (printed when it started)")
+	upload.Flags().Int64Var(&chunkMiB, "chunk-size", resumableChunkBytes>>20, "resumable upload chunk in MiB (1-64)")
 
 	download := &cobra.Command{
 		Use:     "download [project-id] <bucket> <object-path> [local-file]",
@@ -516,7 +566,9 @@ func (p *product) baasStorageCmd() *cobra.Command {
 	}
 	rm.Flags().BoolP("yes", "y", false, "skip the confirmation prompt")
 
-	return subgroup("storage", "Manage the project's buckets and files", nil, buckets, ls, upload, download, rm)
+	storage := subgroup("storage", "Manage the project's buckets, files, storage policies and S3 keys", nil, buckets, ls, upload, download, rm)
+	storage.AddCommand(p.baasStorageExtraCmds()...)
+	return storage
 }
 
 // ─── env ─────────────────────────────────────────────────────────────────────

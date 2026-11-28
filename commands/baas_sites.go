@@ -448,13 +448,16 @@ func (p *product) baasSitesCmd() *cobra.Command {
 
 	cmd := subgroup("sites", "Host static and single-page sites: deploy a build directory, roll back, custom domains", []string{"site"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the project's sites with the plan's limits",
-			method: http.MethodGet, path: "/projects/{0}/sites", nargs: 1, render: renderSites}),
+			method: http.MethodGet, path: "/projects/{0}/sites", nargs: 1, render: renderSites,
+			example: "  arianet baas sites list 12\n  arianet baas sites list          # in a linked directory"}),
 		p.command(endpoint{use: "get <project-id> <site>", aliases: []string{"show"}, short: "Show a site with its deployments and domains",
-			method: http.MethodGet, path: "/projects/{0}/sites/{1}", nargs: 2, render: renderSite}),
+			method: http.MethodGet, path: "/projects/{0}/sites/{1}", nargs: 2, render: renderSite,
+			example: "  arianet baas sites get 12 shop\n  arianet baas sites get 12 shop -o json"}),
 		create, update,
 		p.command(endpoint{use: "delete <project-id> <site>", aliases: []string{"rm"}, short: "Delete a site, its deployments and its custom domains",
 			method: http.MethodDelete, path: "/projects/{0}/sites/{1}", nargs: 2,
-			confirm: "Delete site {1} of project #{0} with every deployment and its custom domains?", done: "Site {1} deleted."}),
+			confirm: "Delete site {1} of project #{0} with every deployment and its custom domains?", done: "Site {1} deleted.",
+			example: "  arianet baas sites delete 12 shop\n  arianet baas sites delete 12 shop --yes   # no question (scripts)"}),
 		p.baasSiteDeployCmd(),
 		p.baasSiteDeploymentsCmd(),
 		p.baasSiteRollbackCmd(),
@@ -731,12 +734,13 @@ func (p *product) baasSiteDeploymentsCmd() *cobra.Command {
 	}
 	cmd.PersistentFlags().StringVar(&site, "site", "", "the site (default: the project's only site)")
 
-	one := func(use string, aliases []string, short, method, confirmText, done string) *cobra.Command {
+	one := func(use string, aliases []string, short, example, method, confirmText, done string) *cobra.Command {
 		var yes bool
 		c := &cobra.Command{
 			Use:     use,
 			Aliases: aliases,
 			Short:   short,
+			Example: example,
 			Args:    projectArgsRange(1, 1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				args, err := withProject(args, 1, 1)
@@ -784,8 +788,10 @@ func (p *product) baasSiteDeploymentsCmd() *cobra.Command {
 		return c
 	}
 	cmd.AddCommand(
-		one("get [project-id] <deployment-id>", []string{"show"}, "Show one deployment", http.MethodGet, "", ""),
-		one("delete [project-id] <deployment-id>", []string{"rm"}, "Delete a deployment and its files (not the live one)", http.MethodDelete,
+		one("get [project-id] <deployment-id>", []string{"show"}, "Show one deployment",
+			"  arianet baas sites deployments get 12 7 --site shop", http.MethodGet, "", ""),
+		one("delete [project-id] <deployment-id>", []string{"rm"}, "Delete a deployment and its files (not the live one)",
+			"  arianet baas sites deployments delete 12 5 --site shop --yes", http.MethodDelete,
 			"Delete deployment #%s of site %s with its files?", "Deployment #%s of %s deleted."),
 	)
 	return cmd

@@ -11,6 +11,7 @@ import (
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/config"
+	"github.com/ariaservice/arianet-cli/internal/docgen"
 	"github.com/ariaservice/arianet-cli/internal/mcp"
 	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
 	"github.com/ariaservice/arianet-cli/pkg/version"
@@ -75,7 +76,8 @@ Add it to an MCP client as a stdio server with the command "arianet" and the arg
   arianet mcp --products baas,cloud
   arianet mcp --read-only
   arianet mcp --tools meta`,
-		Args: cobra.NoArgs,
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{docgen.AnnotationScopes: "the scope of each tool it calls (named in the tool's description); the token's scopes decide what the client may do"},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cat, err := catalog.Load()
 			if err != nil {

@@ -1385,6 +1385,13 @@
             },
             "type": "array"
           },
+          "site": {
+            "description": "The site the domain serves (#1373); null: the project's endpoint.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "enum": [
               "pending",
@@ -1611,6 +1618,11 @@
               "database_ops_unavailable",
               "database_unavailable",
               "delete_failed",
+              "deployment_expired",
+              "deployment_failed",
+              "deployment_live",
+              "deployment_not_ready",
+              "deployment_not_uploaded",
               "domain_limit",
               "domain_taken",
               "duplicate_batch",
@@ -1630,6 +1642,7 @@
               "invalid_function_name",
               "invalid_input",
               "invalid_secret_name",
+              "invalid_site_name",
               "key_unavailable",
               "method_not_allowed",
               "migration_changed",
@@ -1668,6 +1681,10 @@
               "same_workspace",
               "secret_limit",
               "secret_too_large",
+              "site_limit",
+              "site_name_taken",
+              "site_storage_limit",
+              "sites_unavailable",
               "snippet_limit",
               "sold_out",
               "sql_error",
@@ -1675,6 +1692,7 @@
               "table_not_found",
               "template_invalid",
               "too_large",
+              "too_many_uploads",
               "transaction_control",
               "transfer_closed",
               "transfer_pending",
@@ -2984,6 +3002,236 @@
         },
         "type": "object"
       },
+      "Site": {
+        "properties": {
+          "clean_urls": {
+            "description": "/about serves /about.html; /about.html redirects to /about.",
+            "type": "boolean"
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "headers": {
+            "items": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "description": "An exact path from /, or a prefix ending in * (/assets/*).",
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 1024,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "live_deployment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SiteDeployment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "redirects": {
+            "items": {
+              "properties": {
+                "from": {
+                  "description": "An exact path from /, or a prefix ending in *.",
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    301,
+                    302,
+                    307,
+                    308
+                  ],
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "to": {
+                  "description": "A path from / or an http(s) URL; :splat is what the * matched.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "spa_fallback": {
+            "description": "A path without a file (and no extension, or a browser navigation) answers /index.html.",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where the site answers: https://\u003cname\u003e.\u003csites domain\u003e.",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "hostname",
+          "spa_fallback",
+          "clean_urls",
+          "headers",
+          "redirects",
+          "live_deployment",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "SiteDeployment": {
+        "properties": {
+          "bytes": {
+            "description": "The files' bytes together (uncompressed).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "file_count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "live": {
+            "description": "The deployment the site serves.",
+            "type": "boolean"
+          },
+          "ready_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "enum": [
+              "cli",
+              "console",
+              "git"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "uploading",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "upload_expires_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "source",
+          "file_count",
+          "bytes",
+          "error",
+          "live",
+          "created_by",
+          "created_at",
+          "upload_expires_at",
+          "ready_at"
+        ],
+        "type": "object"
+      },
+      "SiteLimits": {
+        "properties": {
+          "deployment_bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deployment_files": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "egress_bytes_month": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hard": {
+            "description": "A free plan: past storage_bytes deployments are refused (413), past egress_bytes_month the sites answer 402 until the month ends; a paid plan's overage is metered.",
+            "type": "boolean"
+          },
+          "max_sites": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "storage_bytes": {
+            "description": "Every kept deployment together.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_sites",
+          "deployment_bytes",
+          "deployment_files",
+          "storage_bytes",
+          "egress_bytes_month",
+          "hard"
+        ],
+        "type": "object"
+      },
       "Snippet": {
         "properties": {
           "created_at": {
@@ -3416,7 +3664,87 @@
                 ],
                 "type": "object"
               },
+              "realtime_messages": {
+                "properties": {
+                  "limit": {
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "used": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "used",
+                  "limit"
+                ],
+                "type": "object"
+              },
+              "realtime_peak_connections": {
+                "properties": {
+                  "limit": {
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "used": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "used",
+                  "limit"
+                ],
+                "type": "object"
+              },
               "requests": {
+                "properties": {
+                  "limit": {
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "used": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "used",
+                  "limit"
+                ],
+                "type": "object"
+              },
+              "site_egress_bytes": {
+                "properties": {
+                  "limit": {
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "used": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "used",
+                  "limit"
+                ],
+                "type": "object"
+              },
+              "site_storage_bytes": {
                 "properties": {
                   "limit": {
                     "format": "int64",
@@ -4933,6 +5261,13 @@
                           "type": "array"
                         },
                         "secrets_set": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "site_redirect_urls": {
+                          "description": "Allowed redirect targets the platform adds itself: the project's sites and their custom domains.",
                           "items": {
                             "type": "string"
                           },
@@ -12999,6 +13334,10 @@
                 "properties": {
                   "hostname": {
                     "type": "string"
+                  },
+                  "site": {
+                    "description": "A site of the project the domain serves (its CNAME then points at \u003csite\u003e.\u003csites domain\u003e); absent: the project's endpoint.",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -13067,7 +13406,8 @@
           "plan_required",
           "domain_limit",
           "domain_taken",
-          "custom_domains_unavailable"
+          "custom_domains_unavailable",
+          "sites_unavailable"
         ],
         "x-permission": "baas:projects:manage"
       }
@@ -17413,6 +17753,1296 @@
         ],
         "summary": "When an idle project pauses",
         "x-permission": "baas:view"
+      }
+    },
+    "/projects/{id}/sites": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listSites",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Site"
+                      },
+                      "type": "array"
+                    },
+                    "domain": {
+                      "description": "The parent of every site's hostname.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "limits": {
+                      "$ref": "#/components/schemas/SiteLimits"
+                    },
+                    "usage": {
+                      "properties": {
+                        "egress_bytes_month": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "storage_bytes": {
+                          "format": "int64",
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "storage_bytes",
+                        "egress_bytes_month"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "limits",
+                    "usage",
+                    "domain",
+                    "enabled"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The project's sites with the plan's sites limits and this month's use",
+        "x-permission": "baas:view"
+      },
+      "post": {
+        "description": "Requires the `baas:sites:manage` permission.",
+        "operationId": "createSite",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "clean_urls": {
+                    "type": "boolean"
+                  },
+                  "headers": {
+                    "description": "At most 50.",
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "An exact path from /, or a prefix ending in * (/assets/*).",
+                          "type": "string"
+                        },
+                        "value": {
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "name",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "redirects": {
+                    "description": "At most 100, first match wins.",
+                    "items": {
+                      "properties": {
+                        "from": {
+                          "description": "An exact path from /, or a prefix ending in *.",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            301,
+                            302,
+                            307,
+                            308
+                          ],
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "to": {
+                          "description": "A path from / or an http(s) URL; :splat is what the * matched.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "spa_fallback": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create a site; its URL becomes an allowed auth redirect at once",
+        "x-codes": [
+          "invalid_site_name",
+          "reserved_name",
+          "site_name_taken",
+          "site_limit",
+          "sites_unavailable"
+        ],
+        "x-permission": "baas:sites:manage"
+      }
+    },
+    "/projects/{id}/sites/{site}": {
+      "delete": {
+        "description": "Requires the `baas:sites:manage` permission.",
+        "operationId": "deleteSite",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Delete a site: its deployments, their files and the custom domains that serve it",
+        "x-codes": [
+          "sites_unavailable",
+          "identity_hold"
+        ],
+        "x-permission": "baas:sites:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getSite",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "clean_urls": {
+                          "description": "/about serves /about.html; /about.html redirects to /about.",
+                          "type": "boolean"
+                        },
+                        "created_at": {
+                          "description": "RFC 3339 time, UTC.",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "deployments": {
+                          "items": {
+                            "$ref": "#/components/schemas/SiteDeployment"
+                          },
+                          "type": "array"
+                        },
+                        "domains": {
+                          "items": {
+                            "$ref": "#/components/schemas/CustomDomain"
+                          },
+                          "type": "array"
+                        },
+                        "headers": {
+                          "items": {
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "description": "An exact path from /, or a prefix ending in * (/assets/*).",
+                                "type": "string"
+                              },
+                              "value": {
+                                "maxLength": 1024,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "name",
+                              "value"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "hostname": {
+                          "type": "string"
+                        },
+                        "live_deployment": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/SiteDeployment"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "redirects": {
+                          "items": {
+                            "properties": {
+                              "from": {
+                                "description": "An exact path from /, or a prefix ending in *.",
+                                "type": "string"
+                              },
+                              "status": {
+                                "enum": [
+                                  301,
+                                  302,
+                                  307,
+                                  308
+                                ],
+                                "format": "int64",
+                                "type": "integer"
+                              },
+                              "to": {
+                                "description": "A path from / or an http(s) URL; :splat is what the * matched.",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "spa_fallback": {
+                          "description": "A path without a file (and no extension, or a browser navigation) answers /index.html.",
+                          "type": "boolean"
+                        },
+                        "updated_at": {
+                          "description": "RFC 3339 time, UTC.",
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "url": {
+                          "description": "Where the site answers: https://\u003cname\u003e.\u003csites domain\u003e.",
+                          "format": "uri",
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One site with its newest deployments and the custom domains that serve it",
+        "x-permission": "baas:view"
+      },
+      "patch": {
+        "description": "Requires the `baas:sites:manage` permission.",
+        "operationId": "updateSite",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "clean_urls": {
+                    "type": "boolean"
+                  },
+                  "headers": {
+                    "description": "At most 50.",
+                    "items": {
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "path": {
+                          "description": "An exact path from /, or a prefix ending in * (/assets/*).",
+                          "type": "string"
+                        },
+                        "value": {
+                          "maxLength": 1024,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "name",
+                        "value"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "redirects": {
+                    "description": "At most 100, first match wins.",
+                    "items": {
+                      "properties": {
+                        "from": {
+                          "description": "An exact path from /, or a prefix ending in *.",
+                          "type": "string"
+                        },
+                        "status": {
+                          "enum": [
+                            301,
+                            302,
+                            307,
+                            308
+                          ],
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "to": {
+                          "description": "A path from / or an http(s) URL; :splat is what the * matched.",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "spa_fallback": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Rename a site or change its serving settings (the fields sent)",
+        "x-codes": [
+          "invalid_site_name",
+          "reserved_name",
+          "site_name_taken",
+          "sites_unavailable"
+        ],
+        "x-permission": "baas:sites:manage"
+      }
+    },
+    "/projects/{id}/sites/{site}/deployments": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listSiteDeployments",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SiteDeployment"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A site's deployments, newest first",
+        "x-permission": "baas:view"
+      },
+      "post": {
+        "description": "Requires the `baas:sites:manage` permission.",
+        "operationId": "createSiteDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "source": {
+                    "enum": [
+                      "cli",
+                      "console",
+                      "git"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "deployment": {
+                          "$ref": "#/components/schemas/SiteDeployment"
+                        },
+                        "upload": {
+                          "properties": {
+                            "expires_at": {
+                              "description": "RFC 3339 time, UTC.",
+                              "format": "date-time",
+                              "type": "string"
+                            },
+                            "headers": {
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "properties": {},
+                              "type": "object"
+                            },
+                            "max_bytes": {
+                              "format": "int64",
+                              "type": "integer"
+                            },
+                            "max_files": {
+                              "format": "int64",
+                              "type": "integer"
+                            },
+                            "method": {
+                              "enum": [
+                                "PUT"
+                              ],
+                              "type": "string"
+                            },
+                            "url": {
+                              "description": "The upload URL; its token is the only authorization it needs.",
+                              "format": "uri",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "method",
+                            "headers",
+                            "expires_at",
+                            "max_bytes",
+                            "max_files"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "deployment",
+                        "upload"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Open a deployment: PUT its tar.gz to upload.url (on the project's endpoint, no API key, within the hour), then finalize",
+        "x-codes": [
+          "too_many_uploads",
+          "site_storage_limit",
+          "rate_limit_exceeded",
+          "sites_unavailable"
+        ],
+        "x-permission": "baas:sites:manage"
+      }
+    },
+    "/projects/{id}/sites/{site}/deployments/{deployment}": {
+      "delete": {
+        "description": "Requires the `baas:sites:manage` permission.",
+        "operationId": "deleteSiteDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Delete a deployment that is not live, with its files",
+        "x-codes": [
+          "deployment_live",
+          "sites_unavailable"
+        ],
+        "x-permission": "baas:sites:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getSiteDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SiteDeployment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One deployment",
+        "x-permission": "baas:view"
+      }
+    },
+    "/projects/{id}/sites/{site}/deployments/{deployment}/finalize": {
+      "post": {
+        "description": "Requires the `baas:sites:manage` permission.",
+        "operationId": "finalizeSiteDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "promote": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SiteDeployment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Check an uploaded deployment and make it ready; promote (default true) also makes it live",
+        "x-codes": [
+          "deployment_not_uploaded",
+          "deployment_expired",
+          "deployment_failed",
+          "deployment_not_ready",
+          "site_storage_limit",
+          "sites_unavailable"
+        ],
+        "x-permission": "baas:sites:manage"
+      }
+    },
+    "/projects/{id}/sites/{site}/deployments/{deployment}/promote": {
+      "post": {
+        "description": "Requires the `baas:sites:manage` permission.",
+        "operationId": "promoteSiteDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Site"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Make a ready deployment live (a release, or a rollback to an earlier one), at once",
+        "x-codes": [
+          "deployment_not_ready",
+          "sites_unavailable"
+        ],
+        "x-permission": "baas:sites:manage"
       }
     },
     "/projects/{id}/sql": {

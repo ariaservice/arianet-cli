@@ -103,7 +103,7 @@
     "baas:sites:manage"
    ],
    "spec": "specs/baas.json",
-   "spec_sha256": "67cbc5aa6538e437af00f7a164df80b08041736aedde74aa28c7da208be0289d"
+   "spec_sha256": "639079929cbd800988acf648f61a0c2f10b72c13277203564b5161069af5bfdc"
   }
  ],
  "tools": [
@@ -19232,6 +19232,10 @@
       "properties": {
        "hostname": {
         "type": "string"
+       },
+       "site": {
+        "description": "A site of the project the domain serves (its CNAME then points at \u003csite\u003e.\u003csites domain\u003e); absent: the project's endpoint.",
+        "type": "string"
        }
       },
       "required": [
@@ -20915,6 +20919,204 @@
    }
   },
   {
+   "name": "baas_createSite",
+   "product": "baas",
+   "operation_id": "createSite",
+   "method": "POST",
+   "path": "/projects/{id}/sites",
+   "title": "Create a site; its URL becomes an allowed auth redirect at once",
+   "description": "Create a site; its URL becomes an allowed auth redirect at once\n[baas] API: POST /baas/v1/projects/{id}/sites; token scope: baas:sites:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "clean_urls": {
+        "type": "boolean"
+       },
+       "headers": {
+        "description": "At most 50.",
+        "items": {
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "path": {
+           "description": "An exact path from /, or a prefix ending in * (/assets/*).",
+           "type": "string"
+          },
+          "value": {
+           "maxLength": 1024,
+           "type": "string"
+          }
+         },
+         "required": [
+          "path",
+          "name",
+          "value"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "name": {
+        "type": "string"
+       },
+       "redirects": {
+        "description": "At most 100, first match wins.",
+        "items": {
+         "properties": {
+          "from": {
+           "description": "An exact path from /, or a prefix ending in *.",
+           "type": "string"
+          },
+          "status": {
+           "enum": [
+            301,
+            302,
+            307,
+            308
+           ],
+           "format": "int64",
+           "type": "integer"
+          },
+          "to": {
+           "description": "A path from / or an http(s) URL; :splat is what the * matched.",
+           "type": "string"
+          }
+         },
+         "required": [
+          "from",
+          "to"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "spa_fallback": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_createSiteDeployment",
+   "product": "baas",
+   "operation_id": "createSiteDeployment",
+   "method": "POST",
+   "path": "/projects/{id}/sites/{site}/deployments",
+   "title": "Open a deployment: PUT its tar.gz to upload.url (on the project's endpoint, no API key, within the hour), then finalize",
+   "description": "Open a deployment: PUT its tar.gz to upload.url (on the project's endpoint, no API key, within the hour), then finalize\n[baas] API: POST /baas/v1/projects/{id}/sites/{site}/deployments; token scope: baas:sites:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "source": {
+        "enum": [
+         "cli",
+         "console",
+         "git"
+        ],
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_createStoragePolicy",
    "product": "baas",
    "operation_id": "createStoragePolicy",
@@ -22579,6 +22781,134 @@
    }
   },
   {
+   "name": "baas_deleteSite",
+   "product": "baas",
+   "operation_id": "deleteSite",
+   "method": "DELETE",
+   "path": "/projects/{id}/sites/{site}",
+   "title": "Delete a site: its deployments, their files and the custom domains that serve it",
+   "description": "Delete a site: its deployments, their files and the custom domains that serve it\n[baas] API: DELETE /baas/v1/projects/{id}/sites/{site}; token scope: baas:sites:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteSiteDeployment",
+   "product": "baas",
+   "operation_id": "deleteSiteDeployment",
+   "method": "DELETE",
+   "path": "/projects/{id}/sites/{site}/deployments/{deployment}",
+   "title": "Delete a deployment that is not live, with its files",
+   "description": "Delete a deployment that is not live, with its files\n[baas] API: DELETE /baas/v1/projects/{id}/sites/{site}/deployments/{deployment}; token scope: baas:sites:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "deployment": {
+      "description": "Deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
+     "deployment"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_deleteVaultSecret",
    "product": "baas",
    "operation_id": "deleteVaultSecret",
@@ -24149,6 +24479,87 @@
    }
   },
   {
+   "name": "baas_finalizeSiteDeployment",
+   "product": "baas",
+   "operation_id": "finalizeSiteDeployment",
+   "method": "POST",
+   "path": "/projects/{id}/sites/{site}/deployments/{deployment}/finalize",
+   "title": "Check an uploaded deployment and make it ready; promote (default true) also makes it live",
+   "description": "Check an uploaded deployment and make it ready; promote (default true) also makes it live\n[baas] API: POST /baas/v1/projects/{id}/sites/{site}/deployments/{deployment}/finalize; token scope: baas:sites:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "promote": {
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "deployment": {
+      "description": "Deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
+     "deployment"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_getAPIDocs",
    "product": "baas",
    "operation_id": "getAPIDocs",
@@ -25687,6 +26098,134 @@
     },
     "required": [
      "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getSite",
+   "product": "baas",
+   "operation_id": "getSite",
+   "method": "GET",
+   "path": "/projects/{id}/sites/{site}",
+   "title": "One site with its newest deployments and the custom domains that serve it",
+   "description": "One site with its newest deployments and the custom domains that serve it\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getSiteDeployment",
+   "product": "baas",
+   "operation_id": "getSiteDeployment",
+   "method": "GET",
+   "path": "/projects/{id}/sites/{site}/deployments/{deployment}",
+   "title": "One deployment",
+   "description": "One deployment\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/deployments/{deployment}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "deployment": {
+      "description": "Deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
+     "deployment"
     ],
     "type": "object"
    }
@@ -28011,6 +28550,110 @@
    }
   },
   {
+   "name": "baas_listSiteDeployments",
+   "product": "baas",
+   "operation_id": "listSiteDeployments",
+   "method": "GET",
+   "path": "/projects/{id}/sites/{site}/deployments",
+   "title": "A site's deployments, newest first",
+   "description": "A site's deployments, newest first\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/deployments; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listSites",
+   "product": "baas",
+   "operation_id": "listSites",
+   "method": "GET",
+   "path": "/projects/{id}/sites",
+   "title": "The project's sites with the plan's sites limits and this month's use",
+   "description": "The project's sites with the plan's sites limits and this month's use\n[baas] API: GET /baas/v1/projects/{id}/sites; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_listStoragePolicies",
    "product": "baas",
    "operation_id": "listStoragePolicies",
@@ -29001,6 +29644,76 @@
     "required": [
      "id",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_promoteSiteDeployment",
+   "product": "baas",
+   "operation_id": "promoteSiteDeployment",
+   "method": "POST",
+   "path": "/projects/{id}/sites/{site}/deployments/{deployment}/promote",
+   "title": "Make a ready deployment live (a release, or a rollback to an earlier one), at once",
+   "description": "Make a ready deployment live (a release, or a rollback to an earlier one), at once\n[baas] API: POST /baas/v1/projects/{id}/sites/{site}/deployments/{deployment}/promote; token scope: baas:sites:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "deployment": {
+      "description": "Deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
+     "deployment"
     ],
     "type": "object"
    }
@@ -32704,6 +33417,139 @@
     "required": [
      "id",
      "snippet",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_updateSite",
+   "product": "baas",
+   "operation_id": "updateSite",
+   "method": "PATCH",
+   "path": "/projects/{id}/sites/{site}",
+   "title": "Rename a site or change its serving settings (the fields sent)",
+   "description": "Rename a site or change its serving settings (the fields sent)\n[baas] API: PATCH /baas/v1/projects/{id}/sites/{site}; token scope: baas:sites:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PATCH changes state",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "clean_urls": {
+        "type": "boolean"
+       },
+       "headers": {
+        "description": "At most 50.",
+        "items": {
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "path": {
+           "description": "An exact path from /, or a prefix ending in * (/assets/*).",
+           "type": "string"
+          },
+          "value": {
+           "maxLength": 1024,
+           "type": "string"
+          }
+         },
+         "required": [
+          "path",
+          "name",
+          "value"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "name": {
+        "type": "string"
+       },
+       "redirects": {
+        "description": "At most 100, first match wins.",
+        "items": {
+         "properties": {
+          "from": {
+           "description": "An exact path from /, or a prefix ending in *.",
+           "type": "string"
+          },
+          "status": {
+           "enum": [
+            301,
+            302,
+            307,
+            308
+           ],
+           "format": "int64",
+           "type": "integer"
+          },
+          "to": {
+           "description": "A path from / or an http(s) URL; :splat is what the * matched.",
+           "type": "string"
+          }
+         },
+         "required": [
+          "from",
+          "to"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "spa_fallback": {
+        "type": "boolean"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
      "body"
     ],
     "type": "object"

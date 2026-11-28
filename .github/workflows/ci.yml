@@ -24,6 +24,9 @@ jobs:
       # generated docs reference shows them (arianet-infra-tasks#1373).
       - name: Check the command help
         run: go run ./cmd/arianet docs check
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: MCP coverage (every spec operation and gateway product has a tool)
+        run: go run ./internal/mcp/catalog/specgen -specs specs -out internal/mcp/catalog/catalog.json -check
       - run: go test -race -count=1 ./...
       - run: go build ./...
 

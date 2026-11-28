@@ -1,0 +1,22 @@
+name: API specs drift
+
+# The MCP tools are generated from the vendored OpenAPI descriptions in
+# specs/. This job fails when the published ones changed, so a new endpoint
+# gets its tool in the next release (run scripts/refresh-specs.sh).
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
+      - run: scripts/refresh-specs.sh --check

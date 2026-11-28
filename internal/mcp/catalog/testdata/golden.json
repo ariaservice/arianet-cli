@@ -1,0 +1,670 @@
+{
+ "version": 1,
+ "products": [
+  {
+   "key": "api",
+   "title": "Legacy API",
+   "prefix": "/api/v1",
+   "relayed": false,
+   "scopes": [
+    "balance:read",
+    "servers:write"
+   ],
+   "spec": "specs/api.yaml",
+   "spec_sha256": "b6bd5550a707f0ea8b91d42f510a092fb4bec6f54974d1f547c247cd20e68674"
+  },
+  {
+   "key": "shop",
+   "title": "Shop API",
+   "prefix": "/shop/v1",
+   "relayed": true,
+   "scopes": [
+    "shop:read",
+    "shop:write"
+   ],
+   "spec": "specs/shop.json",
+   "spec_sha256": "6a7a996df0929cfae99ea1a8ebf91bb4c0427d859864af4e97962eafe711188f"
+  }
+ ],
+ "tools": [
+  {
+   "name": "api_createServer",
+   "product": "api",
+   "operation_id": "createServer",
+   "method": "POST",
+   "path": "/servers",
+   "title": "Create a server",
+   "description": "Create a server\n[api] API: POST /api/v1/servers; token scope: servers:write; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "the gateway lists it as an order path",
+   "scopes": [
+    "servers:write"
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "idempotency": true,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "properties": {
+       "hostname": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "plan_id": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "plan_id"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "api_getBalance",
+   "product": "api",
+   "operation_id": "getBalance",
+   "method": "GET",
+   "path": "/balance",
+   "title": "Wallet balance",
+   "description": "Wallet balance\n[api] API: GET /api/v1/balance; token scope: balance:read; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "balance:read"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_changeItemPlan",
+   "product": "shop",
+   "operation_id": "changeItemPlan",
+   "method": "PUT",
+   "path": "/items/{id}/plan",
+   "title": "Move to another plan",
+   "description": "Move to another plan\n[shop] API: PUT /shop/v1/items/{id}/plan; token scope: shop:write; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "answers 402 (insufficient balance)",
+   "scopes": [
+    "shop:write"
+   ],
+   "permission": "shop:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json"
+   },
+   "price": {
+    "tool": "shop_listPlans",
+    "filter": {
+     "code": "plan"
+    }
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "properties": {
+       "plan": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Item id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_consoleSocket",
+   "product": "shop",
+   "operation_id": "consoleSocket",
+   "method": "GET",
+   "path": "/console/ws",
+   "title": "Console WebSocket",
+   "description": "Console WebSocket\n[shop] API: GET /shop/v1/console/ws; token scope: one of shop:read, shop:write; read-only; not callable over MCP: a WebSocket, which MCP tools cannot hold open; use the panel or the CLI for an interactive console.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "shop:read",
+    "shop:write"
+   ],
+   "unsupported": "a WebSocket, which MCP tools cannot hold open; use the panel or the CLI for an interactive console",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_createItem",
+   "product": "shop",
+   "operation_id": "createItem",
+   "method": "POST",
+   "path": "/items",
+   "title": "Create an item",
+   "description": "Create an item\n[shop] API: POST /shop/v1/items; token scope: shop:write; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "the gateway lists it as an order path",
+   "scopes": [
+    "shop:write"
+   ],
+   "permission": "shop:manage",
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "price": {
+    "tool": "shop_quote",
+    "send_body": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "properties": {
+       "child": {
+        "description": "(recursive Item)",
+        "type": "object"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_deleteItem",
+   "product": "shop",
+   "operation_id": "deleteItem",
+   "method": "DELETE",
+   "path": "/items/{id}",
+   "title": "Delete an item",
+   "description": "Delete an item\n[shop] API: DELETE /shop/v1/items/{id}; token scope: shop:write; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "shop:write"
+   ],
+   "permission": "shop:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Item id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_exportItems",
+   "product": "shop",
+   "operation_id": "exportItems",
+   "method": "GET",
+   "path": "/export",
+   "title": "Export",
+   "description": "Export\n[shop] API: GET /shop/v1/export; token scope: one of shop:read, shop:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "shop:read",
+    "shop:write"
+   ],
+   "permission": "shop:view",
+   "binary": true,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "save_to": {
+      "description": "Local file path to save a file answer to (it is not printed).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_getOpenAPI",
+   "product": "shop",
+   "operation_id": "getOpenAPI",
+   "method": "GET",
+   "path": "/openapi.json",
+   "title": "getOpenAPI",
+   "description": "\n[shop] API: GET /shop/v1/openapi.json; no token needed; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "public": true,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_itemAction",
+   "product": "shop",
+   "operation_id": "itemAction",
+   "method": "POST",
+   "path": "/items/{id}/actions/{op}",
+   "title": "Run an action",
+   "description": "Run an action\n[shop] API: POST /shop/v1/items/{id}/actions/{op}; token scope: shop:write; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "a generic action endpoint (any operation)",
+   "scopes": [
+    "shop:write"
+   ],
+   "permission": "shop:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "op",
+     "arg": "op",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Item id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "op": {
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "op"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_listItems",
+   "product": "shop",
+   "operation_id": "listItems",
+   "method": "GET",
+   "path": "/items",
+   "title": "List items",
+   "description": "List items\n[shop] API: GET /shop/v1/items; token scope: one of shop:read, shop:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "shop:read",
+    "shop:write"
+   ],
+   "permission": "shop:view",
+   "params": [
+    {
+     "name": "page",
+     "arg": "page",
+     "in": "query"
+    },
+    {
+     "name": "body",
+     "arg": "query_body",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "page": {
+      "type": "integer"
+     },
+     "query_body": {
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_listPlans",
+   "product": "shop",
+   "operation_id": "listPlans",
+   "method": "GET",
+   "path": "/plans",
+   "title": "Plans",
+   "description": "Plans\n[shop] API: GET /shop/v1/plans; token scope: one of shop:read, shop:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "shop:read",
+    "shop:write"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_postNotes",
+   "product": "shop",
+   "operation_id": "postNotes",
+   "method": "POST",
+   "path": "/notes",
+   "title": "Add a note",
+   "description": "Add a note\n[shop] API: POST /shop/v1/notes; token scope: shop:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "shop:write"
+   ],
+   "permission": "shop:manage",
+   "body": {
+    "content_type": "application/json"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "properties": {
+       "text": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_quote",
+   "product": "shop",
+   "operation_id": "quote",
+   "method": "POST",
+   "path": "/quote",
+   "title": "Price an item",
+   "description": "Price an item\n[shop] API: POST /shop/v1/quote; token scope: one of shop:read, shop:write; read-only.",
+   "class": "read",
+   "why": "POST that prices without holding anything (quote)",
+   "scopes": [
+    "shop:read",
+    "shop:write"
+   ],
+   "permission": "shop:view",
+   "body": {
+    "content_type": "application/json"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "type": "object"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_revealItemKey",
+   "product": "shop",
+   "operation_id": "revealItemKey",
+   "method": "POST",
+   "path": "/items/{id}/keys/reveal",
+   "title": "Show the item's key",
+   "description": "Show the item's key\n[shop] API: POST /shop/v1/items/{id}/keys/reveal; token scope: shop:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "shop:write"
+   ],
+   "permission": "shop:keys",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "reveal": true,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Item id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "reveal": {
+      "description": "Show the secret: only when the user explicitly asked to see it (needs their confirmation).",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_streamEvents",
+   "product": "shop",
+   "operation_id": "streamEvents",
+   "method": "GET",
+   "path": "/events",
+   "title": "Events",
+   "description": "Events\n[shop] API: GET /shop/v1/events; token scope: one of shop:read, shop:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "shop:read",
+    "shop:write"
+   ],
+   "permission": "shop:view",
+   "stream": true,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "wait_seconds": {
+      "description": "How long to collect events before answering (default 10).",
+      "maximum": 60,
+      "minimum": 1,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "shop_uploadFile",
+   "product": "shop",
+   "operation_id": "uploadFile",
+   "method": "POST",
+   "path": "/uploads",
+   "title": "Upload a file",
+   "description": "Upload a file\n[shop] API: POST /shop/v1/uploads; token scope: shop:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "shop:write"
+   ],
+   "permission": "shop:manage",
+   "body": {
+    "content_type": "application/octet-stream",
+    "required": true,
+    "binary": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body_file": {
+      "description": "Path of a local file sent as the request body (application/octet-stream).",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body_file"
+    ],
+    "type": "object"
+   }
+  }
+ ]
+}

@@ -37,6 +37,7 @@ Get started:
   arianet vps list             List your VPS
   arianet region list          List available regions
   arianet cloud servers list   List your Arianet Cloud servers
+  arianet mcp                  Serve every Arianet API to AI tools (MCP)
 
 Environment:
   ARIANET_TOKEN                 API token
@@ -124,6 +125,7 @@ func init() {
 		newBaremetalCmd(),
 		newSMSCmd(),
 		newBaaSCmd(),
+		newMCPCmd(),
 		newVersionCmd(),
 		newUpgradeCmd(),
 		newDocsCmd(),

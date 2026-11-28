@@ -459,7 +459,7 @@ providers, hooks, secrets and templates, `db settings`/`ssl`/`network`, backups 
 storage policies, S3 keys), `baas:auth-users:manage` (auth users changes, sessions, factors),
 `baas:sites:manage` (sites create, update, delete, deploy, rollback, deployments delete;
 `sites domains add` needs `baas:projects:manage`), `baas:functions:manage` (functions deploy, delete, download, source, invoke, config and secrets
-changes).
+changes), `baas:git:manage` (git connect, update, disconnect, deploy, redeploy, cancel, promote, previews rm).
 
 Commands that destroy something (drop, delete, revoke, purge, disable...) ask first; `--yes`
 skips the question. Deleting a project, restoring a backup and resetting the database password
@@ -591,6 +591,14 @@ arianet baas sites deploy [<id>] ./dist --site shop [--create] [--no-promote]   
 arianet baas sites deployments [<id>] [--site shop] | deployments get|delete [<id>] <deployment-id> [--site shop]
 arianet baas sites rollback [<id>] [<deployment-id>] --site shop   # default: the ready one before the live one
 arianet baas sites domains add [<id>] www.example.com --site shop
+
+# Git deploys: a push to the production branch builds the site and applies arianet/ (migrations,
+# config.toml, functions); other branches and pull/merge requests get previews
+arianet baas git connect [<id>] --provider github|gitlab --repo acme/shop --token-file token.txt [--site shop] [--build-command ...]
+arianet baas git status | update [--production-branch release] [--token-file new.txt] | disconnect
+arianet baas git deploy [--branch feature/x] [--follow] | deployments [--kind preview] | deployment <dep> | logs <dep> [--follow]
+arianet baas git redeploy <dep> | cancel <dep> | promote <dep> | previews | previews rm <alias>
+arianet baas push [<id>] [--dir .] [--dry-run]   # the same backend steps from a local directory
 
 # Logs and use
 arianet baas logs <id> [--source gateway|auth|storage|rest|sql|functions|realtime] [--since 1h] [--status 5] [--level error]

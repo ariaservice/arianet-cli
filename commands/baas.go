@@ -55,7 +55,8 @@ func newBaaSCmd() *cobra.Command {
 			"import, cron, queues, webhooks, snippets), " +
 			"baas:storage:manage (storage writes, policies, S3 keys), baas:auth-users:manage (auth users changes, sessions, factors), " +
 			"baas:functions:manage (functions deploy, delete, download, source, invoke, config and secrets changes), " +
-			"baas:sites:manage (sites create, update, delete, deploy, rollback, deployments delete; sites domains add needs baas:projects:manage)",
+			"baas:sites:manage (sites create, update, delete, deploy, rollback, deployments delete; sites domains add needs baas:projects:manage), " +
+			"baas:git:manage (git connect, update, disconnect, deploy, redeploy, cancel, promote, previews rm)",
 		base: func() string {
 			if apiBase != "" {
 				return apiBase
@@ -66,7 +67,7 @@ func newBaaSCmd() *cobra.Command {
 		`Arianet BaaS: each project is a PostgreSQL database with a public endpoint (REST, auth,
 storage, realtime) and its keys. Create and manage projects, run SQL, manage tables and the
 database's objects, apply migrations from files, generate TypeScript types, configure auth,
-deploy edge functions and static sites, schedule Cron jobs, queues and webhooks, keep secrets in the Vault,
+deploy edge functions and static sites, deploy from a GitHub or GitLab repository, schedule Cron jobs, queues and webhooks, keep secrets in the Vault,
 back up and restore, and print the environment your app needs. Every action of the console
 has a command here.
 
@@ -157,6 +158,8 @@ Projects run in region thr-1.`)
 		auth,
 		p.baasFunctionsCmd(),
 		p.baasSitesCmd(),
+		p.baasGitCmd(),
+		p.baasPushCmd(),
 		p.baasLogsCmd(),
 		p.baasAdvisorsCmd(),
 		p.baasDomainsCmd(),

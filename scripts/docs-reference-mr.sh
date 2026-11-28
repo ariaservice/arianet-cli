@@ -45,7 +45,7 @@ fi
 api() { # api <method> <path> [curl args...]
   local method="$1" path="$2"
   shift 2
-  curl -fsS --retry 3 -X "$method" -H "PRIVATE-TOKEN: ${DOCS_GITLAB_TOKEN}" \
+  curl -fsS --retry 3 -X "$method" -H "Authorization: Bearer ${DOCS_GITLAB_TOKEN}" \
     "${DOCS_GITLAB_URL}/api/v4/projects/${PROJECT_ID}${path}" "$@"
 }
 PROJECT_ID="$(printf '%s' "$DOCS_PROJECT" | jq -sRr @uri)"

@@ -116,3 +116,58 @@ func (cc *CloudClient) DownloadWith(method, path string, query url.Values, body 
 	}
 	return n, nil
 }
+
+// UploadTo sends body (size bytes) to an absolute upload URL the API handed
+// out (e.g. a BaaS site deployment's), whose token is in the URL itself: no
+// Authorization header, no product headers, and no redirect is followed. The
+// URL must be https unless the API itself is reached over http (a local
+// stack). headers are the ones the API named for the upload.
+func (cc *CloudClient) UploadTo(method, rawURL string, headers map[string]string, body io.Reader, size int64, out any) error {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return fmt.Errorf("the API answered an invalid upload URL")
+	}
+	if u.Scheme == "http" && !strings.HasPrefix(cc.c.baseURL, "http://") {
+		return fmt.Errorf("refusing to upload over plain http to %s", u.Host)
+	}
+	req, err := http.NewRequest(method, u.String(), body)
+	if err != nil {
+		return fmt.Errorf("build request: %w", err)
+	}
+	req.ContentLength = size
+	req.Header.Set("User-Agent", "arianet-cli/"+version.Version)
+	req.Header.Set("Accept", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	if req.Header.Get("Content-Type") == "" {
+		req.Header.Set("Content-Type", "application/octet-stream")
+	}
+	client := &http.Client{
+		Transport:     cc.c.httpClient.Transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return &transportError{err}
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	if err != nil {
+		return &transportError{err}
+	}
+	if resp.StatusCode >= 300 {
+		return cloudError(resp, raw)
+	}
+	if out == nil || len(bytes.TrimSpace(raw)) == 0 {
+		return nil
+	}
+	if rawOut, ok := out.(*json.RawMessage); ok {
+		*rawOut = append((*rawOut)[:0], raw...)
+		return nil
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return badResponse(resp)
+	}
+	return nil
+}

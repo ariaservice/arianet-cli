@@ -218,7 +218,12 @@ func describeError(err error) (string, []string) {
 	case "INSUFFICIENT_SCOPE":
 		return apiErr.Message, []string{"Create a token that includes the required scope at https://cloud.ariaservice.net/users/api-tokens"}
 	case "FORBIDDEN":
-		return apiErr.Message, []string{cloudScopesHint}
+		// Not the cloud hint for every product: a BaaS Sites call refused for a missing
+		// baas:sites:manage was told about cloud:servers:* scopes.
+		return apiErr.Message, []string{
+			"Your token may lack the scope this command needs: `--help` on the command names it.",
+			"Create a token that includes it at https://cloud.ariaservice.net/users/api-tokens",
+		}
 	case "IDENTITY_NEEDED":
 		return apiErr.Message, []string{"Verify your identity at https://cloud.ariaservice.net, then try again."}
 	case "IP_NOT_ALLOWED":

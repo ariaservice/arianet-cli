@@ -100,10 +100,11 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "spec": "specs/baas.json",
-   "spec_sha256": "639079929cbd800988acf648f61a0c2f10b72c13277203564b5161069af5bfdc"
+   "spec_sha256": "624e57c42e336d27d66a24c2a3994f59ac24c2ca083bd8eaa943c86133611932"
   }
  ],
  "tools": [
@@ -19441,6 +19442,64 @@
    }
   },
   {
+   "name": "baas_cancelGitDeployment",
+   "product": "baas",
+   "operation_id": "cancelGitDeployment",
+   "method": "POST",
+   "path": "/projects/{id}/git/deployments/{deployment}/cancel",
+   "title": "Cancel a deployment: a queued one at once, a running one at its next step (its build is stopped)",
+   "description": "Cancel a deployment: a queued one at once, a running one at its next step (its build is stopped)\n[baas] API: POST /baas/v1/projects/{id}/git/deployments/{deployment}/cancel; token scope: baas:git:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "deployment": {
+      "description": "Git deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "deployment"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_cancelProjectTransfer",
    "product": "baas",
    "operation_id": "cancelProjectTransfer",
@@ -19666,6 +19725,146 @@
     "required": [
      "id",
      "domain"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_connectGit",
+   "product": "baas",
+   "operation_id": "connectGit",
+   "method": "PUT",
+   "path": "/projects/{id}/git",
+   "title": "Connect a repository (201) or change the connection (200): the token is checked against the repository and branch, the…",
+   "description": "Connect a repository (201) or change the connection (200): the token is checked against the repository and branch, the webhook registered with a new secret; deploys act with your permissions\n[baas] API: PUT /baas/v1/projects/{id}/git; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "base_url": {
+        "description": "Empty: https://api.github.com or https://gitlab.com.",
+        "type": "string"
+       },
+       "config_path": {
+        "type": "string"
+       },
+       "functions_dir": {
+        "type": "string"
+       },
+       "migrations_dir": {
+        "type": "string"
+       },
+       "no_site": {
+        "description": "Build no site (the backend only).",
+        "type": "boolean"
+       },
+       "previews": {
+        "type": "boolean"
+       },
+       "production_branch": {
+        "description": "Empty: the repository's default branch.",
+        "type": "string"
+       },
+       "provider": {
+        "enum": [
+         "github",
+         "gitlab"
+        ],
+        "type": "string"
+       },
+       "repo": {
+        "type": "string"
+       },
+       "root_dir": {
+        "type": "string"
+       },
+       "site": {
+        "additionalProperties": false,
+        "properties": {
+         "build_command": {
+          "maxLength": 1024,
+          "type": "string"
+         },
+         "env": {
+          "additionalProperties": {
+           "maxLength": 4096,
+           "type": "string"
+          },
+          "description": "The build's environment (not secret; at most 50).",
+          "properties": {},
+          "type": "object"
+         },
+         "install_command": {
+          "maxLength": 1024,
+          "type": "string"
+         },
+         "name": {
+          "description": "The site the builds deploy to (made when missing).",
+          "type": "string"
+         },
+         "output_dir": {
+          "description": "Relative to root_dir; empty: the first of dist, build, out, public.",
+          "type": "string"
+         },
+         "package_manager": {
+          "enum": [
+           "auto",
+           "npm",
+           "pnpm",
+           "yarn"
+          ],
+          "type": "string"
+         }
+        },
+        "required": [
+         "name"
+        ],
+        "type": "object"
+       },
+       "token": {
+        "description": "GitHub fine-grained token (Contents read, Webhooks and Commit statuses read and write) or GitLab project access token (api, read_repository; Maintainer). Requi…",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
     ],
     "type": "object"
    }
@@ -20297,6 +20496,63 @@
    }
   },
   {
+   "name": "baas_createGitDeployment",
+   "product": "baas",
+   "operation_id": "createGitDeployment",
+   "method": "POST",
+   "path": "/projects/{id}/git/deployments",
+   "title": "Deploy a branch's head now (the production branch when none): production for it, else a preview",
+   "description": "Deploy a branch's head now (the production branch when none): production for it, else a preview\n[baas] API: POST /baas/v1/projects/{id}/git/deployments; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "branch": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_createIndex",
    "product": "baas",
    "operation_id": "createIndex",
@@ -20424,7 +20680,7 @@
    "method": "POST",
    "path": "/projects/{id}/logs/queries",
    "title": "Save a logs explorer query",
-   "description": "Save a logs explorer query\n[baas] API: POST /baas/v1/projects/{id}/logs/queries; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; changes state: needs the user's confirmation.",
+   "description": "Save a logs explorer query\n[baas] API: POST /baas/v1/projects/{id}/logs/queries; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; changes state: needs the user's confirmation.",
    "class": "write",
    "why": "POST changes state",
    "scopes": [
@@ -20433,7 +20689,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -22266,13 +22523,70 @@
    }
   },
   {
+   "name": "baas_deleteGitPreview",
+   "product": "baas",
+   "operation_id": "deleteGitPreview",
+   "method": "DELETE",
+   "path": "/projects/{id}/git/previews/{alias}",
+   "title": "Remove a preview (the branch's next push makes it again)",
+   "description": "Remove a preview (the branch's next push makes it again)\n[baas] API: DELETE /baas/v1/projects/{id}/git/previews/{alias}; token scope: baas:git:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "alias",
+     "arg": "alias",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "description": "The preview's alias.",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "alias"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_deleteLogQuery",
    "product": "baas",
    "operation_id": "deleteLogQuery",
    "method": "DELETE",
    "path": "/projects/{id}/logs/queries/{query}",
    "title": "Delete a saved query",
-   "description": "Delete a saved query\n[baas] API: DELETE /baas/v1/projects/{id}/logs/queries/{query}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "description": "Delete a saved query\n[baas] API: DELETE /baas/v1/projects/{id}/logs/queries/{query}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; DESTRUCTIVE: needs the user's confirmation.",
    "class": "destructive",
    "destructive": true,
    "why": "DELETE removes",
@@ -22282,7 +22596,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -23149,7 +23464,7 @@
    "method": "GET",
    "path": "/projects/{id}/tables/{table}",
    "title": "One table: columns, keys, indexes, policies, triggers",
-   "description": "One table: columns, keys, indexes, policies, triggers\n[baas] API: GET /baas/v1/projects/{id}/tables/{table}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One table: columns, keys, indexes, policies, triggers\n[baas] API: GET /baas/v1/projects/{id}/tables/{table}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -23158,7 +23473,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -23261,6 +23577,52 @@
     "required": [
      "id",
      "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_disconnectGit",
+   "product": "baas",
+   "operation_id": "disconnectGit",
+   "method": "DELETE",
+   "path": "/projects/{id}/git",
+   "title": "Disconnect the repository: its webhook is removed, its queued deployments canceled, its previews removed",
+   "description": "Disconnect the repository: its webhook is removed, its queued deployments canceled, its previews removed\n[baas] API: DELETE /baas/v1/projects/{id}/git; token scope: baas:git:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
     ],
     "type": "object"
    }
@@ -23399,7 +23761,7 @@
    "method": "GET",
    "path": "/projects/{id}/storage/buckets/{bucket}/object",
    "title": "Download an object (always as an attachment)",
-   "description": "Download an object (always as an attachment)\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets/{bucket}/object; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Download an object (always as an attachment)\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets/{bucket}/object; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -23408,7 +23770,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24425,7 +24788,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/export",
    "title": "Download a table as CSV, streamed",
-   "description": "Download a table as CSV, streamed\n[baas] API: GET /baas/v1/projects/{id}/database/export; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Download a table as CSV, streamed\n[baas] API: GET /baas/v1/projects/{id}/database/export; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24434,7 +24797,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24566,7 +24930,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/api-docs",
    "title": "The API reference: every table, view and function the REST API serves, with real column names and types and what anon a…",
-   "description": "The API reference: every table, view and function the REST API serves, with real column names and types and what anon and authenticated may do\n[baas] API: GET /baas/v1/projects/{id}/database/api-docs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The API reference: every table, view and function the REST API serves, with real column names and types and what anon and authenticated may do\n[baas] API: GET /baas/v1/projects/{id}/database/api-docs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24575,7 +24939,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24612,7 +24977,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/api-settings",
    "title": "The schemas the REST API serves, the default first",
-   "description": "The schemas the REST API serves, the default first\n[baas] API: GET /baas/v1/projects/{id}/database/api-settings; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The schemas the REST API serves, the default first\n[baas] API: GET /baas/v1/projects/{id}/database/api-settings; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24621,7 +24986,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24658,7 +25024,7 @@
    "method": "GET",
    "path": "/actions/{id}",
    "title": "One operation; poll it until state is success or error",
-   "description": "One operation; poll it until state is success or error\n[baas] API: GET /baas/v1/actions/{id}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One operation; poll it until state is success or error\n[baas] API: GET /baas/v1/actions/{id}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24667,7 +25033,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24705,7 +25072,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/settings",
    "title": "How the project's auth treats its users, with the meta the console needs (secrets set, the plan's auth limits, the call…",
-   "description": "How the project's auth treats its users, with the meta the console needs (secrets set, the plan's auth limits, the callback URL)\n[baas] API: GET /baas/v1/projects/{id}/auth/settings; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "How the project's auth treats its users, with the meta the console needs (secrets set, the plan's auth limits, the callback URL)\n[baas] API: GET /baas/v1/projects/{id}/auth/settings; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24714,7 +25081,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24751,7 +25119,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/users/{user}",
    "title": "One user",
-   "description": "One user\n[baas] API: GET /baas/v1/projects/{id}/auth/users/{user}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One user\n[baas] API: GET /baas/v1/projects/{id}/auth/users/{user}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24760,7 +25128,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24809,7 +25178,7 @@
    "method": "GET",
    "path": "/projects/{id}/storage/buckets/{bucket}",
    "title": "One bucket",
-   "description": "One bucket\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets/{bucket}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One bucket\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets/{bucket}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24818,7 +25187,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24866,7 +25236,7 @@
    "method": "GET",
    "path": "/projects/{id}/connect",
    "title": "The API page: endpoint, key previews, direct database connection, snippets",
-   "description": "The API page: endpoint, key previews, direct database connection, snippets\n[baas] API: GET /baas/v1/projects/{id}/connect; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The API page: endpoint, key previews, direct database connection, snippets\n[baas] API: GET /baas/v1/projects/{id}/connect; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24875,7 +25245,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24912,7 +25283,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/settings",
    "title": "Connection strings, SSL, network restrictions, timeout and size",
-   "description": "Connection strings, SSL, network restrictions, timeout and size\n[baas] API: GET /baas/v1/projects/{id}/database/settings; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Connection strings, SSL, network restrictions, timeout and size\n[baas] API: GET /baas/v1/projects/{id}/database/settings; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24921,7 +25292,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -24958,7 +25330,7 @@
    "method": "GET",
    "path": "/projects/{id}/functions/{name}",
    "title": "One function with its newest versions",
-   "description": "One function with its newest versions\n[baas] API: GET /baas/v1/projects/{id}/functions/{name}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One function with its newest versions\n[baas] API: GET /baas/v1/projects/{id}/functions/{name}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24967,7 +25339,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25016,7 +25389,7 @@
    "method": "GET",
    "path": "/projects/{id}/functions/{name}/logs",
    "title": "The function's invocations and console lines of the last 7 days, newest first",
-   "description": "The function's invocations and console lines of the last 7 days, newest first\n[baas] API: GET /baas/v1/projects/{id}/functions/{name}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The function's invocations and console lines of the last 7 days, newest first\n[baas] API: GET /baas/v1/projects/{id}/functions/{name}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25025,7 +25398,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25170,7 +25544,7 @@
    "method": "GET",
    "path": "/projects/{id}/functions/{name}/stats",
    "title": "Invocations, errors and the average duration per hour (24h) or per 6 hours (7d)",
-   "description": "Invocations, errors and the average duration per hour (24h) or per 6 hours (7d)\n[baas] API: GET /baas/v1/projects/{id}/functions/{name}/stats; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Invocations, errors and the average duration per hour (24h) or per 6 hours (7d)\n[baas] API: GET /baas/v1/projects/{id}/functions/{name}/stats; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25179,7 +25553,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25240,7 +25615,7 @@
    "method": "GET",
    "path": "/projects/{id}/functions/config",
    "title": "The project's functions settings",
-   "description": "The project's functions settings\n[baas] API: GET /baas/v1/projects/{id}/functions/config; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's functions settings\n[baas] API: GET /baas/v1/projects/{id}/functions/config; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25249,7 +25624,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25280,13 +25656,13 @@
    }
   },
   {
-   "name": "baas_getImportLimits",
+   "name": "baas_getGit",
    "product": "baas",
-   "operation_id": "getImportLimits",
+   "operation_id": "getGit",
    "method": "GET",
-   "path": "/projects/{id}/database/import",
-   "title": "How much one CSV import takes on the project's plan",
-   "description": "How much one CSV import takes on the project's plan\n[baas] API: GET /baas/v1/projects/{id}/database/import; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "path": "/projects/{id}/git",
+   "title": "The project's connected repository (null when none), the plan's build limits and this month's build time",
+   "description": "The project's connected repository (null when none), the plan's build limits and this month's build time\n[baas] API: GET /baas/v1/projects/{id}/git; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25295,7 +25671,183 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getGitDeployment",
+   "product": "baas",
+   "operation_id": "getGitDeployment",
+   "method": "GET",
+   "path": "/projects/{id}/git/deployments/{deployment}",
+   "title": "One deployment with what each step did",
+   "description": "One deployment with what each step did\n[baas] API: GET /baas/v1/projects/{id}/git/deployments/{deployment}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "deployment": {
+      "description": "Git deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "deployment"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getGitDeploymentLogs",
+   "product": "baas",
+   "operation_id": "getGitDeploymentLogs",
+   "method": "GET",
+   "path": "/projects/{id}/git/deployments/{deployment}/logs",
+   "title": "The deployment's log (the pipeline's steps and the build's output, credentials removed) from offset; read again from ne…",
+   "description": "The deployment's log (the pipeline's steps and the build's output, credentials removed) from offset; read again from next_offset until done. reset: the log was cut, text is from its start\n[baas] API: GET /baas/v1/projects/{id}/git/deployments/{deployment}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "offset",
+     "arg": "offset",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "deployment": {
+      "description": "Git deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "offset": {
+      "format": "int64",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "deployment"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getImportLimits",
+   "product": "baas",
+   "operation_id": "getImportLimits",
+   "method": "GET",
+   "path": "/projects/{id}/database/import",
+   "title": "How much one CSV import takes on the project's plan",
+   "description": "How much one CSV import takes on the project's plan\n[baas] API: GET /baas/v1/projects/{id}/database/import; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25354,7 +25906,7 @@
    "method": "GET",
    "path": "/projects/{id}",
    "title": "One project",
-   "description": "One project\n[baas] API: GET /baas/v1/projects/{id}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One project\n[baas] API: GET /baas/v1/projects/{id}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25363,7 +25915,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25400,7 +25953,7 @@
    "method": "GET",
    "path": "/projects/{id}/settings/api",
    "title": "The REST max rows and the access token lifetime",
-   "description": "The REST max rows and the access token lifetime\n[baas] API: GET /baas/v1/projects/{id}/settings/api; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The REST max rows and the access token lifetime\n[baas] API: GET /baas/v1/projects/{id}/settings/api; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25409,7 +25962,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25446,7 +26000,7 @@
    "method": "GET",
    "path": "/projects/{id}/advisors",
    "title": "The newest advisor run: security and performance lints with fixes",
-   "description": "The newest advisor run: security and performance lints with fixes\n[baas] API: GET /baas/v1/projects/{id}/advisors; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The newest advisor run: security and performance lints with fixes\n[baas] API: GET /baas/v1/projects/{id}/advisors; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25455,7 +26009,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25504,7 +26059,7 @@
    "method": "GET",
    "path": "/projects/{id}/logs/{log}",
    "title": "One request log record",
-   "description": "One request log record\n[baas] API: GET /baas/v1/projects/{id}/logs/{log}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One request log record\n[baas] API: GET /baas/v1/projects/{id}/logs/{log}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25513,7 +26068,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25562,7 +26118,7 @@
    "method": "GET",
    "path": "/projects/{id}/logs",
    "title": "Request logs of the last 7 days: the endpoint's requests (gateway, or one component) and SQL editor runs",
-   "description": "Request logs of the last 7 days: the endpoint's requests (gateway, or one component) and SQL editor runs\n[baas] API: GET /baas/v1/projects/{id}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Request logs of the last 7 days: the endpoint's requests (gateway, or one component) and SQL editor runs\n[baas] API: GET /baas/v1/projects/{id}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25571,7 +26127,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25700,7 +26257,7 @@
    "method": "GET",
    "path": "/projects/{id}/settings/pause",
    "title": "When an idle project pauses",
-   "description": "When an idle project pauses\n[baas] API: GET /baas/v1/projects/{id}/settings/pause; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "When an idle project pauses\n[baas] API: GET /baas/v1/projects/{id}/settings/pause; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25709,7 +26266,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25746,7 +26304,7 @@
    "method": "GET",
    "path": "/projects/{id}/realtime",
    "title": "The realtime endpoint, the plan's realtime limits and the tables enabled for Postgres Changes",
-   "description": "The realtime endpoint, the plan's realtime limits and the tables enabled for Postgres Changes\n[baas] API: GET /baas/v1/projects/{id}/realtime; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The realtime endpoint, the plan's realtime limits and the tables enabled for Postgres Changes\n[baas] API: GET /baas/v1/projects/{id}/realtime; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25755,7 +26313,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25792,7 +26351,7 @@
    "method": "GET",
    "path": "/projects/{id}/reports",
    "title": "Charts of API requests, auth, storage and the database over a range",
-   "description": "Charts of API requests, auth, storage and the database over a range\n[baas] API: GET /baas/v1/projects/{id}/reports; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Charts of API requests, auth, storage and the database over a range\n[baas] API: GET /baas/v1/projects/{id}/reports; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25801,7 +26360,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25852,7 +26412,7 @@
    "method": "GET",
    "path": "/projects/{id}/schema",
    "title": "The schema as SQL (tables, views, functions, types, policies; no data)",
-   "description": "The schema as SQL (tables, views, functions, types, policies; no data)\n[baas] API: GET /baas/v1/projects/{id}/schema; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The schema as SQL (tables, views, functions, types, policies; no data)\n[baas] API: GET /baas/v1/projects/{id}/schema; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25861,7 +26421,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25907,7 +26468,7 @@
    "method": "GET",
    "path": "/projects/{id}/transfer",
    "title": "The project's pending transfer to another account",
-   "description": "The project's pending transfer to another account\n[baas] API: GET /baas/v1/projects/{id}/transfer; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's pending transfer to another account\n[baas] API: GET /baas/v1/projects/{id}/transfer; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25916,7 +26477,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -25953,7 +26515,7 @@
    "method": "GET",
    "path": "/projects/{id}/types/typescript",
    "title": "TypeScript types of the schema for typed clients",
-   "description": "TypeScript types of the schema for typed clients\n[baas] API: GET /baas/v1/projects/{id}/types/typescript; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "TypeScript types of the schema for typed clients\n[baas] API: GET /baas/v1/projects/{id}/types/typescript; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -25962,7 +26524,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26008,7 +26571,7 @@
    "method": "GET",
    "path": "/projects/{id}/usage",
    "title": "This month's use against the plan, with a daily series",
-   "description": "This month's use against the plan, with a daily series\n[baas] API: GET /baas/v1/projects/{id}/usage; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "This month's use against the plan, with a daily series\n[baas] API: GET /baas/v1/projects/{id}/usage; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26017,7 +26580,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26054,7 +26618,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/diagram",
    "title": "A schema's tables, columns and foreign keys (at most 200 tables)",
-   "description": "A schema's tables, columns and foreign keys (at most 200 tables)\n[baas] API: GET /baas/v1/projects/{id}/database/diagram; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A schema's tables, columns and foreign keys (at most 200 tables)\n[baas] API: GET /baas/v1/projects/{id}/database/diagram; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26063,7 +26627,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26109,7 +26674,7 @@
    "method": "GET",
    "path": "/projects/{id}/sites/{site}",
    "title": "One site with its newest deployments and the custom domains that serve it",
-   "description": "One site with its newest deployments and the custom domains that serve it\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One site with its newest deployments and the custom domains that serve it\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26118,7 +26683,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26167,7 +26733,7 @@
    "method": "GET",
    "path": "/projects/{id}/sites/{site}/deployments/{deployment}",
    "title": "One deployment",
-   "description": "One deployment\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/deployments/{deployment}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One deployment\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/deployments/{deployment}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26176,7 +26742,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26237,7 +26804,7 @@
    "method": "GET",
    "path": "/projects/{id}/webhooks/{hook}",
    "title": "One webhook",
-   "description": "One webhook\n[baas] API: GET /baas/v1/projects/{id}/webhooks/{hook}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "One webhook\n[baas] API: GET /baas/v1/projects/{id}/webhooks/{hook}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26246,7 +26813,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26657,7 +27225,7 @@
    "method": "GET",
    "path": "/actions",
    "title": "Your latest operations",
-   "description": "Your latest operations\n[baas] API: GET /baas/v1/actions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Your latest operations\n[baas] API: GET /baas/v1/actions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26666,7 +27234,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26700,7 +27269,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/audit",
    "title": "The project's auth events, newest first",
-   "description": "The project's auth events, newest first\n[baas] API: GET /baas/v1/projects/{id}/auth/audit; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's auth events, newest first\n[baas] API: GET /baas/v1/projects/{id}/auth/audit; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26709,7 +27278,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26819,7 +27389,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/sms",
    "title": "The project's SMS log: each code sent, its delivery state, line and operator (the code's last two digits only)",
-   "description": "The project's SMS log: each code sent, its delivery state, line and operator (the code's last two digits only)\n[baas] API: GET /baas/v1/projects/{id}/auth/sms; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's SMS log: each code sent, its delivery state, line and operator (the code's last two digits only)\n[baas] API: GET /baas/v1/projects/{id}/auth/sms; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26828,7 +27398,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26895,7 +27466,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/templates",
    "title": "Every email template, with the project's own text where it has one",
-   "description": "Every email template, with the project's own text where it has one\n[baas] API: GET /baas/v1/projects/{id}/auth/templates; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Every email template, with the project's own text where it has one\n[baas] API: GET /baas/v1/projects/{id}/auth/templates; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26904,7 +27475,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26941,7 +27513,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/users/{user}/factors",
    "title": "The user's MFA factors",
-   "description": "The user's MFA factors\n[baas] API: GET /baas/v1/projects/{id}/auth/users/{user}/factors; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The user's MFA factors\n[baas] API: GET /baas/v1/projects/{id}/auth/users/{user}/factors; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -26950,7 +27522,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -26999,7 +27572,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/users/{user}/sessions",
    "title": "The user's sessions",
-   "description": "The user's sessions\n[baas] API: GET /baas/v1/projects/{id}/auth/users/{user}/sessions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The user's sessions\n[baas] API: GET /baas/v1/projects/{id}/auth/users/{user}/sessions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27008,7 +27581,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27057,7 +27631,7 @@
    "method": "GET",
    "path": "/projects/{id}/auth/users",
    "title": "The project's users",
-   "description": "The project's users\n[baas] API: GET /baas/v1/projects/{id}/auth/users; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's users\n[baas] API: GET /baas/v1/projects/{id}/auth/users; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27066,7 +27640,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27133,7 +27708,7 @@
    "method": "GET",
    "path": "/projects/{id}/backups",
    "title": "Backups of the project and its plan's policy",
-   "description": "Backups of the project and its plan's policy\n[baas] API: GET /baas/v1/projects/{id}/backups; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Backups of the project and its plan's policy\n[baas] API: GET /baas/v1/projects/{id}/backups; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27142,7 +27717,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27179,7 +27755,7 @@
    "method": "GET",
    "path": "/projects/{id}/storage/buckets",
    "title": "The project's buckets",
-   "description": "The project's buckets\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's buckets\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27188,7 +27764,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27225,7 +27802,7 @@
    "method": "GET",
    "path": "/projects/{id}/column-types",
    "title": "Your enum types, for a column's type",
-   "description": "Your enum types, for a column's type\n[baas] API: GET /baas/v1/projects/{id}/column-types; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Your enum types, for a column's type\n[baas] API: GET /baas/v1/projects/{id}/column-types; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27234,7 +27811,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27271,7 +27849,7 @@
    "method": "GET",
    "path": "/projects/{id}/cron/jobs",
    "title": "Cron jobs",
-   "description": "Cron jobs\n[baas] API: GET /baas/v1/projects/{id}/cron/jobs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Cron jobs\n[baas] API: GET /baas/v1/projects/{id}/cron/jobs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27280,7 +27858,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27317,7 +27896,7 @@
    "method": "GET",
    "path": "/projects/{id}/cron/jobs/{job}/runs",
    "title": "A Cron job's run history (7 days)",
-   "description": "A Cron job's run history (7 days)\n[baas] API: GET /baas/v1/projects/{id}/cron/jobs/{job}/runs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A Cron job's run history (7 days)\n[baas] API: GET /baas/v1/projects/{id}/cron/jobs/{job}/runs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27326,7 +27905,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27395,7 +27975,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/functions",
    "title": "A schema's functions (not those of extensions), with arguments, return type, language and security",
-   "description": "A schema's functions (not those of extensions), with arguments, return type, language and security\n[baas] API: GET /baas/v1/projects/{id}/database/functions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A schema's functions (not those of extensions), with arguments, return type, language and security\n[baas] API: GET /baas/v1/projects/{id}/database/functions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27404,7 +27984,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27450,7 +28031,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/roles",
    "title": "The API roles and the project's own database roles, read-only",
-   "description": "The API roles and the project's own database roles, read-only\n[baas] API: GET /baas/v1/projects/{id}/database/roles; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The API roles and the project's own database roles, read-only\n[baas] API: GET /baas/v1/projects/{id}/database/roles; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27459,7 +28040,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27496,7 +28078,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/schemas",
    "title": "The database's schemas with counts, which the REST API serves and which are protected",
-   "description": "The database's schemas with counts, which the REST API serves and which are protected\n[baas] API: GET /baas/v1/projects/{id}/database/schemas; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The database's schemas with counts, which the REST API serves and which are protected\n[baas] API: GET /baas/v1/projects/{id}/database/schemas; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27505,7 +28087,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27542,7 +28125,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/enums",
    "title": "A schema's enumerated types",
-   "description": "A schema's enumerated types\n[baas] API: GET /baas/v1/projects/{id}/database/enums; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A schema's enumerated types\n[baas] API: GET /baas/v1/projects/{id}/database/enums; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27551,7 +28134,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27597,7 +28181,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/extensions",
    "title": "The extensions on offer and installed, with their state in this database",
-   "description": "The extensions on offer and installed, with their state in this database\n[baas] API: GET /baas/v1/projects/{id}/database/extensions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The extensions on offer and installed, with their state in this database\n[baas] API: GET /baas/v1/projects/{id}/database/extensions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27606,7 +28190,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27643,7 +28228,7 @@
    "method": "GET",
    "path": "/projects/{id}/functions/secrets",
    "title": "The functions' secrets: names and digests, never values",
-   "description": "The functions' secrets: names and digests, never values\n[baas] API: GET /baas/v1/projects/{id}/functions/secrets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The functions' secrets: names and digests, never values\n[baas] API: GET /baas/v1/projects/{id}/functions/secrets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27652,7 +28237,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27694,7 +28280,7 @@
    "method": "GET",
    "path": "/projects/{id}/functions",
    "title": "The project's Edge Functions with the plan's limits and this month's invocations",
-   "description": "The project's Edge Functions with the plan's limits and this month's invocations\n[baas] API: GET /baas/v1/projects/{id}/functions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's Edge Functions with the plan's limits and this month's invocations\n[baas] API: GET /baas/v1/projects/{id}/functions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27703,7 +28289,160 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitDeployments",
+   "product": "baas",
+   "operation_id": "listGitDeployments",
+   "method": "GET",
+   "path": "/projects/{id}/git/deployments",
+   "title": "Deployments from git, newest first",
+   "description": "Deployments from git, newest first\n[baas] API: GET /baas/v1/projects/{id}/git/deployments; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "kind",
+     "arg": "kind",
+     "in": "query"
+    },
+    {
+     "name": "branch",
+     "arg": "branch",
+     "in": "query"
+    },
+    {
+     "name": "status",
+     "arg": "status",
+     "in": "query"
+    },
+    {
+     "name": "before",
+     "arg": "before",
+     "in": "query"
+    },
+    {
+     "name": "limit",
+     "arg": "limit",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "before": {
+      "description": "Deployments older than this id.",
+      "format": "int64",
+      "type": "integer"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "production",
+       "preview"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "format": "int64",
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "queued",
+       "building",
+       "deploying",
+       "ready",
+       "failed",
+       "canceled",
+       "superseded"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitPreviews",
+   "product": "baas",
+   "operation_id": "listGitPreviews",
+   "method": "GET",
+   "path": "/projects/{id}/git/previews",
+   "title": "The previews of the project's sites: \u003calias\u003e--\u003csite\u003e hostnames, each serving a branch's latest build",
+   "description": "The previews of the project's sites: \u003calias\u003e--\u003csite\u003e hostnames, each serving a branch's latest build\n[baas] API: GET /baas/v1/projects/{id}/git/previews; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27740,7 +28479,7 @@
    "method": "GET",
    "path": "/projects/{id}/tables/{table}/indexes",
    "title": "A table's indexes",
-   "description": "A table's indexes\n[baas] API: GET /baas/v1/projects/{id}/tables/{table}/indexes; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A table's indexes\n[baas] API: GET /baas/v1/projects/{id}/tables/{table}/indexes; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27749,7 +28488,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27797,7 +28537,7 @@
    "method": "GET",
    "path": "/projects/{id}/logs/queries",
    "title": "The project's saved logs explorer queries",
-   "description": "The project's saved logs explorer queries\n[baas] API: GET /baas/v1/projects/{id}/logs/queries; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's saved logs explorer queries\n[baas] API: GET /baas/v1/projects/{id}/logs/queries; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27806,7 +28546,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27843,7 +28584,7 @@
    "method": "GET",
    "path": "/projects/{id}/storage/buckets/{bucket}/objects",
    "title": "A folder of a bucket",
-   "description": "A folder of a bucket\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets/{bucket}/objects; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A folder of a bucket\n[baas] API: GET /baas/v1/projects/{id}/storage/buckets/{bucket}/objects; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27852,7 +28593,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -27937,7 +28679,7 @@
    "method": "GET",
    "path": "/plans",
    "title": "Plans for sale, with their limits",
-   "description": "Plans for sale, with their limits\n[baas] API: GET /baas/v1/plans; token scope: one of baas:projects:read, baas:projects:manage, baas:keys:manage, baas:sql:execute, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Plans for sale, with their limits\n[baas] API: GET /baas/v1/plans; token scope: one of baas:projects:read, baas:projects:manage, baas:keys:manage, baas:sql:execute, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27948,7 +28690,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "input_schema": {
     "additionalProperties": false,
@@ -27968,7 +28711,7 @@
    "method": "GET",
    "path": "/projects/{id}/actions",
    "title": "The project's operations",
-   "description": "The project's operations\n[baas] API: GET /baas/v1/projects/{id}/actions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's operations\n[baas] API: GET /baas/v1/projects/{id}/actions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -27977,7 +28720,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28025,7 +28769,7 @@
    "method": "GET",
    "path": "/projects/{id}/domains",
    "title": "The project's custom domains and its plan's allowance",
-   "description": "The project's custom domains and its plan's allowance\n[baas] API: GET /baas/v1/projects/{id}/domains; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's custom domains and its plan's allowance\n[baas] API: GET /baas/v1/projects/{id}/domains; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28034,7 +28778,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28071,7 +28816,7 @@
    "method": "GET",
    "path": "/projects/{id}/keys",
    "title": "The project's keys, as previews",
-   "description": "The project's keys, as previews\n[baas] API: GET /baas/v1/projects/{id}/keys; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's keys, as previews\n[baas] API: GET /baas/v1/projects/{id}/keys; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28080,7 +28825,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28117,7 +28863,7 @@
    "method": "GET",
    "path": "/projects/{id}/migrations",
    "title": "The migrations recorded as applied in the project",
-   "description": "The migrations recorded as applied in the project\n[baas] API: GET /baas/v1/projects/{id}/migrations; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The migrations recorded as applied in the project\n[baas] API: GET /baas/v1/projects/{id}/migrations; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28126,7 +28872,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28163,7 +28910,7 @@
    "method": "GET",
    "path": "/projects",
    "title": "Your projects",
-   "description": "Your projects\n[baas] API: GET /baas/v1/projects; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Your projects\n[baas] API: GET /baas/v1/projects; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28172,7 +28919,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "input_schema": {
@@ -28193,7 +28941,7 @@
    "method": "GET",
    "path": "/projects/{id}/queues/{queue}/messages",
    "title": "A queue's messages (or its archive)",
-   "description": "A queue's messages (or its archive)\n[baas] API: GET /baas/v1/projects/{id}/queues/{queue}/messages; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A queue's messages (or its archive)\n[baas] API: GET /baas/v1/projects/{id}/queues/{queue}/messages; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28202,7 +28950,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28270,7 +29019,7 @@
    "method": "GET",
    "path": "/projects/{id}/queues",
    "title": "Queues",
-   "description": "Queues\n[baas] API: GET /baas/v1/projects/{id}/queues; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Queues\n[baas] API: GET /baas/v1/projects/{id}/queues; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28279,7 +29028,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28310,13 +29060,13 @@
    }
   },
   {
-   "name": "baas_listRows",
+   "name": "baas_listQuotas",
    "product": "baas",
-   "operation_id": "listRows",
+   "operation_id": "listQuotas",
    "method": "GET",
-   "path": "/projects/{id}/tables/{table}/rows",
-   "title": "A page of rows",
-   "description": "A page of rows\n[baas] API: GET /baas/v1/projects/{id}/tables/{table}/rows; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "path": "/quotas",
+   "title": "The account's quota: what it holds of each resource and its limit. Beyond a limit a create is refused with 403 quota_ex…",
+   "description": "The account's quota: what it holds of each resource and its limit. Beyond a limit a create is refused with 403 quota_exceeded; ask for an increase in the panel\n[baas] API: GET /baas/v1/quotas; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28325,7 +29075,39 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listRows",
+   "product": "baas",
+   "operation_id": "listRows",
+   "method": "GET",
+   "path": "/projects/{id}/tables/{table}/rows",
+   "title": "A page of rows",
+   "description": "A page of rows\n[baas] API: GET /baas/v1/projects/{id}/tables/{table}/rows; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28418,7 +29200,7 @@
    "method": "GET",
    "path": "/projects/{id}/storage/s3-keys",
    "title": "The project's S3 access keys (never their secrets) and the S3 endpoint",
-   "description": "The project's S3 access keys (never their secrets) and the S3 endpoint\n[baas] API: GET /baas/v1/projects/{id}/storage/s3-keys; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's S3 access keys (never their secrets) and the S3 endpoint\n[baas] API: GET /baas/v1/projects/{id}/storage/s3-keys; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28427,7 +29209,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28464,7 +29247,7 @@
    "method": "GET",
    "path": "/projects/{id}/sql/snippets",
    "title": "Saved SQL snippets",
-   "description": "Saved SQL snippets\n[baas] API: GET /baas/v1/projects/{id}/sql/snippets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Saved SQL snippets\n[baas] API: GET /baas/v1/projects/{id}/sql/snippets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28473,7 +29256,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28510,7 +29294,7 @@
    "method": "GET",
    "path": "/projects/{id}/schemas",
    "title": "The database's schemas",
-   "description": "The database's schemas\n[baas] API: GET /baas/v1/projects/{id}/schemas; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The database's schemas\n[baas] API: GET /baas/v1/projects/{id}/schemas; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28519,7 +29303,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28556,7 +29341,7 @@
    "method": "GET",
    "path": "/projects/{id}/sites/{site}/deployments",
    "title": "A site's deployments, newest first",
-   "description": "A site's deployments, newest first\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/deployments; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A site's deployments, newest first\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/deployments; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28565,7 +29350,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28614,7 +29400,7 @@
    "method": "GET",
    "path": "/projects/{id}/sites",
    "title": "The project's sites with the plan's sites limits and this month's use",
-   "description": "The project's sites with the plan's sites limits and this month's use\n[baas] API: GET /baas/v1/projects/{id}/sites; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The project's sites with the plan's sites limits and this month's use\n[baas] API: GET /baas/v1/projects/{id}/sites; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28623,7 +29409,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28660,7 +29447,7 @@
    "method": "GET",
    "path": "/projects/{id}/storage/policies",
    "title": "The row level security policies of storage.objects and storage.buckets",
-   "description": "The row level security policies of storage.objects and storage.buckets\n[baas] API: GET /baas/v1/projects/{id}/storage/policies; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The row level security policies of storage.objects and storage.buckets\n[baas] API: GET /baas/v1/projects/{id}/storage/policies; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28669,7 +29456,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28706,7 +29494,7 @@
    "method": "GET",
    "path": "/projects/{id}/tables",
    "title": "A schema's tables and views",
-   "description": "A schema's tables and views\n[baas] API: GET /baas/v1/projects/{id}/tables; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A schema's tables and views\n[baas] API: GET /baas/v1/projects/{id}/tables; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28715,7 +29503,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28761,7 +29550,7 @@
    "method": "GET",
    "path": "/transfers",
    "title": "Pending transfers to (incoming) or from (outgoing) this account",
-   "description": "Pending transfers to (incoming) or from (outgoing) this account\n[baas] API: GET /baas/v1/transfers; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Pending transfers to (incoming) or from (outgoing) this account\n[baas] API: GET /baas/v1/transfers; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28770,7 +29559,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28805,7 +29595,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/triggers",
    "title": "The triggers on a schema's tables",
-   "description": "The triggers on a schema's tables\n[baas] API: GET /baas/v1/projects/{id}/database/triggers; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "The triggers on a schema's tables\n[baas] API: GET /baas/v1/projects/{id}/database/triggers; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28814,7 +29604,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28860,7 +29651,7 @@
    "method": "GET",
    "path": "/projects/{id}/vault/secrets",
    "title": "Vault secrets (never their values)",
-   "description": "Vault secrets (never their values)\n[baas] API: GET /baas/v1/projects/{id}/vault/secrets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Vault secrets (never their values)\n[baas] API: GET /baas/v1/projects/{id}/vault/secrets; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28869,7 +29660,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28911,7 +29703,7 @@
    "method": "GET",
    "path": "/projects/{id}/database/views",
    "title": "A schema's views and materialized views",
-   "description": "A schema's views and materialized views\n[baas] API: GET /baas/v1/projects/{id}/database/views; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A schema's views and materialized views\n[baas] API: GET /baas/v1/projects/{id}/database/views; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28920,7 +29712,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -28966,7 +29759,7 @@
    "method": "GET",
    "path": "/projects/{id}/webhooks/{hook}/deliveries",
    "title": "A webhook's delivery log (7 days)",
-   "description": "A webhook's delivery log (7 days)\n[baas] API: GET /baas/v1/projects/{id}/webhooks/{hook}/deliveries; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "A webhook's delivery log (7 days)\n[baas] API: GET /baas/v1/projects/{id}/webhooks/{hook}/deliveries; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -28975,7 +29768,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -29057,7 +29851,7 @@
    "method": "GET",
    "path": "/projects/{id}/webhooks",
    "title": "Database Webhooks",
-   "description": "Database Webhooks\n[baas] API: GET /baas/v1/projects/{id}/webhooks; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; read-only.",
+   "description": "Database Webhooks\n[baas] API: GET /baas/v1/projects/{id}/webhooks; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -29066,7 +29860,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -29294,7 +30089,7 @@
    "method": "POST",
    "path": "/projects/{id}/auth/templates/{kind}/preview",
    "title": "Render a template with example data (nothing is stored or sent)",
-   "description": "Render a template with example data (nothing is stored or sent)\n[baas] API: POST /baas/v1/projects/{id}/auth/templates/{kind}/preview; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; changes state: needs the user's confirmation.",
+   "description": "Render a template with example data (nothing is stored or sent)\n[baas] API: POST /baas/v1/projects/{id}/auth/templates/{kind}/preview; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; changes state: needs the user's confirmation.",
    "class": "write",
    "why": "POST changes state",
    "scopes": [
@@ -29303,7 +30098,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -29385,7 +30181,7 @@
    "method": "POST",
    "path": "/projects/{id}/cron/preview",
    "title": "What a schedule means: valid, its shortest interval and next five runs",
-   "description": "What a schedule means: valid, its shortest interval and next five runs\n[baas] API: POST /baas/v1/projects/{id}/cron/preview; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; changes state: needs the user's confirmation.",
+   "description": "What a schedule means: valid, its shortest interval and next five runs\n[baas] API: POST /baas/v1/projects/{id}/cron/preview; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; changes state: needs the user's confirmation.",
    "class": "write",
    "why": "POST changes state",
    "scopes": [
@@ -29394,7 +30190,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -29516,7 +30313,7 @@
    "method": "POST",
    "path": "/projects/{id}/storage/policies/preview",
    "title": "The statements a storage policy request would run (nothing is run)",
-   "description": "The statements a storage policy request would run (nothing is run)\n[baas] API: POST /baas/v1/projects/{id}/storage/policies/preview; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; changes state: needs the user's confirmation.",
+   "description": "The statements a storage policy request would run (nothing is run)\n[baas] API: POST /baas/v1/projects/{id}/storage/policies/preview; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; changes state: needs the user's confirmation.",
    "class": "write",
    "why": "POST changes state",
    "scopes": [
@@ -29525,7 +30322,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [
@@ -29644,6 +30442,63 @@
     "required": [
      "id",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_promoteGitDeployment",
+   "product": "baas",
+   "operation_id": "promoteGitDeployment",
+   "method": "POST",
+   "path": "/projects/{id}/git/deployments/{deployment}/promote",
+   "title": "Make a ready preview production: a production deployment of its commit that reuses its site build and applies its backe…",
+   "description": "Make a ready preview production: a production deployment of its commit that reuses its site build and applies its backend\n[baas] API: POST /baas/v1/projects/{id}/git/deployments/{deployment}/promote; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "deployment": {
+      "description": "Git deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "deployment"
     ],
     "type": "object"
    }
@@ -29987,6 +30842,63 @@
     "required": [
      "id",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_redeployGit",
+   "product": "baas",
+   "operation_id": "redeployGit",
+   "method": "POST",
+   "path": "/projects/{id}/git/deployments/{deployment}/redeploy",
+   "title": "Deploy the same commit again (a new deployment)",
+   "description": "Deploy the same commit again (a new deployment)\n[baas] API: POST /baas/v1/projects/{id}/git/deployments/{deployment}/redeploy; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "deployment": {
+      "description": "Git deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "deployment"
     ],
     "type": "object"
    }
@@ -31135,7 +32047,7 @@
    "method": "POST",
    "path": "/projects/{id}/advisors/run",
    "title": "Run every security and performance lint now",
-   "description": "Run every security and performance lint now\n[baas] API: POST /baas/v1/projects/{id}/advisors/run; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage; changes state: needs the user's confirmation.",
+   "description": "Run every security and performance lint now\n[baas] API: POST /baas/v1/projects/{id}/advisors/run; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; changes state: needs the user's confirmation.",
    "class": "write",
    "why": "POST changes state",
    "scopes": [
@@ -31144,7 +32056,8 @@
     "baas:storage:manage",
     "baas:auth-users:manage",
     "baas:functions:manage",
-    "baas:sites:manage"
+    "baas:sites:manage",
+    "baas:git:manage"
    ],
    "permission": "baas:view",
    "params": [

@@ -1,5 +1,5 @@
 {
- "source": "arianet-api origin/main 223f988",
+ "source": "arianet-api origin/main 2400706",
  "legacy": [
   {
    "method": "DELETE",
@@ -408,6 +408,13 @@
      "actions": [
       "baas:view",
       "baas:sites:manage"
+     ]
+    },
+    {
+     "scope": "baas:git:manage",
+     "actions": [
+      "baas:view",
+      "baas:git:manage"
      ]
     }
    ],

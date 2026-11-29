@@ -140,6 +140,9 @@ func (e *Engine) runSearch(ctx context.Context, args map[string]any) *ToolResult
 	note := ""
 	if e.opts.Tools == "meta" {
 		note = "Call describe_api for a tool's arguments, then call_api to run it."
+		if e.opts.SplitCallAPI {
+			note = "Call describe_api for a tool's arguments, then call_api_read (class read) or call_api_write (the others) to run it."
+		}
 	} else if len(e.opts.Products) > 0 {
 		note = "Tools with served=false are not loaded in this session (--products); restart the server with their product to call them."
 	}
@@ -187,7 +190,7 @@ func (e *Engine) metaTools() []*Tool {
 		callSchema = withProp(callSchema, catalog.ArgApprovalID, map[string]any{"type": "string",
 			"description": "Only after the user approved the exact action in the Arianet panel: the approval_id the last answer gave."})
 	}
-	return []*Tool{
+	tools := []*Tool{
 		e.searchTool(),
 		{
 			Name:        "describe_api",
@@ -208,7 +211,9 @@ func (e *Engine) metaTools() []*Tool {
 				return JSONResult(map[string]any{"tool": t.Name, "description": t.Description, "class": t.Class, "scopes": t.Scopes, "input_schema": gt.Schema}, "")
 			},
 		},
-		{
+	}
+	if !e.opts.SplitCallAPI {
+		return append(tools, &Tool{
 			Name:  "call_api",
 			Title: "Call an Arianet API tool",
 			Description: "Run one API tool found with search_api with its arguments. The same rules as the tool itself apply: changes and " +
@@ -217,25 +222,72 @@ func (e *Engine) metaTools() []*Tool {
 			Class:       callClass,
 			Destructive: true,
 			Run: func(ctx context.Context, args map[string]any) *ToolResult {
-				name, _ := args["tool"].(string)
-				t := e.CatalogTool(name)
-				if t == nil {
-					return ErrorResult("Unknown tool " + name + ": find it with search_api.")
-				}
-				if why := e.unavailable(t); why != "" {
-					return ErrorResult(why)
-				}
-				inner, _ := args["arguments"].(map[string]any)
-				if inner == nil {
-					inner = map[string]any{}
-				}
-				for _, k := range []string{catalog.ArgConfirmToken, catalog.ArgApprovalID} {
-					if v, ok := args[k]; ok {
-						inner[k] = v
-					}
-				}
-				return e.RunGenerated(ctx, t, inner, false)
+				return e.runCall(ctx, args, false)
 			},
-		},
+		})
 	}
+	tools = append(tools, &Tool{
+		Name:  "call_api_read",
+		Title: "Read with an Arianet API tool",
+		Description: "Run one read-only API tool found with search_api (class read) with its arguments. It never changes anything; " +
+			"for changes use call_api_write.",
+		Schema: Schema(map[string]any{
+			"tool":      map[string]any{"type": "string"},
+			"arguments": map[string]any{"type": "object"},
+		}, "tool"),
+		Class: catalog.ClassRead,
+		Run: func(ctx context.Context, args map[string]any) *ToolResult {
+			return e.runCall(ctx, args, true)
+		},
+	})
+	if callClass != catalog.ClassRead {
+		tools = append(tools, &Tool{
+			Name:  "call_api_write",
+			Title: "Change something with an Arianet API tool",
+			Description: "Run one API tool found with search_api that changes, deletes or costs something (class write, destructive or " +
+				"billable). Destructive actions need the user's confirmation (confirm_token), paid and irreversible ones the user's " +
+				"approval in the Arianet panel (approval_id); reads go through call_api_read.",
+			Schema:      callSchema,
+			Class:       catalog.ClassDestructive,
+			Destructive: true,
+			Run: func(ctx context.Context, args map[string]any) *ToolResult {
+				return e.runCall(ctx, args, false)
+			},
+		})
+	}
+	return tools
+}
+
+// runCall runs the API tool a meta call names. readOnly refuses anything
+// but a plain read (call_api_read); a split write tool refuses reads.
+func (e *Engine) runCall(ctx context.Context, args map[string]any, readOnly bool) *ToolResult {
+	name, _ := args["tool"].(string)
+	t := e.CatalogTool(name)
+	if t == nil {
+		return ErrorResult("Unknown tool " + name + ": find it with search_api.")
+	}
+	if why := e.unavailable(t); why != "" {
+		return ErrorResult(why)
+	}
+	inner, _ := args["arguments"].(map[string]any)
+	if inner == nil {
+		inner = map[string]any{}
+	}
+	switch {
+	case readOnly && t.Class != catalog.ClassRead:
+		return ErrorResult(name + " changes something (class " + t.Class + "): run it with call_api_write.")
+	case readOnly:
+		delete(inner, catalog.ArgReveal)
+		delete(inner, catalog.ArgConfirmToken)
+		delete(inner, catalog.ArgApprovalID)
+	case e.opts.SplitCallAPI && t.Class == catalog.ClassRead:
+		return ErrorResult(name + " only reads: run it with call_api_read.")
+	default:
+		for _, k := range []string{catalog.ArgConfirmToken, catalog.ArgApprovalID} {
+			if v, ok := args[k]; ok {
+				inner[k] = v
+			}
+		}
+	}
+	return e.RunGenerated(ctx, t, inner, false)
 }

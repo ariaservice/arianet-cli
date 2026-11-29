@@ -56,6 +56,10 @@ type Options struct {
 	// describe_api and call_api in their place, for clients with a small
 	// tool budget).
 	Tools string
+	// SplitCallAPI serves call_api_read (reads only, read-only) and
+	// call_api_write (changes) in place of call_api in the "meta" tool set,
+	// so no single tool both reads and writes (directory review rules).
+	SplitCallAPI bool
 	// ExplicitAnnotations gives every tool all four hints (readOnlyHint,
 	// destructiveHint, idempotentHint, openWorldHint) instead of only those
 	// that differ from the protocol's defaults.

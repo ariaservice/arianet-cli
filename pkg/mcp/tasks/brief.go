@@ -12,8 +12,15 @@ import (
 
 // Links the model reads for the details.
 const (
-	DocsLLMs    = "https://docs.ariaservice.net/llms.txt"
-	StarterRepo = "https://github.com/ariaservice/arianet-baas-starter"
+	// DocsLLMs is the BaaS docs index with the rules for coding assistants.
+	DocsLLMs = "https://docs.ariaservice.net/en/baas/llms.txt"
+	// DocsLLMsFull is the full BaaS reference in one file.
+	DocsLLMsFull = "https://docs.ariaservice.net/en/baas/llms-full.txt"
+	// DocsBuildWithAI is the page on building with an AI assistant.
+	DocsBuildWithAI = "https://docs.ariaservice.net/en/baas/build-with-ai"
+	StarterRepo     = "https://github.com/ariaservice/arianet-baas-starter"
+	// StarterAgents is the starter's instructions for coding assistants.
+	StarterAgents = StarterRepo + "/blob/main/AGENTS.md"
 )
 
 // RepoLayout is how an Arianet BaaS repository is laid out (what a Git
@@ -78,8 +85,10 @@ Before writing code for a project, call get_project_brief {project}: it answers 
 ` + ConfigTOML + `
 
 ## More
-- Docs for models: ` + DocsLLMs + `
-- A starter repository with AGENTS.md: ` + StarterRepo
+- Docs index and rules for coding assistants: ` + DocsLLMs + `
+- Full reference: ` + DocsLLMsFull + `
+- Building with an AI assistant: ` + DocsBuildWithAI + `
+- A starter repository: ` + StarterRepo + ` (read its AGENTS.md: ` + StarterAgents + `)`
 
 func projectBrief(e *engine.Engine) *engine.Tool {
 	scopes, ok := scopesOf(e, "baas_getProject")
@@ -169,7 +178,8 @@ func projectBrief(e *engine.Engine) *engine.Tool {
 			out["repository"] = git
 			out["repository_layout"] = RepoLayout
 			out["config_toml_keys"] = ConfigTOML
-			out["links"] = map[string]any{"docs_for_models": DocsLLMs, "starter_repository": StarterRepo, "agents_md": StarterRepo + "/blob/main/AGENTS.md", "panel": projectLink(pid)}
+			out["links"] = map[string]any{"docs_index_for_ai": DocsLLMs, "docs_full_reference": DocsLLMsFull, "build_with_ai": DocsBuildWithAI,
+				"starter_repository": StarterRepo, "agents_md": StarterAgents, "panel": projectLink(pid)}
 			note := "Deploy model: push to the connected production branch to deploy (deploy_site git connects a repository once); without a repository use deploy_site files."
 			if git == nil {
 				note = "No repository is connected: prefer connecting one with deploy_site {git: {repo, branch}} when the user works in a repository; otherwise deploy_site {files}."

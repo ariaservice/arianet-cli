@@ -410,7 +410,7 @@ func TestProjectBriefHasTheBuildModelAndNoSecrets(t *testing.T) {
 	api.on("GET /baas/v1/projects/7/realtime", 200, `{"data":{"enabled":true}}`)
 	res := call(t, e, "get_project_brief", map[string]any{"project": "7"})
 	out := text(res)
-	for _, want := range []string{"https://abc.baas.example.test", "arianet/migrations", "verify_jwt", "octo/shop", "avatars", "github", DocsLLMs, StarterRepo} {
+	for _, want := range []string{"https://abc.baas.example.test", "arianet/migrations", "verify_jwt", "octo/shop", "avatars", "github", DocsLLMs, DocsLLMsFull, DocsBuildWithAI, StarterAgents} {
 		if !strings.Contains(out, want) {
 			t.Errorf("brief lacks %q", want)
 		}

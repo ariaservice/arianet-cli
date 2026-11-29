@@ -169,6 +169,12 @@ func findEntrypoint(fnDir string) (string, error) {
 // buildFunctionBundle zips dir/<name>/ at <name>/... and every dir/_*/ at its
 // own name. maxBytes is the plan's bundle size (0: not checked here).
 func buildFunctionBundle(dir, name string, maxBytes int64) (*functionBundle, error) {
+	return buildFunctionBundleFrom(dir, name, "", maxBytes)
+}
+
+// buildFunctionBundleFrom is buildFunctionBundle with the entrypoint given
+// (relative to the function's folder, e.g. main.ts); "" finds it.
+func buildFunctionBundleFrom(dir, name, entry string, maxBytes int64) (*functionBundle, error) {
 	if err := validateFunctionName(name); err != nil {
 		return nil, err
 	}
@@ -176,9 +182,19 @@ func buildFunctionBundle(dir, name string, maxBytes int64) (*functionBundle, err
 	if st, err := os.Stat(fnDir); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("function folder %s not found (create it with: arianet baas functions new %s)", fnDir, name)
 	}
-	entry, err := findEntrypoint(fnDir)
-	if err != nil {
-		return nil, err
+	if entry == "" {
+		found, err := findEntrypoint(fnDir)
+		if err != nil {
+			return nil, err
+		}
+		entry = found
+	} else {
+		if err := checkBundlePath(entry); err != nil {
+			return nil, fmt.Errorf("entrypoint of %s: %w", name, err)
+		}
+		if st, err := os.Stat(filepath.Join(fnDir, filepath.FromSlash(entry))); err != nil || !st.Mode().IsRegular() {
+			return nil, fmt.Errorf("entrypoint %s/%s not found", name, entry)
+		}
 	}
 	roots := []string{name}
 	shared, err := sharedFolders(dir)

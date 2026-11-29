@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Refresh the OpenAPI descriptions the MCP tools are generated from (specs/)
-# and regenerate internal/mcp/catalog/catalog.json.
+# and regenerate pkg/mcp/catalog/catalog.json.
 #
 #   scripts/refresh-specs.sh            fetch every product's published spec, regenerate
 #   scripts/refresh-specs.sh --check    only report whether the published specs changed
@@ -26,7 +26,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 if [ -n "${ARIANET_GATEWAY_REPO:-}" ] && [ "$check" = 0 ]; then
 	git -C "$ARIANET_GATEWAY_REPO" fetch -q origin
-	go run ./internal/mcp/catalog/specgen -specs specs -scan-gateway "$ARIANET_GATEWAY_REPO"
+	go run ./pkg/mcp/catalog/specgen -specs specs -scan-gateway "$ARIANET_GATEWAY_REPO"
 fi
 
 keys=$(sed -n 's/^  *"key": "\([a-z0-9-]*\)",*$/\1/p' specs/gateway.json)
@@ -58,7 +58,7 @@ done
 if [ "$check" = 1 ]; then
 	if [ -n "$changed" ]; then
 		echo "The published API descriptions changed:$changed"
-		echo "Run scripts/refresh-specs.sh and commit specs/ and internal/mcp/catalog/catalog.json."
+		echo "Run scripts/refresh-specs.sh and commit specs/ and pkg/mcp/catalog/catalog.json."
 		exit 1
 	fi
 	echo "The vendored specs match the published ones."
@@ -66,8 +66,8 @@ if [ "$check" = 1 ]; then
 fi
 
 cp "$tmp"/* specs/
-go generate ./internal/mcp/...
-go run ./internal/mcp/catalog/specgen -specs specs -out internal/mcp/catalog/catalog.json -check
+go generate ./pkg/mcp/...
+go run ./pkg/mcp/catalog/specgen -specs specs -out pkg/mcp/catalog/catalog.json -check
 if [ -n "$changed" ]; then
 	echo "Updated:$changed"
 else

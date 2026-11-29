@@ -1,4 +1,4 @@
-package mcp
+package engine
 
 import (
 	"bytes"
@@ -6,46 +6,86 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/ariaservice/arianet-cli/internal/api"
-	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
 )
 
-func generatedTool(ct *catalog.Tool) *tool {
-	return &tool{
-		name:        ct.Name,
-		title:       ct.Title,
-		description: ct.Description,
-		schema:      ct.InputSchema,
-		class:       ct.Class,
-		destructive: ct.Destructive,
-		gen:         ct,
-		run: func(s *Server, ctx context.Context, args map[string]any) *ToolResult {
-			return s.runGenerated(ctx, ct, args, false)
+// generatedTool is the tool of one API operation. Without Files, an
+// upload that needs a local file is not served and save_to is not offered.
+func (e *Engine) generatedTool(ct *catalog.Tool) *Tool {
+	schema := ct.InputSchema
+	if e.opts.Files == nil {
+		if ct.Body != nil && ct.Body.Binary && ct.Body.Required {
+			return nil
+		}
+		schema = withoutProps(schema, catalog.ArgBodyFile, catalog.ArgSaveTo)
+	}
+	return &Tool{
+		Name:        ct.Name,
+		Title:       ct.Title,
+		Description: ct.Description,
+		Schema:      schema,
+		Class:       ct.Class,
+		Destructive: ct.Destructive,
+		Product:     ct.Product,
+		Scopes:      ct.Scopes,
+		Gen:         ct,
+		Run: func(ctx context.Context, args map[string]any) *ToolResult {
+			return e.RunGenerated(ctx, ct, args, false)
 		},
 	}
+}
+
+// withoutProps removes input properties from a JSON schema.
+func withoutProps(schema json.RawMessage, names ...string) json.RawMessage {
+	var m map[string]any
+	if json.Unmarshal(schema, &m) != nil {
+		return schema
+	}
+	props, _ := m["properties"].(map[string]any)
+	changed := false
+	for _, n := range names {
+		if _, ok := props[n]; ok {
+			delete(props, n)
+			changed = true
+		}
+	}
+	if !changed {
+		return schema
+	}
+	if req, ok := m["required"].([]any); ok {
+		kept := make([]any, 0, len(req))
+		for _, r := range req {
+			if !contains(names, fmt.Sprint(r)) {
+				kept = append(kept, r)
+			}
+		}
+		m["required"] = kept
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		return schema
+	}
+	return b
 }
 
 // prepared is a generated tool's request, built from its arguments.
 type prepared struct {
 	product catalog.Product
 	region  string
-	req     api.RawRequest
+	req     Request
 	body    any // the JSON body as sent, for showing it
 	bodyLen int64
 }
 
 // prepare builds the request of a generated tool call.
-func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error) {
-	prod, ok := s.prods[t.Product]
+func (e *Engine) prepare(t *catalog.Tool, args map[string]any) (*prepared, error) {
+	prod, ok := e.prods[t.Product]
 	if !ok {
 		return nil, fmt.Errorf("unknown product %s", t.Product)
 	}
@@ -54,7 +94,10 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 		known[p.Arg] = true
 	}
 	if t.Body != nil {
-		known[catalog.ArgBody], known[catalog.ArgBodyFile] = true, true
+		known[catalog.ArgBody] = true
+		if e.opts.Files != nil {
+			known[catalog.ArgBodyFile] = true
+		}
 	}
 	if prod.Relayed {
 		known[catalog.ArgRegion] = true
@@ -62,7 +105,7 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 	if t.Reveal {
 		known[catalog.ArgReveal] = true
 	}
-	if t.Binary {
+	if t.Binary && e.opts.Files != nil {
 		known[catalog.ArgSaveTo] = true
 	}
 	if t.Stream {
@@ -93,7 +136,7 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 		}
 		switch prm.In {
 		case "path":
-			str, err := scalarText(v)
+			str, err := ScalarText(v)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", prm.Arg, err)
 			}
@@ -105,7 +148,7 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 		case "query":
 			if list, ok := v.([]any); ok {
 				for _, item := range list {
-					str, err := scalarText(item)
+					str, err := ScalarText(item)
 					if err != nil {
 						return nil, fmt.Errorf("%s: %w", prm.Arg, err)
 					}
@@ -113,13 +156,13 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 				}
 				continue
 			}
-			str, err := scalarText(v)
+			str, err := ScalarText(v)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", prm.Arg, err)
 			}
 			q.Set(prm.Name, str)
 		case "header":
-			str, err := scalarText(v)
+			str, err := ScalarText(v)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", prm.Arg, err)
 			}
@@ -134,7 +177,7 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 			p.region = strings.TrimSpace(r)
 		}
 	}
-	p.req = api.RawRequest{Method: t.Method, Path: path, Query: q, Headers: headers, Agent: "mcp"}
+	p.req = Request{Method: t.Method, Path: path, Query: q, Headers: headers, Agent: e.opts.Agent}
 
 	if t.Body != nil {
 		if t.Body.Binary {
@@ -144,15 +187,10 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 					return nil, fmt.Errorf("missing required argument %q", catalog.ArgBodyFile)
 				}
 			} else {
-				fp := s.resolvePath(file)
-				st, err := os.Stat(fp)
-				if err != nil {
-					return nil, err
+				if e.opts.Files == nil {
+					return nil, fmt.Errorf("%s is not available over this connection", catalog.ArgBodyFile)
 				}
-				if !st.Mode().IsRegular() {
-					return nil, fmt.Errorf("%s is not a file", fp)
-				}
-				f, err := os.ReadFile(fp)
+				f, fp, err := e.opts.Files.Read(file)
 				if err != nil {
 					return nil, err
 				}
@@ -178,7 +216,7 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 	}
 	if t.Stream {
 		secs := 10
-		if n, ok := asInt(args[catalog.ArgWaitSeconds]); ok && n > 0 {
+		if n, ok := AsInt(args[catalog.ArgWaitSeconds]); ok && n > 0 {
 			secs = min(n, 60)
 		}
 		p.req.StreamFor = time.Duration(secs) * time.Second
@@ -186,8 +224,8 @@ func (s *Server) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 	return p, nil
 }
 
-// scalarText is a parameter value as sent in a path, query or header.
-func scalarText(v any) (string, error) {
+// ScalarText is a parameter value as sent in a path, query or header.
+func ScalarText(v any) (string, error) {
 	switch t := v.(type) {
 	case string:
 		return t, nil
@@ -205,23 +243,11 @@ func scalarText(v any) (string, error) {
 	}
 }
 
-func (s *Server) resolvePath(p string) string {
-	if strings.HasPrefix(p, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			p = filepath.Join(home, p[2:])
-		}
-	}
-	if !filepath.IsAbs(p) && s.opts.Dir != "" {
-		p = filepath.Join(s.opts.Dir, p)
-	}
-	return filepath.Clean(p)
-}
-
 // actionText is the exact call, for the user to approve.
-func (s *Server) actionText(t *catalog.Tool, p *prepared) string {
+func (e *Engine) actionText(t *catalog.Tool, p *prepared) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s: %s\n", t.Name, t.Title)
-	u := strings.TrimRight(s.caller.BaseURL(), "/") + p.product.Prefix + p.req.Path
+	u := strings.TrimRight(e.caller.BaseURL(), "/") + p.product.Prefix + p.req.Path
 	if len(p.req.Query) > 0 {
 		u += "?" + p.req.Query.Encode()
 	}
@@ -233,7 +259,7 @@ func (s *Server) actionText(t *catalog.Tool, p *prepared) string {
 		if str, ok := p.body.(string); ok {
 			b.WriteString("\nBody: " + str)
 		} else {
-			shown, _ := redact(p.body)
+			shown, _ := Redact(p.body)
 			raw, _ := json.MarshalIndent(shown, "", "  ")
 			b.WriteString("\nBody:\n" + capConfirmText(string(raw)))
 		}
@@ -249,22 +275,23 @@ func capConfirmText(s string) string {
 	return s[:max] + "\n… (body cut; it is sent in full)"
 }
 
-// runGenerated performs one API operation. approved is true when the
-// caller (deploy) already obtained the user's approval.
-func (s *Server) runGenerated(ctx context.Context, t *catalog.Tool, args map[string]any, approved bool) *ToolResult {
+// RunGenerated performs one API operation. approved is true when the
+// caller (a task that asked once for several calls) already obtained the
+// user's approval.
+func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[string]any, approved bool) *ToolResult {
 	if t.Unsupported != "" {
-		return errorResult(t.Name + " cannot run over MCP: " + t.Unsupported + ".")
+		return ErrorResult(t.Name + " cannot run over MCP: " + t.Unsupported + ".")
 	}
-	p, err := s.prepare(t, args)
+	p, err := e.prepare(t, args)
 	if err != nil {
-		return errorResult("Invalid arguments for " + t.Name + ": " + err.Error())
+		return ErrorResult("Invalid arguments for " + t.Name + ": " + err.Error())
 	}
 	reveal, _ := args[catalog.ArgReveal].(bool)
 	reveal = reveal && t.Reveal
 
 	needsApproval := t.Class != catalog.ClassRead || reveal
 	if needsApproval && !approved {
-		c := confirmation{Tool: t.Name, Class: t.Class, Destructive: t.Destructive, Action: s.actionText(t, p)}
+		c := Confirmation{Tool: t.Name, Class: t.Class, Destructive: t.Destructive, Action: e.actionText(t, p)}
 		if t.Class == catalog.ClassRead {
 			c.Class = catalog.ClassWrite
 		}
@@ -272,9 +299,9 @@ func (s *Server) runGenerated(ctx context.Context, t *catalog.Tool, args map[str
 			c.Note = "The answer will show a secret in this conversation."
 		}
 		if t.Class == catalog.ClassBillable {
-			c.Price = s.priceText(ctx, t, args)
+			c.Price = e.PriceText(ctx, t, args)
 		}
-		ok, key, res := s.approve(ctx, c, args)
+		ok, key, res := e.Approve(ctx, c, args)
 		if !ok {
 			return res
 		}
@@ -282,24 +309,26 @@ func (s *Server) runGenerated(ctx context.Context, t *catalog.Tool, args map[str
 			p.req.Headers["Idempotency-Key"] = key
 		}
 	}
-	return s.execute(ctx, t, p, args, reveal)
+	return e.execute(ctx, t, p, args, reveal)
 }
 
-func (s *Server) execute(ctx context.Context, t *catalog.Tool, p *prepared, args map[string]any, reveal bool) *ToolResult {
-	resp, err := s.caller.Call(ctx, p.product, p.region, p.req)
+func (e *Engine) execute(ctx context.Context, t *catalog.Tool, p *prepared, args map[string]any, reveal bool) *ToolResult {
+	resp, err := e.caller.Call(ctx, p.product, p.region, p.req)
 	if err != nil {
-		return apiErrorResult(t, err)
+		return e.APIErrorResult(t, err)
 	}
-	return s.formatAnswer(t, resp, args, reveal)
+	return e.FormatAnswer(t, resp, args, reveal)
 }
 
-func apiErrorResult(t *catalog.Tool, err error) *ToolResult {
-	var apiErr *api.APIError
+// APIErrorResult explains a failed call of t: the API's refusal with what
+// to do about it (scope, token, balance, identity), or the transport error.
+func (e *Engine) APIErrorResult(t *catalog.Tool, err error) *ToolResult {
+	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
 		if errors.Is(err, context.Canceled) {
-			return errorResult("Cancelled.")
+			return ErrorResult("Cancelled.")
 		}
-		return errorResult(t.Name + " failed: " + err.Error())
+		return ErrorResult(t.Name + " failed: " + err.Error())
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s failed: HTTP %d %s: %s", t.Name, apiErr.Status, apiErr.Code, apiErr.Message)
@@ -309,10 +338,10 @@ func apiErrorResult(t *catalog.Tool, err error) *ToolResult {
 	switch strings.ToUpper(apiErr.Code) {
 	case "INSUFFICIENT_SCOPE", "FORBIDDEN":
 		if len(t.Scopes) > 0 {
-			b.WriteString("\nThe API token needs the scope " + strings.Join(t.Scopes, " or ") + ". Create one at https://cloud.ariaservice.net/users/api-tokens")
+			b.WriteString("\nThe API token needs the scope " + strings.Join(t.Scopes, " or ") + ". " + e.opts.ScopeHint)
 		}
 	case "UNAUTHORIZED":
-		b.WriteString("\nThe API token is missing or invalid: run `arianet configure` (or set ARIANET_TOKEN) and restart the MCP server.")
+		b.WriteString("\n" + e.opts.AuthHint)
 	case "INSUFFICIENT_BALANCE":
 		b.WriteString("\nThe wallet balance is too low: top up in the panel, then try again.")
 	case "IDENTITY_NEEDED", "IDENTITY_HOLD":
@@ -322,61 +351,66 @@ func apiErrorResult(t *catalog.Tool, err error) *ToolResult {
 		fmt.Fprintf(&b, "\nRetry after %d seconds.", apiErr.RetryAfter)
 	}
 	if len(apiErr.Body) > 0 {
-		if v, ok := decodeJSON(apiErr.Body); ok {
-			v, _ = redact(v)
-			b.WriteString("\n" + capText(render(v)))
+		if v, ok := DecodeJSON(apiErr.Body); ok {
+			v, _ = Redact(v)
+			b.WriteString("\n" + CapText(Render(v)))
 		}
 	}
-	return errorResult(b.String())
+	return ErrorResult(b.String())
 }
 
-// formatAnswer shows an API answer: secrets redacted (or saved to a
+// FormatAnswer shows an API answer: secrets redacted (or saved to a
 // private file when a change returns them once), long lists cut with a
 // pagination hint, files saved or described.
-func (s *Server) formatAnswer(t *catalog.Tool, resp *api.RawResponse, args map[string]any, reveal bool) *ToolResult {
+func (e *Engine) FormatAnswer(t *catalog.Tool, resp *Response, args map[string]any, reveal bool) *ToolResult {
 	ct := strings.ToLower(resp.ContentType)
 	isJSON := strings.Contains(ct, "json") || ct == ""
 	if !isJSON && !strings.HasPrefix(ct, "text/") || (t.Binary && !strings.Contains(ct, "json")) {
-		if dest, _ := args[catalog.ArgSaveTo].(string); dest != "" {
-			fp := s.resolvePath(dest)
-			if _, err := os.Stat(fp); err == nil {
-				return errorResult(fp + " exists already; choose another save_to path.")
-			}
-			if err := os.WriteFile(fp, resp.Body, 0o600); err != nil {
-				return errorResult("Could not save the answer: " + err.Error())
-			}
-			return textResult(fmt.Sprintf("Saved %d bytes (%s) to %s.", len(resp.Body), resp.ContentType, fp))
+		if e.opts.Files == nil {
+			return TextResult(fmt.Sprintf("HTTP %d: a file of %d bytes (%s). Download it in the Arianet panel or with the arianet CLI.", resp.Status, len(resp.Body), resp.ContentType))
 		}
-		return textResult(fmt.Sprintf("HTTP %d: a file of %d bytes (%s). Call again with save_to=<path> to save it.", resp.Status, len(resp.Body), resp.ContentType))
+		if dest, _ := args[catalog.ArgSaveTo].(string); dest != "" {
+			fp, err := e.opts.Files.Save(dest, resp.Body)
+			if errors.Is(err, ErrExists) {
+				return ErrorResult(fp + " exists already; choose another save_to path.")
+			}
+			if err != nil {
+				return ErrorResult("Could not save the answer: " + err.Error())
+			}
+			return TextResult(fmt.Sprintf("Saved %d bytes (%s) to %s.", len(resp.Body), resp.ContentType, fp))
+		}
+		return TextResult(fmt.Sprintf("HTTP %d: a file of %d bytes (%s). Call again with save_to=<path> to save it.", resp.Status, len(resp.Body), resp.ContentType))
 	}
 	if t.Stream || strings.HasPrefix(ct, "text/event-stream") {
 		text := string(resp.Body)
-		if v, f := redactText(text); f {
+		if v, f := RedactText(text); f {
 			text = v
 		}
 		note := ""
 		if resp.Truncated {
 			note = "\n(stream closed after the wait; call again for later events)"
 		}
-		return textResult(capText(text) + note)
+		return TextResult(CapText(text) + note)
 	}
-	v, ok := decodeJSON(resp.Body)
+	v, ok := DecodeJSON(resp.Body)
 	if !ok {
 		if len(bytes.TrimSpace(resp.Body)) == 0 {
-			return textResult(fmt.Sprintf("HTTP %d: done (no content).", resp.Status))
+			return TextResult(fmt.Sprintf("HTTP %d: done (no content).", resp.Status))
 		}
-		text, _ := redactText(string(resp.Body))
-		return textResult(fmt.Sprintf("HTTP %d:\n%s", resp.Status, capText(text)))
+		text, _ := RedactText(string(resp.Body))
+		return TextResult(fmt.Sprintf("HTTP %d:\n%s", resp.Status, CapText(text)))
 	}
 
 	var notes []string
 	if !reveal {
-		red, found := redact(v)
+		red, found := Redact(v)
 		if found {
 			if t.Class != catalog.ClassRead && !t.Reveal {
 				// Shown once by the API (a new key, a root password): keep it
 				// for the user, out of the conversation.
-				if path, err := s.saveSecret(t.Name, resp.Body); err == nil {
+				if e.opts.Files == nil {
+					notes = append(notes, e.opts.SecretsHint)
+				} else if path, err := e.opts.Files.SaveSecret(t.Name, resp.Body); err == nil {
 					notes = append(notes, "The answer holds secrets shown only once; they are redacted here and saved for the user in "+path+" (readable only by them).")
 				} else {
 					notes = append(notes, "The answer holds secrets; they are redacted here (could not save them: "+err.Error()+").")
@@ -398,54 +432,26 @@ func (s *Server) formatAnswer(t *catalog.Tool, resp *api.RawResponse, args map[s
 			}
 		}
 	}
-	v, hint := truncateList(v, pageArgs)
+	v, hint := TruncateList(v, pageArgs)
 	if hint != "" {
 		notes = append(notes, hint)
 	}
 	if resp.Truncated {
 		notes = append(notes, "the API's answer was cut at the size limit")
 	}
-	text := render(v)
+	text := Render(v)
 	if len(notes) > 0 {
 		text += "\n\nNote: " + strings.Join(notes, "\n")
 	}
-	return textResult(text)
+	return TextResult(text)
 }
 
-func redactText(s string) (string, bool) {
-	if !connURL.MatchString(s) {
-		return s, false
-	}
-	return connURL.ReplaceAllString(s, "${1}"+redacted+"${3}"), true
-}
-
-// saveSecret writes an answer with secrets to a file only the user can read.
-func (s *Server) saveSecret(tool string, body []byte) (string, error) {
-	if s.opts.SecretsDir == "" {
-		return "", errors.New("no secrets directory")
-	}
-	if err := os.MkdirAll(s.opts.SecretsDir, 0o700); err != nil {
-		return "", err
-	}
-	name := fmt.Sprintf("%s-%s.json", s.opts.Now().UTC().Format("20060102T150405Z"), tool)
-	fp := filepath.Join(s.opts.SecretsDir, name)
-	f, err := os.OpenFile(fp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	if _, err := io.Copy(f, bytes.NewReader(body)); err != nil {
-		return "", err
-	}
-	return fp, nil
-}
-
-// priceText prices a billable call with the tool its catalog entry names.
-func (s *Server) priceText(ctx context.Context, t *catalog.Tool, args map[string]any) string {
+// PriceText prices a billable call with the tool its catalog entry names.
+func (e *Engine) PriceText(ctx context.Context, t *catalog.Tool, args map[string]any) string {
 	if t.Price == nil {
 		return ""
 	}
-	pt := s.catalogTool(t.Price.Tool)
+	pt := e.CatalogTool(t.Price.Tool)
 	if pt == nil {
 		return ""
 	}
@@ -467,33 +473,33 @@ func (s *Server) priceText(ctx context.Context, t *catalog.Tool, args map[string
 	if t.Price.SendBody && body != nil {
 		pargs[catalog.ArgBody] = body
 	}
-	if r, ok := args[catalog.ArgRegion]; ok && s.prods[pt.Product].Relayed {
+	if r, ok := args[catalog.ArgRegion]; ok && e.prods[pt.Product].Relayed {
 		pargs[catalog.ArgRegion] = r
 	}
-	p, err := s.prepare(pt, pargs)
+	p, err := e.prepare(pt, pargs)
 	if err != nil {
 		return "could not price it with " + pt.Name + ": " + err.Error()
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	resp, err := s.caller.Call(ctx, p.product, p.region, p.req)
+	resp, err := e.caller.Call(ctx, p.product, p.region, p.req)
 	if err != nil {
 		return "could not price it with " + pt.Name + ": " + err.Error()
 	}
-	v, ok := decodeJSON(resp.Body)
+	v, ok := DecodeJSON(resp.Body)
 	if !ok {
 		return ""
 	}
-	v, _ = redact(v)
+	v, _ = Redact(v)
 	if len(t.Price.Filter) > 0 && body != nil {
-		if list, set := findList(v); list != nil {
+		if list, set := FindList(v); list != nil {
 			var kept []any
 			for _, item := range list {
 				m, _ := item.(map[string]any)
 				match := true
 				for field, bodyField := range t.Price.Filter {
-					want, _ := scalarText(body[bodyField])
-					got, _ := scalarText(m[field])
+					want, _ := ScalarText(body[bodyField])
+					got, _ := ScalarText(m[field])
 					if want == "" || want != got {
 						match = false
 					}
@@ -507,18 +513,19 @@ func (s *Server) priceText(ctx context.Context, t *catalog.Tool, args map[string
 			}
 		}
 	}
-	v, _ = truncateList(v, nil)
-	text := render(v)
+	v, _ = TruncateList(v, nil)
+	text := Render(v)
 	if len(text) > 4<<10 {
 		text = text[:4<<10] + "\n… (price list cut)"
 	}
 	return "from " + pt.Name + ":\n" + text
 }
 
-func (s *Server) catalogTool(name string) *catalog.Tool {
-	for i := range s.cat.Tools {
-		if s.cat.Tools[i].Name == name {
-			return &s.cat.Tools[i]
+// CatalogTool is the catalog entry of a tool name, served or not.
+func (e *Engine) CatalogTool(name string) *catalog.Tool {
+	for i := range e.cat.Tools {
+		if e.cat.Tools[i].Name == name {
+			return &e.cat.Tools[i]
 		}
 	}
 	return nil

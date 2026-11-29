@@ -1,4 +1,4 @@
-package mcp
+package engine
 
 import (
 	"context"
@@ -11,18 +11,29 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
 )
 
-// confirmTTL is how long a confirmation token stays valid.
-const confirmTTL = 10 * time.Minute
+// ConfirmTTL is how long a confirmation token stays valid.
+const ConfirmTTL = 10 * time.Minute
 
 // elicitTimeout bounds how long the server waits for the user's answer.
 const elicitTimeout = 15 * time.Minute
 
-// confirmStore keeps the confirmation tokens handed out: each is bound to
-// one tool and the exact arguments it was issued for, and is used once.
-type confirmStore struct {
+// ConfirmStore keeps the confirmation tokens handed out: each is bound to
+// one tool and the exact arguments it was issued for (their ArgsHash), and
+// is redeemed once. The CLI keeps them in memory (NewMemoryConfirmStore);
+// a remote server, whose calls may reach any replica, keeps them in a
+// shared store.
+type ConfirmStore interface {
+	Issue(ctx context.Context, tool, hash string) (token string, expires time.Time, err error)
+	// Redeem consumes token when it was issued for tool and hash and has not
+	// expired.
+	Redeem(ctx context.Context, token, tool, hash string) (bool, error)
+}
+
+// MemoryConfirmStore is a ConfirmStore for one process.
+type MemoryConfirmStore struct {
 	mu     sync.Mutex
 	now    func() time.Time
 	tokens map[string]pendingConfirm
@@ -34,13 +45,21 @@ type pendingConfirm struct {
 	expires time.Time
 }
 
-func newConfirmStore(now func() time.Time) *confirmStore {
-	return &confirmStore{now: now, tokens: map[string]pendingConfirm{}}
+// NewMemoryConfirmStore makes a MemoryConfirmStore; now is its clock (nil:
+// time.Now).
+func NewMemoryConfirmStore(now func() time.Time) *MemoryConfirmStore {
+	if now == nil {
+		now = time.Now
+	}
+	return &MemoryConfirmStore{now: now, tokens: map[string]pendingConfirm{}}
 }
 
-func (c *confirmStore) issue(tool, hash string) (string, time.Time) {
+// Issue implements ConfirmStore.
+func (c *MemoryConfirmStore) Issue(_ context.Context, tool, hash string) (string, time.Time, error) {
 	b := make([]byte, 16)
-	_, _ = rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		return "", time.Time{}, err
+	}
 	tok := "cfm_" + hex.EncodeToString(b)
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -50,31 +69,32 @@ func (c *confirmStore) issue(tool, hash string) (string, time.Time) {
 			delete(c.tokens, k)
 		}
 	}
-	exp := now.Add(confirmTTL)
+	exp := now.Add(ConfirmTTL)
 	c.tokens[tok] = pendingConfirm{tool: tool, hash: hash, expires: exp}
-	return tok, exp
+	return tok, exp, nil
 }
 
-// redeem consumes tok when it was issued for tool and these arguments.
-func (c *confirmStore) redeem(tok, tool, hash string) bool {
+// Redeem implements ConfirmStore.
+func (c *MemoryConfirmStore) Redeem(_ context.Context, tok, tool, hash string) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	p, ok := c.tokens[tok]
 	if !ok {
-		return false
+		return false, nil
 	}
 	if p.tool != tool || p.hash != hash || c.now().After(p.expires) {
 		if c.now().After(p.expires) {
 			delete(c.tokens, tok)
 		}
-		return false
+		return false, nil
 	}
 	delete(c.tokens, tok)
-	return true
+	return true, nil
 }
 
-// argsHash is the hash of the arguments without the confirmation token.
-func argsHash(args map[string]any) string {
+// ArgsHash is the hash of a call's arguments without the confirmation
+// token: the canonical JSON (sorted keys) hashed with SHA-256.
+func ArgsHash(args map[string]any) string {
 	clean := make(map[string]any, len(args))
 	for k, v := range args {
 		if k != catalog.ArgConfirmToken {
@@ -86,8 +106,8 @@ func argsHash(args map[string]any) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// confirmation is what the user is asked to approve.
-type confirmation struct {
+// Confirmation is what the user is asked to approve.
+type Confirmation struct {
 	Tool        string
 	Class       string
 	Destructive bool
@@ -96,7 +116,8 @@ type confirmation struct {
 	Note        string
 }
 
-func (c confirmation) text() string {
+// Text is the confirmation as shown to the user.
+func (c Confirmation) Text() string {
 	var b strings.Builder
 	switch c.Class {
 	case catalog.ClassBillable:
@@ -117,7 +138,7 @@ func (c confirmation) text() string {
 		if strings.TrimSpace(c.Price) == "" {
 			b.WriteString("  unknown: this API has no price endpoint for it; check the price in the panel before approving.")
 		} else {
-			b.WriteString(indent(c.Price, "  "))
+			b.WriteString(Indent(c.Price, "  "))
 		}
 	}
 	if c.Note != "" {
@@ -126,45 +147,56 @@ func (c confirmation) text() string {
 	return b.String()
 }
 
-// approve asks the user to approve c. It returns (true, key, nil) when they
+// Approve asks the user to approve c. It returns (true, key, nil) when they
 // did, key being an idempotency key for the approved call; otherwise a
-// result to answer the tool call with (a confirmation request or a refusal).
-func (s *Server) approve(ctx context.Context, c confirmation, args map[string]any) (bool, string, *ToolResult) {
-	hash := argsHash(args)
-	mode := s.opts.Confirm
-	useElicitation := mode == "elicitation" || (mode == "auto" && s.supportsElicitation())
-	if mode == "elicitation" && !s.supportsElicitation() {
-		return false, "", errorResult("This MCP client does not support elicitation, so the action cannot be confirmed. " +
+// result to answer the tool call with (a confirmation request or a
+// refusal). The session in ctx (WithSession) asks the user directly when
+// it supports elicitation; otherwise a confirmation token is handed out.
+func (e *Engine) Approve(ctx context.Context, c Confirmation, args map[string]any) (bool, string, *ToolResult) {
+	hash := ArgsHash(args)
+	mode := e.opts.Confirm
+	sess := sessionFrom(ctx)
+	canElicit := sess != nil && sess.SupportsElicitation()
+	useElicitation := mode == "elicitation" || (mode == "auto" && canElicit)
+	if mode == "elicitation" && !canElicit {
+		return false, "", ErrorResult("This MCP client does not support elicitation, so the action cannot be confirmed. " +
 			"Restart the server with --confirm token (or auto).")
 	}
 	if useElicitation {
-		ok, err := s.elicit(ctx, c)
+		ok, err := e.elicit(ctx, sess, c)
 		if err != nil {
-			return false, "", errorResult("Not done: the confirmation could not be shown (" + err.Error() + ").")
+			return false, "", ErrorResult("Not done: the confirmation could not be shown (" + err.Error() + ").")
 		}
 		if !ok {
-			return false, "", textResult("Not done: the user did not approve the action.")
+			return false, "", TextResult("Not done: the user did not approve the action.")
 		}
 		// A fresh key: the same order approved twice is two orders.
 		nonce := make([]byte, 16)
 		_, _ = rand.Read(nonce)
-		return true, idempotencyKey(hex.EncodeToString(nonce)), nil
+		return true, IdempotencyKey(hex.EncodeToString(nonce)), nil
 	}
 
 	if tok, _ := args[catalog.ArgConfirmToken].(string); tok != "" {
-		if s.confirm.redeem(tok, c.Tool, hash) {
-			return true, idempotencyKey(tok), nil
+		ok, err := e.confirm.Redeem(ctx, tok, c.Tool, hash)
+		if err != nil {
+			return false, "", ErrorResult("Not done: the confirmation could not be checked (" + err.Error() + ").")
 		}
-		return false, "", errorResult("The confirm_token is not valid for this call: it was already used, it expired, or the arguments " +
+		if ok {
+			return true, IdempotencyKey(tok), nil
+		}
+		return false, "", ErrorResult("The confirm_token is not valid for this call: it was already used, it expired, or the arguments " +
 			"changed since it was issued. Call " + c.Tool + " again without confirm_token to get a new confirmation for the user.")
 	}
-	tok, exp := s.confirm.issue(c.Tool, hash)
+	tok, exp, err := e.confirm.Issue(ctx, c.Tool, hash)
+	if err != nil {
+		return false, "", ErrorResult("Not done: no confirmation could be issued (" + err.Error() + ").")
+	}
 	text := "CONFIRMATION REQUIRED: nothing was done yet.\n" +
 		"Show the user the text between the lines exactly and ask for an explicit yes. Do not approve it yourself.\n" +
-		"────────\n" + c.text() + "\n────────\n" +
+		"────────\n" + c.Text() + "\n────────\n" +
 		fmt.Sprintf("Only after the user says yes, call %s again with the same arguments plus \"confirm_token\": %q "+
 			"(valid once, until %s). If they say no, do not call it again.", c.Tool, tok, exp.UTC().Format(time.RFC3339))
-	res := textResult(text)
+	res := TextResult(text)
 	res.StructuredContent = map[string]any{
 		"confirmation_required": true,
 		"tool":                  c.Tool,
@@ -178,22 +210,22 @@ func (s *Server) approve(ctx context.Context, c confirmation, args map[string]an
 }
 
 // elicit asks the user through the client (MCP elicitation/create).
-func (s *Server) elicit(ctx context.Context, c confirmation) (bool, error) {
+func (e *Engine) elicit(ctx context.Context, sess Session, c Confirmation) (bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, elicitTimeout)
 	defer cancel()
 	title := "Approve this action"
 	if c.Class == catalog.ClassBillable {
 		title = "Approve this paid action"
 	}
-	raw, err := s.ask(ctx, "elicitation/create", map[string]any{
-		"message": "Arianet: " + c.text(),
+	raw, err := sess.Request(ctx, "elicitation/create", map[string]any{
+		"message": "Arianet: " + c.Text(),
 		"requestedSchema": map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"approve": map[string]any{
 					"type":        "boolean",
 					"title":       title,
-					"description": "Yes runs exactly the action above with your API token.",
+					"description": e.opts.ApproveDescription,
 					"default":     false,
 				},
 			},
@@ -217,12 +249,14 @@ func (s *Server) elicit(ctx context.Context, c confirmation) (bool, error) {
 	return ok, nil
 }
 
-func idempotencyKey(seed string) string {
+// IdempotencyKey derives the Idempotency-Key of an approved call.
+func IdempotencyKey(seed string) string {
 	sum := sha256.Sum256([]byte("arianet-mcp:" + seed))
 	return "mcp-" + hex.EncodeToString(sum[:16])
 }
 
-func indent(s, prefix string) string {
+// Indent prefixes every line of s.
+func Indent(s, prefix string) string {
 	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
 	for i, l := range lines {
 		lines[i] = prefix + l

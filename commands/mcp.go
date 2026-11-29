@@ -13,7 +13,7 @@ import (
 	"github.com/ariaservice/arianet-cli/internal/config"
 	"github.com/ariaservice/arianet-cli/internal/docgen"
 	"github.com/ariaservice/arianet-cli/internal/mcp"
-	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
 	"github.com/ariaservice/arianet-cli/pkg/version"
 	"github.com/spf13/cobra"
 )

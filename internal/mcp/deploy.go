@@ -20,7 +20,7 @@ import (
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/mcp/analyze"
-	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
 )
 
 // projectReadyTimeout bounds the wait for a new BaaS project.
@@ -159,7 +159,7 @@ func (s *Server) stepDetail(p *Plan, st *Step, m *Manifest) string {
 		body, _ := st.Params["body"].(map[string]any)
 		shown, _ := redact(body)
 		b, _ := json.MarshalIndent(shown, "", "  ")
-		prefix := s.prods[st.Product].Prefix
+		prefix := s.product(st.Product).Prefix
 		return "POST " + strings.TrimRight(s.caller.BaseURL(), "/") + prefix + "/servers\nBody:\n" + string(b)
 	case stepMigrations:
 		files, _ := migrationFiles(filepath.Join(p.Root, filepath.FromSlash(strOr(st.Params["dir"]))))
@@ -256,7 +256,7 @@ func (s *Server) projectID(m *Manifest) (string, error) {
 }
 
 func (s *Server) call(ctx context.Context, product, region, method, path string, body any, key string) (any, error) {
-	prod := s.prods[product]
+	prod := s.product(product)
 	req := api.RawRequest{Method: method, Path: path, Agent: "mcp", Headers: map[string]string{}}
 	if key != "" {
 		req.Headers["Idempotency-Key"] = key
@@ -591,7 +591,7 @@ func (s *Server) stepServer(ctx context.Context, p *Plan, st *Step, m *Manifest)
 	}
 	body, _ := st.Params["body"].(map[string]any)
 	region := strOr(st.Params["region"])
-	prod := s.prods[st.Product]
+	prod := s.product(st.Product)
 	b, _ := json.Marshal(body)
 	req := api.RawRequest{Method: "POST", Path: "/servers", Agent: "mcp", Body: bytes.NewReader(b), BodySize: int64(len(b)), ContentType: "application/json",
 		Headers: map[string]string{"Idempotency-Key": strOr(st.Params["idempotency_key"])}}

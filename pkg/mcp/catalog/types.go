@@ -4,7 +4,7 @@
 // tool per operation, with its input schema, the token scope it needs and a
 // safety class (read, write, destructive or billable).
 //
-// The catalog is generated at build time (go generate ./internal/mcp/...)
+// The catalog is generated at build time (go generate ./pkg/mcp/...)
 // and embedded, so every release serves a reviewed, reproducible tool set;
 // a CI check fails when a spec operation or a gateway product has no tool.
 package catalog

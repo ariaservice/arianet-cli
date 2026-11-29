@@ -12,7 +12,7 @@ import (
 	"sync"
 
 	"github.com/ariaservice/arianet-cli/internal/mcp/analyze"
-	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
 )
 
 // Plan is what plan proposes and deploy runs.

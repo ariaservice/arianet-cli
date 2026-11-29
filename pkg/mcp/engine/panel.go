@@ -1,0 +1,375 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
+)
+
+// Tier is how a call that is not a plain read gets the user's approval.
+type Tier int
+
+const (
+	// TierConfirm needs the user's explicit yes in the conversation: an
+	// elicitation when the client supports it, else a confirmation token
+	// bound to the exact arguments. It is the zero value: a confirmation
+	// that names no tier is confirmed.
+	TierConfirm Tier = iota
+	// TierRun runs at once: the client's own tool approval (its UI asks
+	// before any tool that is not read-only) is the user's yes.
+	TierRun
+	// TierPanel needs the user's approval out of band, in the Arianet
+	// panel, where the exact action and price are shown (Options.Panel).
+	TierPanel
+)
+
+// TierFunc decides the tier of a tool that is not a read. Nil (the CLI's
+// default) confirms every one.
+type TierFunc func(t *Tool) Tier
+
+// PanelRequest is what the user is asked to approve in the panel.
+type PanelRequest struct {
+	Tool     string
+	ArgsHash string
+	// Title and Summary are plain-language (the panel shows them first);
+	// Action is the exact technical action.
+	Title, Summary, Action string
+	// Amount is the price in Toman (nil: unknown, which a panel approval
+	// does not accept); PriceText is how it was read.
+	Amount    *int64
+	PriceText string
+}
+
+// PanelApproval is the state of one approval.
+type PanelApproval struct {
+	ID     string
+	Status string // pending, approved, denied, expired, consumed
+	URL    string
+	// Amount is the approved price in Toman.
+	Amount    *int64
+	ExpiresAt time.Time
+}
+
+// Approval states.
+const (
+	ApprovalPending  = "pending"
+	ApprovalApproved = "approved"
+	ApprovalDenied   = "denied"
+	ApprovalExpired  = "expired"
+	ApprovalConsumed = "consumed"
+)
+
+// PanelRefusal is a refusal of the approval service, with a stable code
+// (purchases_not_allowed, price_required, daily_spend_cap_exceeded,
+// too_many_pending, not_found, mismatch, not_approved, invalid_token).
+type PanelRefusal struct {
+	Code    string
+	Message string
+	// Status is the approval's state for not_approved / mismatch.
+	Status string
+}
+
+func (r *PanelRefusal) Error() string { return r.Message }
+
+// PanelApprovals files and redeems out-of-band approvals. Every method
+// acts for the connection of the request in ctx.
+type PanelApprovals interface {
+	Request(ctx context.Context, r PanelRequest) (*PanelApproval, error)
+	Status(ctx context.Context, id string) (*PanelApproval, error)
+	// Consume takes an approved approval for exactly tool and argsHash,
+	// once.
+	Consume(ctx context.Context, id, tool, argsHash string) (*PanelApproval, error)
+}
+
+// URLElicitor is a Session that can also send the user to a URL
+// (elicitation mode "url", MCP 2025-11-25).
+type URLElicitor interface {
+	SupportsURLElicitation() bool
+}
+
+// Notifier is a Session that can send notifications on the request's
+// stream (progress while the user approves).
+type Notifier interface {
+	Notify(ctx context.Context, method string, params any) error
+}
+
+// panelPollInterval is how often an approval is read while the user is
+// being waited for.
+var panelPollInterval = 3 * time.Second
+
+// panelWait bounds how long one tool call waits for the panel decision.
+var panelWait = 90 * time.Second
+
+// tier is t's tier under the options.
+func (e *Engine) tier(t *Tool) Tier {
+	if t.Class == catalog.ClassRead {
+		return TierRun
+	}
+	if e.opts.Tiers == nil {
+		return TierConfirm
+	}
+	return e.opts.Tiers(t)
+}
+
+// TierOf is the tier of a served or catalog tool name (TierConfirm when
+// unknown).
+func (e *Engine) TierOf(name string) Tier {
+	if t := e.tools[name]; t != nil {
+		return e.tier(t)
+	}
+	if ct := e.CatalogTool(name); ct != nil {
+		return e.tier(&Tool{Name: ct.Name, Class: ct.Class, Destructive: ct.Destructive, Product: ct.Product, Scopes: ct.Scopes, Gen: ct})
+	}
+	return TierConfirm
+}
+
+// PanelPrice reads an exact price in Toman from a price answer: the
+// monthly price of the IRR (rial) entry, or a plain Toman amount. ok is
+// false when no single price could be found.
+func PanelPrice(v any) (int64, bool) {
+	switch t := v.(type) {
+	case map[string]any:
+		if d, ok := t["data"]; ok {
+			return PanelPrice(d)
+		}
+		if prices, ok := t["prices"].([]any); ok {
+			for _, p := range prices {
+				m, _ := p.(map[string]any)
+				code, _ := m["code"].(string)
+				if strings.EqualFold(code, "IRR") {
+					if n, ok := number(m["monthly"]); ok {
+						return ceilDiv(n, 10), true
+					}
+				}
+			}
+			return 0, false
+		}
+		if n, ok := number(t["price_monthly"]); ok {
+			cur, _ := t["currency"].(string)
+			switch strings.ToUpper(cur) {
+			case "IRR", "":
+				return ceilDiv(n, 10), true
+			case "IRT", "TOMAN":
+				return n, true
+			}
+			return 0, false
+		}
+		if t["free"] == true {
+			return 0, true
+		}
+	}
+	return 0, false
+}
+
+func ceilDiv(n, d int64) int64 { return (n + d - 1) / d }
+
+// number reads 12,345 / "12345" / 12345 as an integer (rounded up).
+func number(v any) (int64, bool) {
+	switch t := v.(type) {
+	case json.Number:
+		f, err := t.Float64()
+		if err != nil {
+			return 0, false
+		}
+		return int64(f + 0.999999), true
+	case float64:
+		return int64(t + 0.999999), true
+	case string:
+		s := strings.ReplaceAll(strings.TrimSpace(t), ",", "")
+		if s == "" {
+			return 0, false
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			return 0, false
+		}
+		return int64(f + 0.999999), true
+	}
+	return 0, false
+}
+
+// FormatToman is n with thousands separators and the unit.
+func FormatToman(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	var b strings.Builder
+	for i, c := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(c)
+	}
+	return b.String() + " Toman"
+}
+
+// approvePanel is Approve for TierPanel: the first call files an
+// approval and answers its link (and, when the client can, opens it and
+// waits); a call with approval_id redeems it once, for exactly these
+// arguments.
+func (e *Engine) approvePanel(ctx context.Context, c Confirmation, args map[string]any) (bool, string, *ToolResult) {
+	panel := e.opts.Panel
+	if panel == nil {
+		return false, "", ErrorResult("Not done: this action needs the user's approval in the Arianet panel, which this server cannot ask for.")
+	}
+	hash := ArgsHash(args)
+
+	if id, _ := args[catalog.ArgApprovalID].(string); id != "" {
+		return e.redeemPanel(ctx, c, id, hash, true)
+	}
+
+	if c.Amount == nil {
+		return false, "", ErrorResult("Not done: " + c.Tool + " costs money and its exact price could not be read, so it cannot be approved here. " +
+			"The user can do it in the Arianet panel (https://panel.ariaservice.net), or use a task tool that prices it.")
+	}
+	title, summary := c.Title, c.Summary
+	if title == "" {
+		title = c.Tool
+	}
+	if summary == "" {
+		summary = "دستیار هوش مصنوعی می‌خواهد کار «" + c.Tool + "» را روی حساب شما انجام دهد."
+	}
+	ap, err := panel.Request(ctx, PanelRequest{Tool: c.Tool, ArgsHash: hash, Title: title, Summary: summary, Action: c.Text(), Amount: c.Amount, PriceText: c.Price})
+	if err != nil {
+		return false, "", panelError(err)
+	}
+
+	sess := sessionFrom(ctx)
+	if u, ok := sess.(URLElicitor); ok && sess.SupportsElicitation() && u.SupportsURLElicitation() {
+		if accepted := e.elicitURL(ctx, sess, ap, c); accepted {
+			if ok, key, res := e.waitPanel(ctx, c, ap.ID, hash); ok || res != nil {
+				return ok, key, res
+			}
+		}
+	}
+
+	text := "APPROVAL REQUIRED IN THE ARIANET PANEL: nothing was done yet.\n" +
+		"This action costs money or cannot be undone, so only the user can approve it, in the Arianet panel (not in this chat).\n" +
+		"Give the user this link and ask them to open it, check the action and the price, and approve or deny it:\n" +
+		ap.URL + "\n────────\n" + c.Text() + "\n────────\n" +
+		fmt.Sprintf("After the user says they approved it, call %s again with exactly the same arguments plus \"approval_id\": %q. "+
+			"The approval runs this exact action once and expires at %s. If they deny it, do not call it again.",
+			c.Tool, ap.ID, ap.ExpiresAt.UTC().Format(time.RFC3339))
+	res := TextResult(text)
+	res.StructuredContent = map[string]any{
+		"approval_required": true,
+		"approval_id":       ap.ID,
+		"approval_url":      ap.URL,
+		"tool":              c.Tool,
+		"amount_toman":      *c.Amount,
+		"expires_at":        ap.ExpiresAt.UTC().Format(time.RFC3339),
+	}
+	return false, "", res
+}
+
+// redeemPanel consumes approval id; when it is still pending and wait is
+// set, it waits for the user's decision first.
+func (e *Engine) redeemPanel(ctx context.Context, c Confirmation, id, hash string, wait bool) (bool, string, *ToolResult) {
+	ap, err := e.opts.Panel.Consume(ctx, id, c.Tool, hash)
+	if err == nil {
+		return true, IdempotencyKey("approval:" + ap.ID), nil
+	}
+	var r *PanelRefusal
+	if errors.As(err, &r) && r.Code == "not_approved" && r.Status == ApprovalPending && wait {
+		if ok, key, res := e.waitPanel(ctx, c, id, hash); ok || res != nil {
+			return ok, key, res
+		}
+		return false, "", TextResult("Not done yet: the user has not decided approval " + id + " in the Arianet panel. " +
+			"Ask them to open the link, then call " + c.Tool + " again with the same arguments and approval_id.")
+	}
+	return false, "", panelError(err)
+}
+
+// waitPanel waits (bounded) for the user's decision of approval id and
+// consumes it when approved. (false, "", nil) means still pending.
+func (e *Engine) waitPanel(ctx context.Context, c Confirmation, id, hash string) (bool, string, *ToolResult) {
+	ctx, cancel := context.WithTimeout(ctx, panelWait)
+	defer cancel()
+	sess := sessionFrom(ctx)
+	n, _ := sess.(Notifier)
+	tick := time.NewTicker(panelPollInterval)
+	defer tick.Stop()
+	for i := 0; ; i++ {
+		select {
+		case <-ctx.Done():
+			return false, "", nil
+		case <-tick.C:
+		}
+		ap, err := e.opts.Panel.Status(ctx, id)
+		if err != nil {
+			if ctx.Err() != nil {
+				return false, "", nil
+			}
+			return false, "", panelError(err)
+		}
+		switch ap.Status {
+		case ApprovalApproved:
+			return e.redeemPanel(ctx, c, id, hash, false)
+		case ApprovalDenied:
+			return false, "", TextResult("Not done: the user denied the action in the Arianet panel.")
+		case ApprovalExpired, ApprovalConsumed:
+			return false, "", ErrorResult("Not done: approval " + id + " is " + ap.Status + ". Call " + c.Tool + " again without approval_id for a new one.")
+		}
+		if n != nil {
+			_ = n.Notify(ctx, "notifications/message", map[string]any{"level": "info", "logger": "arianet",
+				"data": fmt.Sprintf("Waiting for the user's approval in the Arianet panel (%ds)…", (i+1)*int(panelPollInterval/time.Second))})
+		}
+	}
+}
+
+// elicitURL sends the user to the approval page (URL-mode elicitation);
+// true when they accepted to open it.
+func (e *Engine) elicitURL(ctx context.Context, sess Session, ap *PanelApproval, c Confirmation) bool {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	raw, err := sess.Request(ctx, "elicitation/create", map[string]any{
+		"mode":          "url",
+		"elicitationId": ap.ID,
+		"url":           ap.URL,
+		"message":       "Arianet: approve this action in the Arianet panel — " + c.Title,
+	})
+	if err != nil {
+		return false
+	}
+	var res struct {
+		Action string `json:"action"`
+	}
+	return json.Unmarshal(raw, &res) == nil && res.Action == "accept"
+}
+
+func panelError(err error) *ToolResult {
+	var r *PanelRefusal
+	if !errors.As(err, &r) {
+		return ErrorResult("Not done: the approval could not be filed or checked (" + err.Error() + ").")
+	}
+	switch r.Code {
+	case "purchases_not_allowed":
+		return ErrorResult("Not done: this AI connection may not order or pay. The user can reconnect Arianet with «اجازهٔ سفارش و پرداخت» on, or do it in the Arianet panel.")
+	case "daily_spend_cap_exceeded":
+		return ErrorResult("Not done: this would pass the connection's daily spend cap. The user can do it in the Arianet panel, or try again tomorrow (Tehran time).")
+	case "price_required":
+		return ErrorResult("Not done: the exact price could not be read; the user can do it in the Arianet panel.")
+	case "too_many_pending":
+		return ErrorResult("Not done: too many approvals are waiting for the user; ask them to decide those in the Arianet panel first.")
+	case "mismatch":
+		return ErrorResult("Not done: that approval was given for other arguments. Call the tool again without approval_id for a new approval.")
+	case "not_found":
+		return ErrorResult("Not done: no such approval for this connection. Call the tool again without approval_id for a new approval.")
+	case "not_approved":
+		switch r.Status {
+		case ApprovalDenied:
+			return TextResult("Not done: the user denied the action in the Arianet panel.")
+		case ApprovalConsumed:
+			return ErrorResult("Not done: that approval was used already; each approval runs its action once. Call again without approval_id for a new one.")
+		case ApprovalExpired:
+			return ErrorResult("Not done: the approval expired. Call the tool again without approval_id for a new one.")
+		}
+	case "invalid_token":
+		return ErrorResult("The AI connection is no longer valid: the user has to reconnect Arianet in the AI client.")
+	}
+	return ErrorResult("Not done: " + r.Message)
+}

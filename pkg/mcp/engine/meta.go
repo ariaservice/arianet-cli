@@ -178,6 +178,15 @@ func (e *Engine) metaTools() []*Tool {
 			break
 		}
 	}
+	callSchema := Schema(map[string]any{
+		"tool":          map[string]any{"type": "string"},
+		"arguments":     map[string]any{"type": "object"},
+		"confirm_token": map[string]any{"type": "string", "description": "Only after the user approved the exact action the last answer showed: its token."},
+	}, "tool")
+	if e.opts.Panel != nil {
+		callSchema = withProp(callSchema, catalog.ArgApprovalID, map[string]any{"type": "string",
+			"description": "Only after the user approved the exact action in the Arianet panel: the approval_id the last answer gave."})
+	}
 	return []*Tool{
 		e.searchTool(),
 		{
@@ -204,11 +213,7 @@ func (e *Engine) metaTools() []*Tool {
 			Title: "Call an Arianet API tool",
 			Description: "Run one API tool found with search_api with its arguments. The same rules as the tool itself apply: changes and " +
 				"paid actions need the user's confirmation (confirm_token goes next to tool and arguments).",
-			Schema: Schema(map[string]any{
-				"tool":          map[string]any{"type": "string"},
-				"arguments":     map[string]any{"type": "object"},
-				"confirm_token": map[string]any{"type": "string", "description": "Only after the user approved the exact action the last answer showed: its token."},
-			}, "tool"),
+			Schema:      callSchema,
 			Class:       callClass,
 			Destructive: true,
 			Run: func(ctx context.Context, args map[string]any) *ToolResult {
@@ -224,8 +229,10 @@ func (e *Engine) metaTools() []*Tool {
 				if inner == nil {
 					inner = map[string]any{}
 				}
-				if tok, ok := args[catalog.ArgConfirmToken]; ok {
-					inner[catalog.ArgConfirmToken] = tok
+				for _, k := range []string{catalog.ArgConfirmToken, catalog.ArgApprovalID} {
+					if v, ok := args[k]; ok {
+						inner[k] = v
+					}
 				}
 				return e.RunGenerated(ctx, t, inner, false)
 			},

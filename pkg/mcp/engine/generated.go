@@ -41,6 +41,28 @@ func (e *Engine) generatedTool(ct *catalog.Tool) *Tool {
 	}
 }
 
+// withProp adds an input property to a JSON schema.
+func withProp(schema json.RawMessage, name string, prop map[string]any) json.RawMessage {
+	var m map[string]any
+	if json.Unmarshal(schema, &m) != nil {
+		return schema
+	}
+	props, _ := m["properties"].(map[string]any)
+	if props == nil {
+		props = map[string]any{}
+		m["properties"] = props
+	}
+	if _, ok := props[name]; ok {
+		return schema
+	}
+	props[name] = prop
+	b, err := json.Marshal(m)
+	if err != nil {
+		return schema
+	}
+	return b
+}
+
 // withoutProps removes input properties from a JSON schema.
 func withoutProps(schema json.RawMessage, names ...string) json.RawMessage {
 	var m map[string]any
@@ -89,7 +111,7 @@ func (e *Engine) prepare(t *catalog.Tool, args map[string]any) (*prepared, error
 	if !ok {
 		return nil, fmt.Errorf("unknown product %s", t.Product)
 	}
-	known := map[string]bool{catalog.ArgConfirmToken: true}
+	known := map[string]bool{catalog.ArgConfirmToken: true, catalog.ArgApprovalID: true}
 	for _, p := range t.Params {
 		known[p.Arg] = true
 	}
@@ -291,15 +313,23 @@ func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[str
 
 	needsApproval := t.Class != catalog.ClassRead || reveal
 	if needsApproval && !approved {
-		c := Confirmation{Tool: t.Name, Class: t.Class, Destructive: t.Destructive, Action: e.actionText(t, p)}
+		c := Confirmation{Tool: t.Name, Class: t.Class, Destructive: t.Destructive, Action: e.actionText(t, p), Tier: e.TierOf(t.Name)}
 		if t.Class == catalog.ClassRead {
 			c.Class = catalog.ClassWrite
+			c.Tier = TierConfirm
 		}
 		if reveal {
 			c.Note = "The answer will show a secret in this conversation."
 		}
 		if t.Class == catalog.ClassBillable {
 			c.Price = e.PriceText(ctx, t, args)
+			if c.Tier == TierPanel {
+				if v, ok := e.priceValue(ctx, t, args); ok {
+					if n, ok := PanelPrice(v); ok {
+						c.Amount = &n
+					}
+				}
+			}
 		}
 		ok, key, res := e.Approve(ctx, c, args)
 		if !ok {
@@ -451,9 +481,46 @@ func (e *Engine) PriceText(ctx context.Context, t *catalog.Tool, args map[string
 	if t.Price == nil {
 		return ""
 	}
+	v, err := e.priceAnswer(ctx, t, args)
+	if err != nil {
+		return err.Error()
+	}
+	if v == nil {
+		return ""
+	}
+	v, _ = TruncateList(v, nil)
+	text := Render(v)
+	if len(text) > 4<<10 {
+		text = text[:4<<10] + "\n… (price list cut)"
+	}
+	return "from " + t.Price.Tool + ":\n" + text
+}
+
+// priceValue is the price answer of a billable call narrowed to the one
+// item it prices (ok false when it could not be read).
+func (e *Engine) priceValue(ctx context.Context, t *catalog.Tool, args map[string]any) (any, bool) {
+	v, err := e.priceAnswer(ctx, t, args)
+	if err != nil || v == nil {
+		return nil, false
+	}
+	if list, _ := FindList(v); list != nil {
+		if len(list) != 1 {
+			return nil, false
+		}
+		return list[0], true
+	}
+	return v, true
+}
+
+// priceAnswer calls the price tool of t for args and filters the answer
+// to the items matching the call (nil, nil: no price tool).
+func (e *Engine) priceAnswer(ctx context.Context, t *catalog.Tool, args map[string]any) (any, error) {
+	if t.Price == nil {
+		return nil, nil
+	}
 	pt := e.CatalogTool(t.Price.Tool)
 	if pt == nil {
-		return ""
+		return nil, nil
 	}
 	pargs := map[string]any{}
 	body, _ := args[catalog.ArgBody].(map[string]any)
@@ -478,17 +545,17 @@ func (e *Engine) PriceText(ctx context.Context, t *catalog.Tool, args map[string
 	}
 	p, err := e.prepare(pt, pargs)
 	if err != nil {
-		return "could not price it with " + pt.Name + ": " + err.Error()
+		return nil, fmt.Errorf("could not price it with %s: %w", pt.Name, err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	resp, err := e.caller.Call(ctx, p.product, p.region, p.req)
 	if err != nil {
-		return "could not price it with " + pt.Name + ": " + err.Error()
+		return nil, fmt.Errorf("could not price it with %s: %w", pt.Name, err)
 	}
 	v, ok := DecodeJSON(resp.Body)
 	if !ok {
-		return ""
+		return nil, nil
 	}
 	v, _ = Redact(v)
 	if len(t.Price.Filter) > 0 && body != nil {
@@ -513,12 +580,7 @@ func (e *Engine) PriceText(ctx context.Context, t *catalog.Tool, args map[string
 			}
 		}
 	}
-	v, _ = TruncateList(v, nil)
-	text := Render(v)
-	if len(text) > 4<<10 {
-		text = text[:4<<10] + "\n… (price list cut)"
-	}
-	return "from " + pt.Name + ":\n" + text
+	return v, nil
 }
 
 // CatalogTool is the catalog entry of a tool name, served or not.
@@ -529,4 +591,28 @@ func (e *Engine) CatalogTool(name string) *catalog.Tool {
 		}
 	}
 	return nil
+}
+
+// Invoke calls one catalog operation with args and decodes its JSON
+// answer, without asking the user: a task tool calls it after it got the
+// approval for the whole task. key is sent as Idempotency-Key when the
+// operation takes one ("" none). A refusal of the API is an *APIError.
+func (e *Engine) Invoke(ctx context.Context, name string, args map[string]any, key string) (any, error) {
+	ct := e.CatalogTool(name)
+	if ct == nil {
+		return nil, fmt.Errorf("unknown API tool %s", name)
+	}
+	p, err := e.prepare(ct, args)
+	if err != nil {
+		return nil, err
+	}
+	if key != "" && ct.Idempotency {
+		p.req.Headers["Idempotency-Key"] = key
+	}
+	resp, err := e.caller.Call(ctx, p.product, p.region, p.req)
+	if err != nil {
+		return nil, err
+	}
+	v, _ := DecodeJSON(resp.Body)
+	return v, nil
 }

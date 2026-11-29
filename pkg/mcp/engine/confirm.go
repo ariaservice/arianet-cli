@@ -97,7 +97,7 @@ func (c *MemoryConfirmStore) Redeem(_ context.Context, tok, tool, hash string) (
 func ArgsHash(args map[string]any) string {
 	clean := make(map[string]any, len(args))
 	for k, v := range args {
-		if k != catalog.ArgConfirmToken {
+		if k != catalog.ArgConfirmToken && k != catalog.ArgApprovalID {
 			clean[k] = v
 		}
 	}
@@ -114,6 +114,13 @@ type Confirmation struct {
 	Action      string // the exact action, e.g. "POST https://.../baas/v1/projects" + body
 	Price       string // billable: what it costs, or why that is unknown
 	Note        string
+	// Tier is how the user approves it (the engine sets it from the
+	// tool; a task tool may raise it).
+	Tier Tier
+	// Title and Summary describe it in plain words for a panel approval
+	// (Persian for the Arianet panel); Amount is its exact price in Toman.
+	Title, Summary string
+	Amount         *int64
 }
 
 // Text is the confirmation as shown to the user.
@@ -153,6 +160,14 @@ func (c Confirmation) Text() string {
 // refusal). The session in ctx (WithSession) asks the user directly when
 // it supports elicitation; otherwise a confirmation token is handed out.
 func (e *Engine) Approve(ctx context.Context, c Confirmation, args map[string]any) (bool, string, *ToolResult) {
+	switch c.Tier {
+	case TierRun:
+		nonce := make([]byte, 16)
+		_, _ = rand.Read(nonce)
+		return true, IdempotencyKey(hex.EncodeToString(nonce)), nil
+	case TierPanel:
+		return e.approvePanel(ctx, c, args)
+	}
 	hash := ArgsHash(args)
 	mode := e.opts.Confirm
 	sess := sessionFrom(ctx)

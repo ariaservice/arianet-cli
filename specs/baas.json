@@ -1609,6 +1609,7 @@
               "backup_not_ready",
               "backups_unavailable",
               "blocked_address",
+              "branch_not_found",
               "confirmation_mismatch",
               "conflict",
               "console_unavailable",
@@ -1620,9 +1621,11 @@
               "delete_failed",
               "deployment_expired",
               "deployment_failed",
+              "deployment_finished",
               "deployment_live",
               "deployment_not_ready",
               "deployment_not_uploaded",
+              "deployment_running",
               "domain_limit",
               "domain_taken",
               "duplicate_batch",
@@ -1632,6 +1635,11 @@
               "forbidden",
               "function_limit",
               "functions_unavailable",
+              "git_connected",
+              "git_host_not_allowed",
+              "git_host_unavailable",
+              "git_not_connected",
+              "git_unavailable",
               "identity_hold",
               "identity_needed",
               "import_limit",
@@ -1649,6 +1657,7 @@
               "name_taken",
               "no_address",
               "no_primary_key",
+              "not_a_preview",
               "not_for_sale",
               "not_found",
               "over_plan_limit",
@@ -1665,13 +1674,18 @@
               "project_deleting",
               "project_limit",
               "project_missing",
+              "project_not_active",
               "project_paused",
               "project_provisioning",
               "project_suspended",
               "protected_schema",
               "query_limit",
               "query_too_large",
+              "quota_exceeded",
               "rate_limit_exceeded",
+              "repository_token_permission",
+              "repository_token_refused",
+              "repository_unreachable",
               "reserved_name",
               "reserved_secret_name",
               "resume_failed",
@@ -1707,6 +1721,29 @@
           "error": {
             "description": "English, for people. Branch on code.",
             "type": "string"
+          },
+          "label": {
+            "description": "quota_exceeded: the resource's name in Persian (absent when the service refused under its own count).",
+            "type": "string"
+          },
+          "limit": {
+            "description": "quota_exceeded: the account's quota of it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "requested": {
+            "description": "quota_exceeded: what the request adds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "resource": {
+            "description": "quota_exceeded: the quota resource (see Quota).",
+            "type": "string"
+          },
+          "used": {
+            "description": "quota_exceeded: what the account holds of it.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -2010,6 +2047,406 @@
         },
         "required": [
           "expose_service_key"
+        ],
+        "type": "object"
+      },
+      "GitConnection": {
+        "properties": {
+          "base_url": {
+            "description": "The git host's API base.",
+            "format": "uri",
+            "type": "string"
+          },
+          "config_path": {
+            "type": "string"
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "functions_dir": {
+            "type": "string"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "migrations_dir": {
+            "type": "string"
+          },
+          "permissions": {
+            "description": "What deploys may do: the connecting member's permissions at the time.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "previews": {
+            "description": "Other branches and pull/merge requests get preview deployments.",
+            "type": "boolean"
+          },
+          "production_branch": {
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "github",
+              "gitlab"
+            ],
+            "type": "string"
+          },
+          "repo": {
+            "description": "owner/name (GitHub) or group[/subgroup]/name (GitLab).",
+            "type": "string"
+          },
+          "root_dir": {
+            "description": "The app's directory in the repository (\"\" the root); a push touching nothing under it deploys nothing.",
+            "type": "string"
+          },
+          "site": {
+            "properties": {
+              "build_command": {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              "env": {
+                "additionalProperties": {
+                  "maxLength": 4096,
+                  "type": "string"
+                },
+                "description": "The build's environment (not secret; at most 50).",
+                "properties": {},
+                "type": "object"
+              },
+              "install_command": {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              "name": {
+                "description": "The site the builds deploy to (made when missing).",
+                "type": "string"
+              },
+              "output_dir": {
+                "description": "Relative to root_dir; empty: the first of dist, build, out, public.",
+                "type": "string"
+              },
+              "package_manager": {
+                "enum": [
+                  "auto",
+                  "npm",
+                  "pnpm",
+                  "yarn"
+                ],
+                "type": "string"
+              },
+              "url": {
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "error"
+            ],
+            "type": "string"
+          },
+          "token_hint": {
+            "description": "The token's last characters; the token itself is never returned.",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "webhook": {
+            "properties": {
+              "registered": {
+                "type": "boolean"
+              },
+              "url": {
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "registered"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "provider",
+          "base_url",
+          "repo",
+          "production_branch",
+          "root_dir",
+          "site",
+          "functions_dir",
+          "migrations_dir",
+          "config_path",
+          "previews",
+          "status",
+          "last_error",
+          "token_hint",
+          "webhook",
+          "permissions",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "GitDeployment": {
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "build_seconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "cancel_requested": {
+            "type": "boolean"
+          },
+          "commit": {
+            "properties": {
+              "author": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "sha": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sha",
+              "message",
+              "author"
+            ],
+            "type": "object"
+          },
+          "console_url": {
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "production",
+              "preview"
+            ],
+            "type": "string"
+          },
+          "pr_number": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "preview_url": {
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "site_deployment_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stage": {
+            "enum": [
+              "source",
+              "check",
+              "build",
+              "preview",
+              "migrations",
+              "config",
+              "functions",
+              "promote"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "building",
+              "deploying",
+              "ready",
+              "failed",
+              "canceled",
+              "superseded"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "additionalProperties": true,
+            "description": "Only on GET of one deployment: source, migrations (pending/applied), config (changes/applied), functions, site, rolled_back.",
+            "properties": {},
+            "type": "object"
+          },
+          "trigger": {
+            "enum": [
+              "push",
+              "pull_request",
+              "manual",
+              "redeploy",
+              "promote"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "stage",
+          "branch",
+          "commit",
+          "pr_number",
+          "trigger",
+          "site",
+          "site_deployment_id",
+          "preview_url",
+          "error_code",
+          "error",
+          "build_seconds",
+          "cancel_requested",
+          "created_by",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "GitPreview": {
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "git_deployment_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "pr_number": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "site": {
+            "type": "string"
+          },
+          "site_deployment_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "alias",
+          "url",
+          "branch",
+          "pr_number",
+          "site_deployment_id",
+          "git_deployment_id",
+          "created_at",
+          "updated_at"
         ],
         "type": "object"
       },
@@ -2714,6 +3151,59 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "Quota": {
+        "properties": {
+          "label": {
+            "description": "Its name in Persian.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "The account's quota; null is unlimited.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "resource": {
+            "description": "The quota resource.",
+            "enum": [
+              "baas_project",
+              "baas_paid_project",
+              "baas_db_gb",
+              "baas_storage_gb",
+              "baas_egress_gb_month",
+              "baas_site"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "description": "count, or gib for the sums of the projects' plan limits.",
+            "enum": [
+              "count",
+              "gib"
+            ],
+            "type": "string"
+          },
+          "unlimited": {
+            "type": "boolean"
+          },
+          "used": {
+            "description": "Live projects (one being created counts), those on a paid plan, the sums of their plans' limits in GiB rounded up, or the sites of every project.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resource",
+          "label",
+          "unit",
+          "used",
+          "limit",
+          "unlimited"
+        ],
         "type": "object"
       },
       "RowPage": {
@@ -3604,6 +4094,26 @@
           },
           "metrics": {
             "properties": {
+              "build_seconds": {
+                "properties": {
+                  "limit": {
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "used": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "used",
+                  "limit"
+                ],
+                "type": "object"
+              },
               "db_bytes": {
                 "properties": {
                   "limit": {
@@ -4364,6 +4874,7 @@
           "identity_needed",
           "identity_hold",
           "project_limit",
+          "quota_exceeded (403, with resource, label, used, requested, limit)",
           "sold_out",
           "not_for_sale",
           "core_unavailable"
@@ -15231,6 +15742,1245 @@
         "x-permission": "baas:functions:manage"
       }
     },
+    "/projects/{id}/git": {
+      "delete": {
+        "description": "Requires the `baas:git:manage` permission.",
+        "operationId": "disconnectGit",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "webhook_removed": {
+                          "description": "The git host took the webhook's removal.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "webhook_removed"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Disconnect the repository: its webhook is removed, its queued deployments canceled, its previews removed",
+        "x-codes": [
+          "git_unavailable",
+          "git_not_connected",
+          "identity_hold"
+        ],
+        "x-permission": "baas:git:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getGit",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "builds": {
+                      "description": "Builds run in this region.",
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/GitConnection"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "limits": {
+                      "properties": {
+                        "build_minutes_month": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "cpu_millis": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "hard": {
+                          "description": "A free plan: past build_minutes_month builds are refused; a paid plan's overage is metered (baas.usage.build_minutes).",
+                          "type": "boolean"
+                        },
+                        "max_concurrent": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "max_previews": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "memory_mb": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "timeout_seconds": {
+                          "format": "int64",
+                          "type": "integer"
+                        }
+                      },
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "usage": {
+                      "properties": {
+                        "build_seconds_month": {
+                          "format": "int64",
+                          "type": "integer"
+                        }
+                      },
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "enabled",
+                    "builds",
+                    "limits",
+                    "usage"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The project's connected repository (null when none), the plan's build limits and this month's build time",
+        "x-permission": "baas:view"
+      },
+      "put": {
+        "description": "Requires the `baas:git:manage` permission.",
+        "operationId": "connectGit",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "base_url": {
+                    "description": "Empty: https://api.github.com or https://gitlab.com.",
+                    "type": "string"
+                  },
+                  "config_path": {
+                    "type": "string"
+                  },
+                  "functions_dir": {
+                    "type": "string"
+                  },
+                  "migrations_dir": {
+                    "type": "string"
+                  },
+                  "no_site": {
+                    "description": "Build no site (the backend only).",
+                    "type": "boolean"
+                  },
+                  "previews": {
+                    "type": "boolean"
+                  },
+                  "production_branch": {
+                    "description": "Empty: the repository's default branch.",
+                    "type": "string"
+                  },
+                  "provider": {
+                    "enum": [
+                      "github",
+                      "gitlab"
+                    ],
+                    "type": "string"
+                  },
+                  "repo": {
+                    "type": "string"
+                  },
+                  "root_dir": {
+                    "type": "string"
+                  },
+                  "site": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "build_command": {
+                        "maxLength": 1024,
+                        "type": "string"
+                      },
+                      "env": {
+                        "additionalProperties": {
+                          "maxLength": 4096,
+                          "type": "string"
+                        },
+                        "description": "The build's environment (not secret; at most 50).",
+                        "properties": {},
+                        "type": "object"
+                      },
+                      "install_command": {
+                        "maxLength": 1024,
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "The site the builds deploy to (made when missing).",
+                        "type": "string"
+                      },
+                      "output_dir": {
+                        "description": "Relative to root_dir; empty: the first of dist, build, out, public.",
+                        "type": "string"
+                      },
+                      "package_manager": {
+                        "enum": [
+                          "auto",
+                          "npm",
+                          "pnpm",
+                          "yarn"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "token": {
+                    "description": "GitHub fine-grained token (Contents read, Webhooks and Commit statuses read and write) or GitLab project access token (api, read_repository; Maintainer). Required to connect; sealed, never returned.",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GitConnection"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GitConnection"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Connected."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Connect a repository (201) or change the connection (200): the token is checked against the repository and branch, the webhook registered with a new secret; deploys act with your permissions",
+        "x-codes": [
+          "repository_unreachable",
+          "repository_token_refused",
+          "repository_token_permission",
+          "branch_not_found",
+          "git_host_unavailable",
+          "git_host_not_allowed",
+          "git_connected",
+          "invalid_site_name",
+          "site_limit",
+          "sites_unavailable",
+          "git_unavailable",
+          "rate_limit_exceeded"
+        ],
+        "x-permission": "baas:git:manage"
+      }
+    },
+    "/projects/{id}/git/deployments": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listGitDeployments",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "production",
+                "preview"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "branch",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "queued",
+                "building",
+                "deploying",
+                "ready",
+                "failed",
+                "canceled",
+                "superseded"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "description": "Deployments older than this id.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/GitDeployment"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Deployments from git, newest first",
+        "x-codes": [
+          "git_unavailable",
+          "git_not_connected",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "post": {
+        "description": "Requires the `baas:git:manage` permission.",
+        "operationId": "createGitDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GitDeployment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Deploy a branch's head now (the production branch when none): production for it, else a preview",
+        "x-codes": [
+          "git_not_connected",
+          "branch_not_found",
+          "git_host_unavailable",
+          "rate_limit_exceeded"
+        ],
+        "x-permission": "baas:git:manage"
+      }
+    },
+    "/projects/{id}/git/deployments/{deployment}": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getGitDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GitDeployment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One deployment with what each step did",
+        "x-codes": [
+          "git_unavailable",
+          "git_not_connected",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/projects/{id}/git/deployments/{deployment}/cancel": {
+      "post": {
+        "description": "Requires the `baas:git:manage` permission.",
+        "operationId": "cancelGitDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GitDeployment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Cancel a deployment: a queued one at once, a running one at its next step (its build is stopped)",
+        "x-codes": [
+          "deployment_finished"
+        ],
+        "x-permission": "baas:git:manage"
+      }
+    },
+    "/projects/{id}/git/deployments/{deployment}/logs": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getGitDeploymentLogs",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "done": {
+                          "type": "boolean"
+                        },
+                        "next_offset": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "offset": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "reset": {
+                          "type": "boolean"
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "offset",
+                        "next_offset",
+                        "reset",
+                        "truncated",
+                        "done"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The deployment's log (the pipeline's steps and the build's output, credentials removed) from offset; read again from next_offset until done. reset: the log was cut, text is from its start",
+        "x-codes": [
+          "git_unavailable",
+          "git_not_connected",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/projects/{id}/git/deployments/{deployment}/promote": {
+      "post": {
+        "description": "Requires the `baas:git:manage` permission.",
+        "operationId": "promoteGitDeployment",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GitDeployment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Make a ready preview production: a production deployment of its commit that reuses its site build and applies its backend",
+        "x-codes": [
+          "not_a_preview",
+          "git_not_connected",
+          "rate_limit_exceeded"
+        ],
+        "x-permission": "baas:git:manage"
+      }
+    },
+    "/projects/{id}/git/deployments/{deployment}/redeploy": {
+      "post": {
+        "description": "Requires the `baas:git:manage` permission.",
+        "operationId": "redeployGit",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Git deployment id.",
+            "in": "path",
+            "name": "deployment",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/GitDeployment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Deploy the same commit again (a new deployment)",
+        "x-codes": [
+          "deployment_running",
+          "git_not_connected",
+          "rate_limit_exceeded"
+        ],
+        "x-permission": "baas:git:manage"
+      }
+    },
+    "/projects/{id}/git/previews": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listGitPreviews",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/GitPreview"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The previews of the project's sites: \u003calias\u003e--\u003csite\u003e hostnames, each serving a branch's latest build",
+        "x-codes": [
+          "git_unavailable",
+          "git_not_connected",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/projects/{id}/git/previews/{alias}": {
+      "delete": {
+        "description": "Requires the `baas:git:manage` permission.",
+        "operationId": "deleteGitPreview",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The preview's alias.",
+            "in": "path",
+            "name": "alias",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove a preview (the branch's next push makes it again)",
+        "x-codes": [
+          "git_unavailable",
+          "git_not_connected",
+          "identity_hold"
+        ],
+        "x-permission": "baas:git:manage"
+      }
+    },
     "/projects/{id}/keys": {
       "get": {
         "description": "Requires the `baas:view` permission.",
@@ -16368,6 +18118,7 @@
           "insufficient_balance (402)",
           "same_plan",
           "project_limit",
+          "quota_exceeded (403)",
           "identity_hold"
         ],
         "x-permission": "baas:projects:manage"
@@ -18011,7 +19762,9 @@
           "reserved_name",
           "site_name_taken",
           "site_limit",
-          "sites_unavailable"
+          "quota_exceeded (403, the account's sites)",
+          "sites_unavailable",
+          "core_unavailable"
         ],
         "x-permission": "baas:sites:manage"
       }
@@ -25961,6 +27714,69 @@
           "same_workspace"
         ],
         "x-permission": "baas:projects:manage"
+      }
+    },
+    "/quotas": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listQuotas",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Quota"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The account's quota: what it holds of each resource and its limit. Beyond a limit a create is refused with 403 quota_exceeded; ask for an increase in the panel",
+        "x-codes": [
+          "core_unavailable"
+        ],
+        "x-permission": "baas:view"
       }
     },
     "/transfers": {

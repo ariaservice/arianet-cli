@@ -124,9 +124,12 @@ const (
 	ArgReveal       = "reveal"
 	ArgSaveTo       = "save_to"
 	ArgWaitSeconds  = "wait_seconds"
+	// ArgApprovalID carries the id of an approval the user gave out of
+	// band (in the Arianet panel) for a paid or irreversible action.
+	ArgApprovalID = "approval_id"
 )
 
 var reservedArgs = map[string]bool{
 	ArgBody: true, ArgBodyFile: true, ArgRegion: true, ArgConfirmToken: true,
-	ArgReveal: true, ArgSaveTo: true, ArgWaitSeconds: true,
+	ArgReveal: true, ArgSaveTo: true, ArgWaitSeconds: true, ArgApprovalID: true,
 }

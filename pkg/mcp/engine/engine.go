@@ -65,6 +65,16 @@ type Options struct {
 	Files Files
 	// ConfirmStore keeps confirmation tokens; nil keeps them in memory.
 	ConfirmStore ConfirmStore
+	// Tiers decides how each tool that is not a read is approved (nil:
+	// every one is confirmed, the CLI's rule).
+	Tiers TierFunc
+	// Panel files the out-of-band approvals of TierPanel tools (nil: such
+	// tools are refused).
+	Panel PanelApprovals
+	// Resources and Prompts are served by resources/list, resources/read,
+	// prompts/list and prompts/get (guides for the model).
+	Resources []Resource
+	Prompts   []Prompt
 	// Extra returns tools served before the generated ones (the CLI's
 	// directory tools, a remote server's task tools). Filter and ReadOnly
 	// apply to them too.
@@ -337,11 +347,15 @@ func (e *Engine) Handle(ctx context.Context, method string, params json.RawMessa
 	case "tools/call":
 		return e.CallTool(ctx, params)
 	case "resources/list":
-		return map[string]any{"resources": []any{}}, nil
+		return e.listResources(), nil
+	case "resources/read":
+		return e.readResource(params)
 	case "resources/templates/list":
 		return map[string]any{"resourceTemplates": []any{}}, nil
 	case "prompts/list":
-		return map[string]any{"prompts": []any{}}, nil
+		return e.listPrompts(), nil
+	case "prompts/get":
+		return e.getPrompt(params)
 	}
 	return nil, &RPCError{Code: ErrMethodNotFound, Message: "method not found: " + method}
 }
@@ -352,7 +366,7 @@ func (e *Engine) Initialize(protocolVersion string) map[string]any {
 	info := map[string]any{"name": e.opts.Name, "title": e.opts.Title, "version": e.opts.Version}
 	return map[string]any{
 		"protocolVersion": NegotiateVersion(protocolVersion),
-		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
+		"capabilities":    e.capabilities(),
 		"serverInfo":      info,
 		"instructions":    e.opts.Instructions,
 	}
@@ -363,10 +377,15 @@ func (e *Engine) ListTools() map[string]any {
 	list := make([]map[string]any, 0, len(e.order))
 	for _, name := range e.order {
 		t := e.tools[name]
+		schema := t.Schema
+		if e.tier(t) == TierPanel {
+			schema = withProp(schema, catalog.ArgApprovalID, map[string]any{"type": "string",
+				"description": "Only after the user approved this exact action in the Arianet panel: the approval_id the first answer gave."})
+		}
 		entry := map[string]any{
 			"name":        t.Name,
 			"description": t.Description,
-			"inputSchema": t.Schema,
+			"inputSchema": schema,
 			"annotations": e.Annotations(t),
 		}
 		if t.Title != "" {

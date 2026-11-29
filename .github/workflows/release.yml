@@ -103,21 +103,22 @@ jobs:
     # Generates the command reference from this release's command tree and
     # opens (or updates) one merge request in the documentation site on the
     # branch cli-ref/<tag> that replaces only the generated pages
-    # (docs/cli-reference and its English twin). Needs the DOCS_GITLAB_TOKEN
-    # secret: a GitLab project access token of Sajadonline/docusaurus-doc with
-    # the api scope (Developer role). Without it the job is skipped.
+    # (docs/cli-reference and its English twin). Needs two secrets:
+    # DOCS_GITLAB_PROJECT (the docs project's numeric GitLab id) and
+    # DOCS_GITLAB_TOKEN (a project access token of it with the api scope,
+    # Developer role). Without them the job is skipped.
     needs: goreleaser
     if: ${{ !cancelled() && (needs.goreleaser.result == 'success' || (github.event_name == 'workflow_dispatch' && needs.goreleaser.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
     env:
-      HAS_TOKEN: ${{ secrets.DOCS_GITLAB_TOKEN != '' }}
+      HAS_TOKEN: ${{ secrets.DOCS_GITLAB_TOKEN != '' && secrets.DOCS_GITLAB_PROJECT != '' }}
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - name: Skip when no docs token is configured
         if: env.HAS_TOKEN != 'true'
-        run: echo "::warning::DOCS_GITLAB_TOKEN is not set, skipping the docs reference merge request"
+        run: echo "::warning::DOCS_GITLAB_TOKEN or DOCS_GITLAB_PROJECT is not set, skipping the docs reference merge request"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: env.HAS_TOKEN == 'true'
         with:
@@ -141,6 +142,7 @@ jobs:
         if: env.HAS_TOKEN == 'true'
         env:
           DOCS_GITLAB_TOKEN: ${{ secrets.DOCS_GITLAB_TOKEN }}
+          DOCS_PROJECT: ${{ secrets.DOCS_GITLAB_PROJECT }}
           REF_DIR: ${{ runner.temp }}/cli-reference
           # The site's build fails on broken links, anchors and MDX: build it
           # before pushing so a broken reference never reaches the MR.

@@ -726,10 +726,15 @@ frontend's env file (`.env.production.local` for Vite/Next, `.env` for Nuxt/Expo
 created (no secrets) so `status`, `logs`, `rollback` and the next `deploy` find it.
 
 Maintainers: `scripts/refresh-specs.sh` fetches every product's `/v1/openapi.json` through the
-gateway and regenerates `internal/mcp/catalog/catalog.json` (`go generate ./internal/mcp/...`);
+gateway and regenerates `pkg/mcp/catalog/catalog.json` (`go generate ./pkg/mcp/...`);
 with `ARIANET_GATEWAY_REPO=<arianet-api checkout>` it also re-reads the gateway's products,
 scopes and routes into `specs/gateway.json`. CI fails when an operation or a gateway product has
 no tool, and a weekly job reports when the published specs changed.
+
+The tools themselves live in importable packages so other MCP servers serve the same set:
+`pkg/mcp/catalog` (the generated catalog), `pkg/mcp/engine` (tools, confirmation, pricing, redaction
+and answer limits, with `Caller`, `ConfirmStore`, `Files` and `ToolFilter` for what differs per
+server) and `pkg/mcp/tasks`. `arianet mcp` is the stdio transport plus the local directory tools.
 
 ---
 

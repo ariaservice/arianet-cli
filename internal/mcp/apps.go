@@ -15,7 +15,8 @@ import (
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/mcp/analyze"
-	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/engine"
 )
 
 // HTTPDoer sends a request outside the API (a site's signed upload URL).
@@ -23,36 +24,27 @@ type HTTPDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
 
-func schema(props map[string]any, required ...string) json.RawMessage {
-	s := map[string]any{"type": "object", "properties": props, "additionalProperties": false}
-	if len(required) > 0 {
-		s["required"] = required
-	}
-	b, _ := json.Marshal(s)
-	return b
-}
-
 var pathProp = map[string]any{"type": "string", "description": "The project directory (default: the directory the MCP server was started in)."}
 
-func (s *Server) appTools() []*tool {
-	return []*tool{
+func (s *Server) appTools() []*engine.Tool {
+	return []*engine.Tool{
 		{
-			name:  "analyze",
-			title: "Analyze a project directory",
-			description: "Inspect a local project (read-only): frontend frameworks (package.json), backend runtimes, Dockerfiles and compose " +
+			Name:  "analyze",
+			Title: "Analyze a project directory",
+			Description: "Inspect a local project (read-only): frontend frameworks (package.json), backend runtimes, Dockerfiles and compose " +
 				"services, databases, migrations, mobile apps (Flutter, React Native, Android, iOS) and the environment variable NAMES the code reads " +
 				"(never their values). Start here, then call plan.",
-			schema: schema(map[string]any{"path": pathProp}),
-			class:  catalog.ClassRead,
-			run:    (*Server).runAnalyze,
+			Schema: schema(map[string]any{"path": pathProp}),
+			Class:  catalog.ClassRead,
+			Run:    s.runAnalyze,
 		},
 		{
-			name:  "plan",
-			title: "Plan the app's infrastructure with prices",
-			description: "Map each part of the analyzed project to an Arianet product (static/SPA frontend: BaaS Sites; database, auth, files, " +
+			Name:  "plan",
+			Title: "Plan the app's infrastructure with prices",
+			Description: "Map each part of the analyzed project to an Arianet product (static/SPA frontend: BaaS Sites; database, auth, files, " +
 				"SMS: a BaaS project; API, server, Docker or SSR app: a Cloud or VPS server; domain: Domains) using the real plans and " +
 				"prices from the APIs, with an estimated monthly cost. Creates NOTHING. Show the plan to the user; deploy runs it after they agree.",
-			schema: schema(map[string]any{
+			Schema: schema(map[string]any{
 				"path":         pathProp,
 				"name":         map[string]any{"type": "string", "description": "Name for the project and its resources (default: the app's name)."},
 				"location":     map[string]any{"type": "string", "enum": []string{"iran", "europe"}, "description": "Where servers run: iran (VPS, iran-1) or europe (Arianet Cloud). Default iran."},
@@ -62,35 +54,35 @@ func (s *Server) appTools() []*tool {
 				"domain":       map[string]any{"type": "string", "description": "A domain for the app (default: one found in the project, e.g. CNAME)."},
 				"ssh_key_file": map[string]any{"type": "string", "description": "Public SSH key installed on a Cloud server (default ~/.ssh/id_ed25519.pub or id_rsa.pub when present)."},
 			}),
-			class: catalog.ClassRead,
-			run:   (*Server).runPlan,
+			Class: catalog.ClassRead,
+			Run:   s.runPlan,
 		},
 		{
-			name:  "deploy",
-			title: "Deploy an approved plan",
-			description: "Run a plan from the plan tool step by step: create the BaaS project, write the app's config (endpoint and anon key only, " +
+			Name:  "deploy",
+			Title: "Deploy an approved plan",
+			Description: "Run a plan from the plan tool step by step: create the BaaS project, write the app's config (endpoint and anon key only, " +
 				"never service keys) and arianet.toml, create and deploy Sites, apply SQL migrations, create servers. Every step that creates, " +
 				"changes or costs money is confirmed by the user first (paid steps show the price). Call again after each confirmation or build until it reports done.",
-			schema: schema(map[string]any{
+			Schema: schema(map[string]any{
 				"plan_id":       map[string]any{"type": "string", "description": "The id the plan tool returned."},
 				"confirm_token": map[string]any{"type": "string", "description": "Only after the user approved the step the last answer showed: its token."},
 			}, "plan_id"),
-			class: catalog.ClassBillable,
-			run:   (*Server).runDeploy,
+			Class: catalog.ClassBillable,
+			Run:   s.runDeploy,
 		},
 		{
-			name:        "status",
-			title:       "Status of the app's resources",
-			description: "Read arianet.toml in the project and show the live state of each resource: the BaaS project, its Sites and their live deployments, servers. Read-only.",
-			schema:      schema(map[string]any{"path": pathProp}),
-			class:       catalog.ClassRead,
-			run:         (*Server).runStatus,
+			Name:        "status",
+			Title:       "Status of the app's resources",
+			Description: "Read arianet.toml in the project and show the live state of each resource: the BaaS project, its Sites and their live deployments, servers. Read-only.",
+			Schema:      schema(map[string]any{"path": pathProp}),
+			Class:       catalog.ClassRead,
+			Run:         s.runStatus,
 		},
 		{
-			name:        "logs",
-			title:       "Logs of the app",
-			description: "Recent logs of the app from arianet.toml: the BaaS project's request logs, an edge function's logs, or a site's deployments. Read-only.",
-			schema: schema(map[string]any{
+			Name:        "logs",
+			Title:       "Logs of the app",
+			Description: "Recent logs of the app from arianet.toml: the BaaS project's request logs, an edge function's logs, or a site's deployments. Read-only.",
+			Schema: schema(map[string]any{
 				"path":     pathProp,
 				"source":   map[string]any{"type": "string", "enum": []string{"project", "function", "site"}, "description": "Default project."},
 				"function": map[string]any{"type": "string", "description": "Function name (source=function)."},
@@ -98,15 +90,15 @@ func (s *Server) appTools() []*tool {
 				"level":    map[string]any{"type": "string", "description": "Project logs: only this level, e.g. error."},
 				"limit":    map[string]any{"type": "integer", "minimum": 1, "maximum": 200, "description": "Default 50."},
 			}),
-			class: catalog.ClassRead,
-			run:   (*Server).runLogs,
+			Class: catalog.ClassRead,
+			Run:   s.runLogs,
 		},
 		{
-			name:  "rollback",
-			title: "Roll back a site or function",
-			description: "Make an earlier deployment of a site live again (instant), or an earlier version of an edge function active. " +
+			Name:  "rollback",
+			Title: "Roll back a site or function",
+			Description: "Make an earlier deployment of a site live again (instant), or an earlier version of an edge function active. " +
 				"Without a target it picks the deployment before the live one. Needs the user's confirmation.",
-			schema: schema(map[string]any{
+			Schema: schema(map[string]any{
 				"path":          pathProp,
 				"site":          map[string]any{"type": "string", "description": "Site name (default the first in arianet.toml)."},
 				"deployment":    map[string]any{"type": "integer", "description": "Site deployment id to make live (default: the one before the live one)."},
@@ -114,16 +106,16 @@ func (s *Server) appTools() []*tool {
 				"version":       map[string]any{"type": "integer", "description": "Function version to activate (required with function)."},
 				"confirm_token": map[string]any{"type": "string", "description": "Only after the user approved the rollback the last answer showed: its token."},
 			}),
-			class: catalog.ClassDestructive,
-			run:   (*Server).runRollback,
+			Class: catalog.ClassDestructive,
+			Run:   s.runRollback,
 		},
 		{
-			name:        "connect-git",
-			title:       "Connect a Git repository (coming soon)",
-			description: "Connect a GitHub or GitLab repository so every push builds and deploys. Coming soon (Git connections); until then use deploy.",
-			schema:      schema(map[string]any{"path": pathProp, "repository": map[string]any{"type": "string"}}),
-			class:       catalog.ClassRead,
-			run: func(s *Server, ctx context.Context, args map[string]any) *ToolResult {
+			Name:        "connect-git",
+			Title:       "Connect a Git repository (coming soon)",
+			Description: "Connect a GitHub or GitLab repository so every push builds and deploys. Coming soon (Git connections); until then use deploy.",
+			Schema:      schema(map[string]any{"path": pathProp, "repository": map[string]any{"type": "string"}}),
+			Class:       catalog.ClassRead,
+			Run: func(ctx context.Context, args map[string]any) *ToolResult {
 				return textResult("connect-git is coming soon: Git connections (a push builds and deploys the app) are the next phase of Arianet BaaS. " +
 					"Until then, deploy from this directory with the deploy tool (or `arianet baas` commands) after each change.")
 			},
@@ -147,22 +139,12 @@ func (s *Server) runAnalyze(ctx context.Context, args map[string]any) *ToolResul
 	return jsonResult(rep, "Next: call plan for this directory to map it to Arianet products with prices (it creates nothing).")
 }
 
-func jsonResult(v any, note string) *ToolResult {
-	text := render(v)
-	if note != "" {
-		text += "\n\n" + note
-	}
-	r := textResult(text)
-	r.StructuredContent = v
-	return r
-}
-
 // ─── API helpers ─────────────────────────────────────────────────────────────
 
 // direct calls a product API without a catalog entry (an operation the
 // published spec does not list yet, such as a new Sites endpoint).
 func (s *Server) direct(ctx context.Context, product, region, method, path string, query url.Values, body any) (any, error) {
-	prod, ok := s.prods[product]
+	prod, ok := s.eng.Product(product)
 	if !ok {
 		return nil, fmt.Errorf("unknown product %s", product)
 	}
@@ -370,7 +352,7 @@ func (s *Server) runLogs(ctx context.Context, args map[string]any) *ToolResult {
 	}
 	v, err := s.direct(ctx, "baas", m.BaaS.Region, "GET", path, q, nil)
 	if err != nil {
-		return apiErrorResult(&catalog.Tool{Name: "logs", Scopes: []string{"baas:projects:read"}}, err)
+		return s.apiErrorResult(&catalog.Tool{Name: "logs", Scopes: []string{"baas:projects:read"}}, err)
 	}
 	v, _ = redact(v)
 	v, hint := truncateList(v, []string{"limit"})
@@ -429,7 +411,7 @@ func (s *Server) runRollback(ctx context.Context, args map[string]any) *ToolResu
 	if target == 0 {
 		v, err := s.direct(ctx, "baas", region, "GET", sitePath+"/deployments", nil, nil)
 		if err != nil {
-			return apiErrorResult(&catalog.Tool{Name: "rollback"}, err)
+			return s.apiErrorResult(&catalog.Tool{Name: "rollback"}, err)
 		}
 		deps := list(v)
 		sort.Slice(deps, func(i, j int) bool { a, _ := num(deps[i]["id"]); b, _ := num(deps[j]["id"]); return a > b })
@@ -467,15 +449,6 @@ func (s *Server) runRollback(ctx context.Context, args map[string]any) *ToolResu
 	return res
 }
 
-func (s *Server) toolByOperation(product, opID string) *catalog.Tool {
-	for i := range s.cat.Tools {
-		if s.cat.Tools[i].Product == product && s.cat.Tools[i].OperationID == opID {
-			return &s.cat.Tools[i]
-		}
-	}
-	return nil
-}
-
 // sitesTool is a BaaS Sites operation: from the catalog when the published
 // spec has it, else described here, so deploy works as soon as the API
 // serves Sites.
@@ -503,157 +476,6 @@ func (s *Server) sitesTool(op string) *catalog.Tool {
 		t.Body = &catalog.Body{ContentType: "application/json"}
 	}
 	return t
-}
-
-// ─── Meta tools ──────────────────────────────────────────────────────────────
-
-func (s *Server) searchTool() *tool {
-	return &tool{
-		name:  "search_api",
-		title: "Find Arianet API tools",
-		description: "Search the Arianet API tools (every operation of every product) by words, e.g. \"create server\", \"baas keys\", " +
-			"\"invoice\". Answers each match's tool name, product, safety class and the token scope it needs.",
-		schema: schema(map[string]any{
-			"query":   map[string]any{"type": "string"},
-			"product": map[string]any{"type": "string", "description": "Only this product: " + strings.Join(s.productKeys(), ", ")},
-			"class":   map[string]any{"type": "string", "enum": []string{"read", "write", "destructive", "billable"}},
-			"limit":   map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "description": "Default 20."},
-		}, "query"),
-		class: catalog.ClassRead,
-		run:   (*Server).runSearch,
-	}
-}
-
-func (s *Server) productKeys() []string {
-	keys := make([]string, 0, len(s.cat.Products))
-	for _, p := range s.cat.Products {
-		keys = append(keys, p.Key)
-	}
-	return keys
-}
-
-func (s *Server) runSearch(ctx context.Context, args map[string]any) *ToolResult {
-	q, _ := args["query"].(string)
-	product, _ := args["product"].(string)
-	class, _ := args["class"].(string)
-	limit := 20
-	if n, ok := asInt(args["limit"]); ok && n > 0 {
-		limit = min(n, 100)
-	}
-	words := strings.Fields(strings.ToLower(q))
-	type hit struct {
-		score int
-		t     *catalog.Tool
-	}
-	var hits []hit
-	for i := range s.cat.Tools {
-		t := &s.cat.Tools[i]
-		if (product != "" && t.Product != product) || (class != "" && t.Class != class) {
-			continue
-		}
-		if s.opts.ReadOnly && t.Class != catalog.ClassRead {
-			continue
-		}
-		name := strings.ToLower(t.Name + " " + strings.ReplaceAll(t.Path, "/", " ") + " " + splitWords(t.OperationID))
-		text := strings.ToLower(t.Title + " " + t.Description)
-		score := 0
-		for _, w := range words {
-			switch {
-			case strings.Contains(name, w):
-				score += 3
-			case strings.Contains(text, w):
-				score++
-			}
-		}
-		if score > 0 || len(words) == 0 {
-			hits = append(hits, hit{score, t})
-		}
-	}
-	sort.SliceStable(hits, func(i, j int) bool { return hits[i].score > hits[j].score })
-	if len(hits) > limit {
-		hits = hits[:limit]
-	}
-	out := make([]map[string]any, 0, len(hits))
-	for _, h := range hits {
-		out = append(out, map[string]any{
-			"tool": h.t.Name, "title": h.t.Title, "class": h.t.Class, "api": h.t.Method + " " + s.prods[h.t.Product].Prefix + h.t.Path,
-			"scopes": h.t.Scopes, "served": s.tools[h.t.Name] != nil,
-		})
-	}
-	note := ""
-	if s.opts.Tools == "meta" {
-		note = "Call describe_api for a tool's arguments, then call_api to run it."
-	} else if len(s.opts.Products) > 0 {
-		note = "Tools with served=false are not loaded in this session (--products); restart the server with their product to call them."
-	}
-	return jsonResult(map[string]any{"matches": out}, note)
-}
-
-func splitWords(s string) string {
-	var b strings.Builder
-	for i, r := range s {
-		if i > 0 && r >= 'A' && r <= 'Z' {
-			b.WriteByte(' ')
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
-func (s *Server) metaTools() []*tool {
-	callClass := catalog.ClassBillable
-	if s.opts.ReadOnly {
-		callClass = catalog.ClassRead
-	}
-	return []*tool{
-		s.searchTool(),
-		{
-			name:        "describe_api",
-			title:       "Describe an Arianet API tool",
-			description: "The full description and input schema of one API tool found with search_api.",
-			schema:      schema(map[string]any{"tool": map[string]any{"type": "string"}}, "tool"),
-			class:       catalog.ClassRead,
-			run: func(s *Server, ctx context.Context, args map[string]any) *ToolResult {
-				name, _ := args["tool"].(string)
-				t := s.catalogTool(name)
-				if t == nil {
-					return errorResult("Unknown tool " + name + ": find it with search_api.")
-				}
-				return jsonResult(map[string]any{"tool": t.Name, "description": t.Description, "class": t.Class, "scopes": t.Scopes, "input_schema": t.InputSchema}, "")
-			},
-		},
-		{
-			name:  "call_api",
-			title: "Call an Arianet API tool",
-			description: "Run one API tool found with search_api with its arguments. The same rules as the tool itself apply: changes and " +
-				"paid actions need the user's confirmation (confirm_token goes next to tool and arguments).",
-			schema: schema(map[string]any{
-				"tool":          map[string]any{"type": "string"},
-				"arguments":     map[string]any{"type": "object"},
-				"confirm_token": map[string]any{"type": "string", "description": "Only after the user approved the exact action the last answer showed: its token."},
-			}, "tool"),
-			class:       callClass,
-			destructive: true,
-			run: func(s *Server, ctx context.Context, args map[string]any) *ToolResult {
-				name, _ := args["tool"].(string)
-				t := s.catalogTool(name)
-				if t == nil {
-					return errorResult("Unknown tool " + name + ": find it with search_api.")
-				}
-				if s.opts.ReadOnly && t.Class != catalog.ClassRead {
-					return errorResult(name + " changes state; this server runs read-only.")
-				}
-				inner, _ := args["arguments"].(map[string]any)
-				if inner == nil {
-					inner = map[string]any{}
-				}
-				if tok, ok := args[catalog.ArgConfirmToken]; ok {
-					inner[catalog.ArgConfirmToken] = tok
-				}
-				return s.runGenerated(ctx, t, inner, false)
-			},
-		},
-	}
 }
 
 // ─── misc ────────────────────────────────────────────────────────────────────

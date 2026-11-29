@@ -1,10 +1,10 @@
-// Command specgen generates internal/mcp/catalog/catalog.json from the
+// Command specgen generates pkg/mcp/catalog/catalog.json from the
 // vendored OpenAPI specs (specs/) and checks that it covers every product
 // and route of the API gateway.
 //
-//	go run ./internal/mcp/catalog/specgen -specs specs -out internal/mcp/catalog/catalog.json
-//	go run ./internal/mcp/catalog/specgen -specs specs -scan-gateway ../arianet-api   # refresh specs/gateway.json
-//	go run ./internal/mcp/catalog/specgen -specs specs -out internal/mcp/catalog/catalog.json -check
+//	go run ./pkg/mcp/catalog/specgen -specs specs -out pkg/mcp/catalog/catalog.json
+//	go run ./pkg/mcp/catalog/specgen -specs specs -scan-gateway ../arianet-api   # refresh specs/gateway.json
+//	go run ./pkg/mcp/catalog/specgen -specs specs -out pkg/mcp/catalog/catalog.json -check
 package main
 
 import (
@@ -18,7 +18,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ariaservice/arianet-cli/internal/mcp/catalog"
+	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
 )
 
 func main() {
@@ -57,7 +57,7 @@ func main() {
 	if *check {
 		old, err := os.ReadFile(*out)
 		if err != nil || !bytes.Equal(old, data) {
-			fail(fmt.Errorf("%s is stale: run go generate ./internal/mcp/... and commit it", *out))
+			fail(fmt.Errorf("%s is stale: run go generate ./pkg/mcp/... and commit it", *out))
 		}
 		perProduct, perClass := cat.Counts()
 		fmt.Printf("MCP catalog OK: %d tools %v %v\n", len(cat.Tools), sorted(perProduct), sorted(perClass))

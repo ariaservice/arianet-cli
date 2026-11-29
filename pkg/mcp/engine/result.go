@@ -1,4 +1,4 @@
-package mcp
+package engine
 
 import (
 	"bytes"
@@ -9,11 +9,12 @@ import (
 )
 
 const (
-	// maxListItems is how many items of a list an answer shows.
-	maxListItems = 50
-	// maxResultBytes bounds the text of one answer.
-	maxResultBytes = 48 << 10
-	redacted       = "[redacted]"
+	// MaxListItems is how many items of a list an answer shows.
+	MaxListItems = 50
+	// MaxResultBytes bounds the text of one answer.
+	MaxResultBytes = 48 << 10
+	// Redacted replaces a secret in an answer.
+	Redacted = "[redacted]"
 )
 
 // secretKey matches the field names whose values are secrets. The anon and
@@ -25,33 +26,33 @@ var (
 	connURL = regexp.MustCompile(`([a-z][a-z0-9+.-]*://[^:/@\s]+:)([^@\s]+)(@)`)
 )
 
-// isSecretKey reports whether a field of this name holds a secret.
-func isSecretKey(k string) bool {
+// IsSecretKey reports whether a field of this name holds a secret.
+func IsSecretKey(k string) bool {
 	return !publicKey.MatchString(k) && secretKey.MatchString(k)
 }
 
-// redact replaces secret values in v. It reports whether it found any.
+// Redact replaces secret values in v. It reports whether it found any.
 // A "key"/"value" pair whose name is a secret kind (a revealed key) is
 // redacted too.
-func redact(v any) (any, bool) {
+func Redact(v any) (any, bool) {
 	switch t := v.(type) {
 	case map[string]any:
 		found := false
 		out := make(map[string]any, len(t))
 		for k, x := range t {
-			if isSecretKey(k) {
+			if IsSecretKey(k) {
 				if s, ok := x.(string); ok && s != "" {
-					out[k] = redacted
+					out[k] = Redacted
 					found = true
 					continue
 				}
 				if l, ok := x.([]any); ok && len(l) > 0 {
-					out[k] = redacted
+					out[k] = Redacted
 					found = true
 					continue
 				}
 			}
-			nx, f := redact(x)
+			nx, f := Redact(x)
 			out[k] = nx
 			found = found || f
 		}
@@ -59,7 +60,7 @@ func redact(v any) (any, bool) {
 		if kind, ok := t["kind"].(string); ok && (kind == "service" || kind == "secret" || kind == "database" || kind == "service_role") {
 			for _, f := range []string{"key", "value"} {
 				if s, ok := t[f].(string); ok && s != "" {
-					out[f] = redacted
+					out[f] = Redacted
 					found = true
 				}
 			}
@@ -69,21 +70,21 @@ func redact(v any) (any, bool) {
 		found := false
 		out := make([]any, len(t))
 		for i, x := range t {
-			nx, f := redact(x)
+			nx, f := Redact(x)
 			out[i] = nx
 			found = found || f
 		}
 		return out, found
 	case string:
 		if connURL.MatchString(t) {
-			return connURL.ReplaceAllString(t, "${1}"+redacted+"${3}"), true
+			return connURL.ReplaceAllString(t, "${1}"+Redacted+"${3}"), true
 		}
 	}
 	return v, false
 }
 
-// decodeJSON parses an answer, keeping numbers as written.
-func decodeJSON(b []byte) (any, bool) {
+// DecodeJSON parses an answer, keeping numbers as written.
+func DecodeJSON(b []byte) (any, bool) {
 	b = bytes.TrimSpace(b)
 	if len(b) == 0 {
 		return nil, false
@@ -97,21 +98,23 @@ func decodeJSON(b []byte) (any, bool) {
 	return v, true
 }
 
-// truncateList shortens the answer's list (the answer itself or its
-// "data"/"items") to maxListItems and says how to get the rest.
-func truncateList(v any, pageArgs []string) (any, string) {
-	list, set := findList(v)
-	if list == nil || len(list) <= maxListItems {
+// TruncateList shortens the answer's list (the answer itself or its
+// "data"/"items") to MaxListItems and says how to get the rest.
+func TruncateList(v any, pageArgs []string) (any, string) {
+	list, set := FindList(v)
+	if list == nil || len(list) <= MaxListItems {
 		return v, paginationHint(v, pageArgs)
 	}
-	note := fmt.Sprintf("showing the first %d of %d items", maxListItems, len(list))
+	note := fmt.Sprintf("showing the first %d of %d items", MaxListItems, len(list))
 	if len(pageArgs) > 0 {
 		note += "; narrow the list or page with " + strings.Join(pageArgs, "/")
 	}
-	return set(list[:maxListItems]), note
+	return set(list[:MaxListItems]), note
 }
 
-func findList(v any) ([]any, func([]any) any) {
+// FindList finds the list of an answer and returns a setter that puts a
+// shortened list in its place.
+func FindList(v any) ([]any, func([]any) any) {
 	switch t := v.(type) {
 	case []any:
 		return t, func(l []any) any { return l }
@@ -149,8 +152,8 @@ func paginationHint(v any, pageArgs []string) string {
 		if next, ok := pg["next_page"]; ok && next != nil {
 			return fmt.Sprintf("more results: call again with page=%v", next)
 		}
-		cur, _ := asInt(pg["current_page"])
-		last, _ := asInt(pg["last_page"])
+		cur, _ := AsInt(pg["current_page"])
+		last, _ := AsInt(pg["last_page"])
 		if cur > 0 && last > cur {
 			return fmt.Sprintf("page %d of %d: call again with page=%d", cur, last, cur+1)
 		}
@@ -166,7 +169,8 @@ func paginationHint(v any, pageArgs []string) string {
 	return ""
 }
 
-func asInt(v any) (int, bool) {
+// AsInt reads an integer argument or answer field.
+func AsInt(v any) (int, bool) {
 	switch t := v.(type) {
 	case json.Number:
 		n, err := t.Int64()
@@ -179,20 +183,21 @@ func asInt(v any) (int, bool) {
 	return 0, false
 }
 
-// render turns a value into the answer's text, bounded.
-func render(v any) string {
+// Render turns a value into the answer's text, bounded.
+func Render(v any) string {
 	b, err := json.MarshalIndent(v, "", " ")
 	if err != nil {
 		return fmt.Sprint(v)
 	}
-	return capText(string(b))
+	return CapText(string(b))
 }
 
-func capText(s string) string {
-	if len(s) <= maxResultBytes {
+// CapText cuts text at MaxResultBytes, saying so.
+func CapText(s string) string {
+	if len(s) <= MaxResultBytes {
 		return s
 	}
-	cut := s[:maxResultBytes]
+	cut := s[:MaxResultBytes]
 	// Do not split a UTF-8 sequence.
 	for len(cut) > 0 && cut[len(cut)-1]&0xC0 == 0x80 {
 		cut = cut[:len(cut)-1]
@@ -200,5 +205,44 @@ func capText(s string) string {
 	if len(cut) > 0 && cut[len(cut)-1] >= 0xC0 {
 		cut = cut[:len(cut)-1]
 	}
-	return cut + fmt.Sprintf("\n… [answer cut at %d KiB of %d KiB; ask for less, e.g. a filter or a smaller page]", maxResultBytes>>10, len(s)>>10)
+	return cut + fmt.Sprintf("\n… [answer cut at %d KiB of %d KiB; ask for less, e.g. a filter or a smaller page]", MaxResultBytes>>10, len(s)>>10)
+}
+
+// RedactText removes the password of connection URLs in text.
+func RedactText(s string) (string, bool) {
+	if !connURL.MatchString(s) {
+		return s, false
+	}
+	return connURL.ReplaceAllString(s, "${1}"+Redacted+"${3}"), true
+}
+
+// ToolResult is a tools/call result.
+type ToolResult struct {
+	Content           []map[string]any `json:"content"`
+	StructuredContent any              `json:"structuredContent,omitempty"`
+	IsError           bool             `json:"isError,omitempty"`
+}
+
+// TextResult is a result of one text.
+func TextResult(text string) *ToolResult {
+	return &ToolResult{Content: []map[string]any{{"type": "text", "text": text}}}
+}
+
+// ErrorResult is a failed result (isError) of one text.
+func ErrorResult(text string) *ToolResult {
+	r := TextResult(text)
+	r.IsError = true
+	return r
+}
+
+// JSONResult shows v as text (bounded) and as structured content, with an
+// optional note after it.
+func JSONResult(v any, note string) *ToolResult {
+	text := Render(v)
+	if note != "" {
+		text += "\n\n" + note
+	}
+	r := TextResult(text)
+	r.StructuredContent = v
+	return r
 }

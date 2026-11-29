@@ -44,10 +44,10 @@ func TestGolden(t *testing.T) {
 	}
 	want, err := os.ReadFile(golden)
 	if err != nil {
-		t.Fatalf("%v (run go test ./internal/mcp/catalog -update)", err)
+		t.Fatalf("%v (run go test ./pkg/mcp/catalog -update)", err)
 	}
 	if !bytes.Equal(bytes.TrimSpace(want), bytes.TrimSpace(got)) {
-		t.Fatalf("generated catalog differs from %s; review and run go test ./internal/mcp/catalog -update\n%s", golden, firstDiff(string(want), string(got)))
+		t.Fatalf("generated catalog differs from %s; review and run go test ./pkg/mcp/catalog -update\n%s", golden, firstDiff(string(want), string(got)))
 	}
 }
 
@@ -266,7 +266,7 @@ func TestVendoredCatalog(t *testing.T) {
 	}
 	data, _ := json.MarshalIndent(cat, "", " ")
 	if !bytes.Equal(append(data, '\n'), Embedded()) {
-		t.Fatal("internal/mcp/catalog/catalog.json is stale: run go generate ./internal/mcp/... and commit it")
+		t.Fatal("pkg/mcp/catalog/catalog.json is stale: run go generate ./pkg/mcp/... and commit it")
 	}
 	loaded, err := Load()
 	if err != nil || len(loaded.Tools) != len(cat.Tools) {

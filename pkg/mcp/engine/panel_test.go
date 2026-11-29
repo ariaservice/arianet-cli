@@ -59,3 +59,34 @@ func TestPanelPriceReadsRialAndToman(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitCallAPIKeepsReadsAndWritesApart(t *testing.T) {
+	e := newEngine(t, engine.Options{Tools: "meta", SplitCallAPI: true, ExplicitAnnotations: true, Confirm: "token"})
+	read, write := e.Tool("call_api_read"), e.Tool("call_api_write")
+	if read == nil || write == nil || e.Tool("call_api") != nil {
+		t.Fatalf("tools %v", e.ToolNames())
+	}
+	if a := e.Annotations(read); a["readOnlyHint"] != true || a["destructiveHint"] != false {
+		t.Errorf("call_api_read %v", a)
+	}
+	if a := e.Annotations(write); a["readOnlyHint"] != false || a["destructiveHint"] != true {
+		t.Errorf("call_api_write %v", a)
+	}
+	res, _ := e.CallTool(context.Background(), json.RawMessage(`{"name":"call_api_read","arguments":{"tool":"baas_deleteProject","arguments":{"id":"1"}}}`))
+	if !res.IsError {
+		t.Error("call_api_read ran a delete")
+	}
+	res, _ = e.CallTool(context.Background(), json.RawMessage(`{"name":"call_api_write","arguments":{"tool":"baas_listProjects"}}`))
+	if !res.IsError {
+		t.Error("call_api_write ran a read")
+	}
+	res, _ = e.CallTool(context.Background(), json.RawMessage(`{"name":"call_api_read","arguments":{"tool":"baas_listProjects"}}`))
+	if res.IsError {
+		t.Errorf("read refused: %v", res.Content)
+	}
+
+	ro := newEngine(t, engine.Options{Tools: "meta", SplitCallAPI: true, ReadOnly: true})
+	if ro.Tool("call_api_write") != nil {
+		t.Error("a read-only engine serves call_api_write")
+	}
+}

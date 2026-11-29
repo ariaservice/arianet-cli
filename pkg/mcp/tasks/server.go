@@ -22,7 +22,7 @@ func createServer(e *engine.Engine) *engine.Tool {
 	return &engine.Tool{
 		Name:  "create_server",
 		Title: "Order a server",
-		Description: "Order an Arianet server (VPS) and follow it until it runs. Find the options first with call_api: api_listRegions (datacenters), " +
+		Description: "Order an Arianet server (VPS) and follow it until it runs. Find the options first with call_api_read: api_listRegions (datacenters), " +
 			"api_listPlansByDatacenter (plans and prices) and api_listOsByDatacenter (operating systems); api_listSshKeys for a key. " +
 			"It costs money: the exact monthly price is shown to the user, who approves it in the Arianet panel. The root password is never " +
 			"shown here (the user sees it in the panel); prefer an SSH key.",
@@ -96,7 +96,7 @@ func createServer(e *engine.Engine) *engine.Tool {
 			out["server"], out["running"] = srv, running
 			note := "The server is running."
 			if !running {
-				note = "Still provisioning: check it later with call_api api_getServer {id: " + sid + "}."
+				note = "Still provisioning: check it later with call_api_read api_getServer {id: " + sid + "}."
 			}
 			if _, ok := body["ssh_key_id"]; !ok {
 				note += " The root password is never shown to assistants: the user sees it in the panel."
@@ -200,7 +200,7 @@ func serverPower(e *engine.Engine) *engine.Tool {
 				return failed(e, "server_power", err)
 			}
 			v, _ = engine.Redact(v)
-			return engine.JSONResult(map[string]any{"server_id": sid, "action": act, "result": v}, "Done; check the state with call_api api_getServerStatus {id: "+sid+"}.")
+			return engine.JSONResult(map[string]any{"server_id": sid, "action": act, "result": v}, "Done; check the state with call_api_read api_getServerStatus {id: "+sid+"}.")
 		},
 	}
 }

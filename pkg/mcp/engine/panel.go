@@ -44,6 +44,9 @@ type PanelRequest struct {
 	// does not accept); PriceText is how it was read.
 	Amount    *int64
 	PriceText string
+	// Billable is true for a purchase (the connection must be allowed to
+	// buy); false for an irreversible action that costs nothing.
+	Billable bool
 }
 
 // PanelApproval is the state of one approval.
@@ -222,6 +225,10 @@ func (e *Engine) approvePanel(ctx context.Context, c Confirmation, args map[stri
 		return e.redeemPanel(ctx, c, id, hash, true)
 	}
 
+	if c.Amount == nil && c.Class != catalog.ClassBillable {
+		zero := int64(0)
+		c.Amount = &zero
+	}
 	if c.Amount == nil {
 		return false, "", ErrorResult("Not done: " + c.Tool + " costs money and its exact price could not be read, so it cannot be approved here. " +
 			"The user can do it in the Arianet panel (https://panel.ariaservice.net), or use a task tool that prices it.")
@@ -233,7 +240,7 @@ func (e *Engine) approvePanel(ctx context.Context, c Confirmation, args map[stri
 	if summary == "" {
 		summary = "دستیار هوش مصنوعی می‌خواهد کار «" + c.Tool + "» را روی حساب شما انجام دهد."
 	}
-	ap, err := panel.Request(ctx, PanelRequest{Tool: c.Tool, ArgsHash: hash, Title: title, Summary: summary, Action: c.Text(), Amount: c.Amount, PriceText: c.Price})
+	ap, err := panel.Request(ctx, PanelRequest{Tool: c.Tool, ArgsHash: hash, Title: title, Summary: summary, Action: c.Text(), Amount: c.Amount, PriceText: c.Price, Billable: c.Class == catalog.ClassBillable})
 	if err != nil {
 		return false, "", panelError(err)
 	}
@@ -249,6 +256,7 @@ func (e *Engine) approvePanel(ctx context.Context, c Confirmation, args map[stri
 
 	text := "APPROVAL REQUIRED IN THE ARIANET PANEL: nothing was done yet.\n" +
 		"This action costs money or cannot be undone, so only the user can approve it, in the Arianet panel (not in this chat).\n" +
+		"Answer the user in their own language.\n" +
 		"Give the user this link and ask them to open it, check the action and the price, and approve or deny it:\n" +
 		ap.URL + "\n────────\n" + c.Text() + "\n────────\n" +
 		fmt.Sprintf("After the user says they approved it, call %s again with exactly the same arguments plus \"approval_id\": %q. "+

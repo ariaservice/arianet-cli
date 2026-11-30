@@ -495,7 +495,7 @@ func TestServerPowerConfirmsAndCreateServerPrices(t *testing.T) {
 // plan's monthly_price, times the number of servers (#1461).
 func TestCloudCreateServerIsPricedFromThePlanTimesCount(t *testing.T) {
 	e, api, panel := setup(t)
-	api.on("GET /cloud/v1/plans", 200, `{"data":[{"id":17,"name":"S0","monthly_price":11333980,"currency":"IRR"},{"id":18,"name":"S1","hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}]}`)
+	api.on("GET /cloud/v1/plans", 200, `{"data":[{"id":17,"name":"S0","monthly_price":11333980,"currency":"IRR"},{"id":18,"name":"S1","vcpu":1,"ram_mb":1024,"disk_gb":15,"hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}]}`)
 	res := call(t, e, "call_api", map[string]any{"tool": "cloud_createServer", "arguments": map[string]any{
 		"body": map[string]any{"name": "web", "plan_id": 18, "datacenter": "ovh-de", "image": "ubuntu-24.04", "count": 2}}})
 	if len(panel.requests) != 1 {
@@ -507,5 +507,9 @@ func TestCloudCreateServerIsPricedFromThePlanTimesCount(t *testing.T) {
 	}
 	if api.called("POST /cloud/v1/servers") {
 		t.Fatal("ordered before the approval")
+	}
+	if r.Title != "ساخت سرور ابری" || strings.Contains(r.PriceText, "{") || !strings.Contains(r.PriceText, "پلن S1") ||
+		!strings.Contains(r.PriceText, "۱٬۵۲۲٬۱۹۶") && !strings.Contains(r.PriceText, "1,522,196") || !strings.Contains(r.PriceText, "2 عدد") {
+		t.Fatalf("approval text: %q / %q", r.Title, r.PriceText)
 	}
 }

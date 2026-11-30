@@ -192,6 +192,22 @@ Description: Command-line client for the Ariaservice cloud API.
 
 Package: arianet
 Architecture: amd64
+Version: 0.13.5
+Priority: optional
+Maintainer: Ariaservice <support@ariaservice.net>
+Installed-Size: 13881
+Filename: pool/arianet_0.13.5_linux_amd64.deb
+Size: 5509758
+MD5sum: 604f8f39250685d67e7dcc9e1e88b34c
+SHA1: 45e96613884ae28bcea33b1830dea5968fff3d14
+SHA256: fcd8b8d05a9c17916b317d720c435e7da3287de86dcb9757a96a28c34c026436
+SHA512: c966b5e1869f42016fea933ea2a3f04c4cc3622772bd0750dce1196528cf6ddf1e5dff993d4df15304c330459afbc017a4b28ab7650f7f778462e5ea84749196
+Homepage: https://github.com/ariaservice/arianet-cli
+Description: Command-line client for the Ariaservice cloud API.
+ Manage servers, SSH keys, firewalls and balance from the terminal.
+
+Package: arianet
+Architecture: amd64
 Version: 0.2.0
 Priority: optional
 Maintainer: Ariaservice <support@ariaservice.net>

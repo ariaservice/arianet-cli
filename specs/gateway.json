@@ -1,5 +1,5 @@
 {
- "source": "arianet-api origin/main c282d6b",
+ "source": "arianet-api origin/main b42ce2b",
  "legacy": [
   {
    "method": "DELETE",
@@ -438,6 +438,27 @@
    ],
    "create_paths": [
     "/projects"
+   ]
+  },
+  {
+   "key": "exec",
+   "grants": [
+    {
+     "scope": "servers:exec:read",
+     "actions": [
+      "exec:view"
+     ]
+    },
+    {
+     "scope": "servers:exec",
+     "actions": [
+      "exec:view",
+      "exec:run"
+     ]
+    }
+   ],
+   "public_paths": [
+    "/openapi.json"
    ]
   }
  ]

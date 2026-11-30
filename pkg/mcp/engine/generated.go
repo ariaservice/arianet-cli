@@ -326,11 +326,16 @@ func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[str
 			if c.Tier == TierPanel {
 				if v, ok := e.priceValue(ctx, t, args); ok {
 					if n, ok := PanelPrice(v); ok {
-						n *= orderCount(args)
-						c.Amount = &n
+						count := orderCount(args)
+						total := n * count
+						c.Amount = &total
+						c.Price = planSummary(v, n, count)
 					}
 				}
 			}
+		}
+		if c.Tier == TierPanel {
+			c.Title = panelTitle(t)
 		}
 		ok, key, res := e.Approve(ctx, c, args)
 		if !ok {
@@ -626,4 +631,72 @@ func orderCount(args map[string]any) int64 {
 		return n
 	}
 	return 1
+}
+
+// orderTitles are the Persian titles of the generic order operations on
+// the panel's approval page; any other paid call is named by its catalog
+// title.
+var orderTitles = map[string]string{
+	"cloud_createServer":    "ساخت سرور ابری",
+	"vps_createServer":      "ساخت سرور مجازی",
+	"hosting_createAccount": "خرید هاست",
+	"baas_createProject":    "ساخت پروژهٔ BaaS",
+	"baremetal_createOrder": "سفارش سرور اختصاصی",
+	"api_createServer":      "ساخت سرور",
+}
+
+func panelTitle(t *catalog.Tool) string {
+	if s, ok := orderTitles[t.Name]; ok {
+		return s
+	}
+	if t.Title != "" {
+		return "کار پولی: " + t.Title
+	}
+	return t.Name
+}
+
+// planSummary is the priced item in plain Persian for the approval page:
+// the plan and its size, the monthly price of one and the total of count.
+func planSummary(v any, monthly, count int64) string {
+	m, _ := v.(map[string]any)
+	if d, ok := m["data"].(map[string]any); ok {
+		m = d
+	}
+	var lines []string
+	var parts []string
+	if name, _ := ScalarText(m["name"]); name != "" {
+		parts = append(parts, "پلن "+name)
+	} else if code, _ := ScalarText(m["code"]); code != "" {
+		parts = append(parts, "پلن "+code)
+	}
+	if n, ok := number(m["vcpu"]); ok && n > 0 {
+		parts = append(parts, strconv.FormatInt(n, 10)+" هستهٔ پردازنده")
+	}
+	if n, ok := number(m["ram_mb"]); ok && n > 0 {
+		if n%1024 == 0 {
+			parts = append(parts, strconv.FormatInt(n/1024, 10)+" گیگابایت رم")
+		} else {
+			parts = append(parts, strconv.FormatInt(n, 10)+" مگابایت رم")
+		}
+	}
+	if n, ok := number(m["disk_gb"]); ok && n > 0 {
+		parts = append(parts, strconv.FormatInt(n, 10)+" گیگابایت دیسک")
+	}
+	if len(parts) > 0 {
+		lines = append(lines, strings.Join(parts, " · "))
+	}
+	price := "ماهانه حدود " + tomanFa(monthly)
+	cur, _ := m["currency"].(string)
+	if h, ok := number(m["hourly_price"]); ok && h > 0 && (cur == "" || strings.EqualFold(cur, "IRR")) {
+		price = "ساعتی " + tomanFa(ceilDiv(h, 10)) + " · " + price
+	}
+	lines = append(lines, price)
+	if count > 1 {
+		lines = append(lines, strconv.FormatInt(count, 10)+" عدد · جمع ماهانه حدود "+tomanFa(monthly*count))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func tomanFa(n int64) string {
+	return strings.TrimSuffix(FormatToman(n), " Toman") + " تومان"
 }

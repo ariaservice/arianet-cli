@@ -326,6 +326,7 @@ func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[str
 			if c.Tier == TierPanel {
 				if v, ok := e.priceValue(ctx, t, args); ok {
 					if n, ok := PanelPrice(v); ok {
+						n *= orderCount(args)
 						c.Amount = &n
 					}
 				}
@@ -615,4 +616,14 @@ func (e *Engine) Invoke(ctx context.Context, name string, args map[string]any, k
 	}
 	v, _ := DecodeJSON(resp.Body)
 	return v, nil
+}
+
+// orderCount is how many items one billable call orders: the body's count
+// (cloud servers, 1-10), else 1. The approved amount covers all of them.
+func orderCount(args map[string]any) int64 {
+	body, _ := args[catalog.ArgBody].(map[string]any)
+	if n, ok := number(body["count"]); ok && n > 1 {
+		return n
+	}
+	return 1
 }

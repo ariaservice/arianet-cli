@@ -240,7 +240,11 @@ func (e *Engine) approvePanel(ctx context.Context, c Confirmation, args map[stri
 	if summary == "" {
 		summary = "دستیار هوش مصنوعی می‌خواهد کار «" + c.Tool + "» را روی حساب شما انجام دهد."
 	}
-	ap, err := panel.Request(ctx, PanelRequest{Tool: c.Tool, ArgsHash: hash, Title: title, Summary: summary, Action: c.Text(), Amount: c.Amount, PriceText: c.Price, Billable: c.Class == catalog.ClassBillable})
+	// A purchase needs a connection that may buy; a paid-class action whose
+	// exact price is 0 (a free plan) costs nothing, so it is filed like an
+	// irreversible free action, without that permission.
+	billable := c.Class == catalog.ClassBillable && *c.Amount > 0
+	ap, err := panel.Request(ctx, PanelRequest{Tool: c.Tool, ArgsHash: hash, Title: title, Summary: summary, Action: c.Text(), Amount: c.Amount, PriceText: c.Price, Billable: billable})
 	if err != nil {
 		return false, "", panelError(err)
 	}

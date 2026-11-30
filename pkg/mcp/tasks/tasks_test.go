@@ -94,6 +94,9 @@ type fakePanel struct {
 	state    map[string]*engine.PanelApproval
 	hash     map[string]string
 	refuse   *engine.PanelRefusal
+	// noPurchases refuses a billable request, as the remote server does
+	// for a connection that may not buy.
+	noPurchases bool
 }
 
 func (p *fakePanel) Request(_ context.Context, r engine.PanelRequest) (*engine.PanelApproval, error) {
@@ -101,6 +104,9 @@ func (p *fakePanel) Request(_ context.Context, r engine.PanelRequest) (*engine.P
 	defer p.mu.Unlock()
 	if p.refuse != nil {
 		return nil, p.refuse
+	}
+	if p.noPurchases && r.Billable {
+		return nil, &engine.PanelRefusal{Code: "purchases_not_allowed", Message: "no"}
 	}
 	p.requests = append(p.requests, r)
 	id := fmt.Sprintf("apr_%026d", len(p.requests))
@@ -283,13 +289,49 @@ func TestCreateBaaSProjectNeedsPanelApprovalAndRunsItOnce(t *testing.T) {
 	}
 }
 
-func TestCreateBaaSProjectRefusedWithoutPurchases(t *testing.T) {
+func TestCreateBaaSProjectPaidPlanRefusedWithoutPurchases(t *testing.T) {
 	e, api, panel := setup(t)
-	api.on("GET /baas/v1/plans", 200, `{"data":[{"code":"free","free":true,"price_monthly":0,"currency":"IRR"}]}`)
-	panel.refuse = &engine.PanelRefusal{Code: "purchases_not_allowed", Message: "no"}
-	res := call(t, e, "create_baas_project", map[string]any{"name": "shop"})
-	if !res.IsError || !strings.Contains(text(res), "may not order or pay") {
+	api.on("GET /baas/v1/plans", 200, `{"data":[{"code":"free","free":true,"price_monthly":0,"currency":"IRR"},{"code":"pro","free":false,"price_monthly":2500000,"currency":"IRR"}]}`)
+	panel.noPurchases = true
+	res := call(t, e, "create_baas_project", map[string]any{"name": "shop", "plan": "pro"})
+	if !res.IsError || !strings.Contains(text(res), "may not order or pay") || len(panel.requests) != 0 {
 		t.Fatalf("got %s", text(res))
+	}
+	if api.called("POST /baas/v1/projects") {
+		t.Fatal("a paid project was ordered without purchase permission")
+	}
+}
+
+// A free plan costs nothing: it needs no purchase permission, only the
+// panel approval of an irreversible free action (arianet-infra-tasks#1448).
+func TestCreateBaaSProjectFreePlanNeedsNoPurchasePermission(t *testing.T) {
+	for _, plan := range []string{"free", ""} {
+		e, api, panel := setup(t)
+		api.on("GET /baas/v1/plans", 200, `{"data":[{"code":"free","free":true,"price_monthly":0,"currency":"IRR"},{"code":"pro","free":false,"price_monthly":2500000,"currency":"IRR"}]}`)
+		panel.noPurchases = true
+		args := map[string]any{"name": "shop"}
+		if plan != "" {
+			args["plan"] = plan
+		}
+		res := call(t, e, "create_baas_project", args)
+		if res.IsError || structured(t, res)["approval_required"] != true {
+			t.Fatalf("plan %q: expected a panel approval, got %s", plan, text(res))
+		}
+		if len(panel.requests) != 1 || panel.requests[0].Billable || panel.requests[0].Amount == nil || *panel.requests[0].Amount != 0 {
+			t.Fatalf("plan %q: panel request %+v", plan, panel.requests)
+		}
+		if api.called("POST /baas/v1/projects") {
+			t.Fatalf("plan %q: ordered before approval", plan)
+		}
+	}
+}
+
+func TestPaidPlanIsFiledAsAPurchase(t *testing.T) {
+	e, api, panel := setup(t)
+	api.on("GET /baas/v1/plans", 200, `{"data":[{"code":"pro","free":false,"price_monthly":2500000,"currency":"IRR"}]}`)
+	call(t, e, "create_baas_project", map[string]any{"name": "shop", "plan": "pro"})
+	if len(panel.requests) != 1 || !panel.requests[0].Billable || *panel.requests[0].Amount != 250000 {
+		t.Fatalf("panel request %+v", panel.requests)
 	}
 }
 

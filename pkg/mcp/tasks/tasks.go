@@ -42,6 +42,7 @@ func Tools(e *engine.Engine) []*engine.Tool {
 		createServer(e),
 		serverPower(e),
 	}
+	all = append(all, billingTools(e)...)
 	out := make([]*engine.Tool, 0, len(all))
 	for _, t := range all {
 		if t != nil {

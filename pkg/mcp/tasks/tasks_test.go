@@ -31,10 +31,11 @@ type fakeAPI struct {
 	calls  []string
 	bodies map[string]string
 	keys   map[string]string // call -> Idempotency-Key
+	query  map[string]string // call -> its last query string
 }
 
 func newAPI() *fakeAPI {
-	return &fakeAPI{routes: map[string]route{}, bodies: map[string]string{}, keys: map[string]string{}}
+	return &fakeAPI{routes: map[string]route{}, bodies: map[string]string{}, keys: map[string]string{}, query: map[string]string{}}
 }
 
 func (f *fakeAPI) on(call string, status int, body string) { f.routes[call] = route{status, body} }
@@ -44,6 +45,7 @@ func (f *fakeAPI) Call(_ context.Context, p catalog.Product, _ string, r engine.
 	defer f.mu.Unlock()
 	call := r.Method + " " + p.Prefix + r.Path
 	f.calls = append(f.calls, call)
+	f.query[call] = r.Query.Encode()
 	if r.Body != nil {
 		b, _ := io.ReadAll(r.Body)
 		f.bodies[call] = string(b)
@@ -67,6 +69,12 @@ func (f *fakeAPI) Call(_ context.Context, p catalog.Product, _ string, r engine.
 }
 
 func (f *fakeAPI) BaseURL() string { return "https://api.example.test" }
+
+func (f *fakeAPI) lastQuery(call string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.query[call]
+}
 
 func (f *fakeAPI) called(call string) bool {
 	f.mu.Lock()

@@ -143,7 +143,7 @@ func ScanGateway(specsSrc, scopesSrc, routerSrc []byte) (*Gateway, error) {
 			return true
 		}
 		recv, ok := sel.X.(*ast.Ident)
-		if !ok || (recv.Name != "reads" && recv.Name != "writes" && recv.Name != "auth") || len(call.Args) < 2 {
+		if !ok || (recv.Name != "reads" && recv.Name != "writes" && recv.Name != "auth" && recv.Name != "v1") || len(call.Args) < 2 {
 			return true
 		}
 		path, ok := stringLit(call.Args[0])

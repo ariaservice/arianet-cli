@@ -1,5 +1,5 @@
 {
- "source": "arianet-api origin/main 2400706",
+ "source": "arianet-api feat/1447-billing 7acd994",
  "legacy": [
   {
    "method": "DELETE",
@@ -28,6 +28,21 @@
    "method": "GET",
    "path": "/balance/transactions",
    "scope": "balance:read"
+  },
+  {
+   "method": "GET",
+   "path": "/billing/invoices/{number}",
+   "scope": "invoices:read"
+  },
+  {
+   "method": "GET",
+   "path": "/billing/transactions",
+   "scope": "balance:read"
+  },
+  {
+   "method": "GET",
+   "path": "/billing/usage",
+   "scope": "invoices:read"
   },
   {
    "method": "GET",

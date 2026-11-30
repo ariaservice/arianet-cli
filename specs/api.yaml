@@ -1078,6 +1078,112 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
+  /billing/usage:
+    get:
+      tags: [Billing]
+      summary: Spend per service over a period
+      description: >-
+        Needs scope `invoices:read`. What the account spent between `from` and `to` (at most 366 days;
+        the last 30 days when omitted), per service, per product or per day: each service with its name,
+        kind, status, plan and datacenter, split into hourly usage, one-off charges (orders, renewals,
+        the prepaid minimum, IP changes) and traffic overage, with every kind of charge and its arithmetic.
+        Credits and reversals are reported apart. `wallet` sums the period's top-ups, credits, refunds to
+        the bank and other debits; a month-end invoice payment records usage already deducted hour by hour,
+        so it is counted but never added. `runway` is the balance, the last 24 hours of metered spend and
+        the days the balance lasts at that rate. Amounts are in the currency's own unit (rial for IRR;
+        1 Toman = 10 rial).
+      operationId: getBillingUsage
+      parameters:
+        - { name: from, in: query, description: "Start: a date (a whole Tehran calendar day) or an ISO 8601 instant.", schema: { type: string, example: "2026-11-01" } }
+        - { name: to, in: query, description: "End, inclusive: a date or an ISO 8601 instant. Default: now.", schema: { type: string, example: "2026-11-30" } }
+        - { name: group_by, in: query, schema: { type: string, enum: [service, product, day], default: service } }
+        - { name: service_id, in: query, description: Only this service's charges., schema: { type: integer, format: int64 } }
+        - { name: currency, in: query, description: Currency code., schema: { type: string, default: IRR, example: IRR } }
+      responses:
+        '200':
+          description: The period's spend
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/BillingUsage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
+  /billing/transactions:
+    get:
+      tags: [Billing]
+      summary: Wallet transactions of a period, with what each was for
+      description: >-
+        Needs scope `balance:read`. Successful wallet transactions between `from` and `to` (the last 30
+        days when omitted), newest first. `title` says what the money moved for, `reason` is its finance
+        reason (`top_up`, `bank_refund`, `manual_credit`, `manual_debit`, `other_credit`, `other_debit`,
+        ...) and is null for a row that moved no money, such as a month-end invoice payment
+        (`invoice_number` names the invoice; GET /billing/invoices/{number} explains it).
+      operationId: listBillingTransactions
+      parameters:
+        - { name: from, in: query, schema: { type: string, example: "2026-11-01" } }
+        - { name: to, in: query, schema: { type: string, example: "2026-11-30" } }
+        - { name: type, in: query, schema: { type: string, enum: [deposit, withdraw] } }
+        - { name: currency, in: query, schema: { type: string, example: IRR } }
+        - { $ref: '#/components/parameters/Page' }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200':
+          description: A page of transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data:
+                    type: object
+                    properties:
+                      period: { type: object, properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time } } }
+                      items: { type: array, items: { $ref: '#/components/schemas/BillingTransaction' } }
+                      pagination: { type: object }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /billing/invoices/{number}:
+    get:
+      tags: [Billing]
+      summary: An invoice's lines, each tied to its service
+      description: >-
+        Needs scope `invoices:read`. Every line of the invoice grouped by kind (VPS, cloud server, IP,
+        traffic, hosting, ...), each with the service or resource it was for, what the charge was, its
+        quantity (hours, GB or times), unit price and total. `matches_invoice_total` compares the lines
+        with the invoice total.
+      operationId: getBillingInvoice
+      parameters:
+        - name: number
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9-]{1,50}$' }
+      responses:
+        '200':
+          description: The invoice with its lines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, example: true }
+                  data: { $ref: '#/components/schemas/BillingInvoice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+
   /invoices:
     get:
       tags: [Billing]
@@ -1609,6 +1715,157 @@ components:
         type: { type: string, nullable: true }
         currency: { $ref: '#/components/schemas/Currency' }
         created_at: { type: string, format: date-time }
+
+    BillingAmounts:
+      type: object
+      properties:
+        total: { type: number, description: Net amount (charges minus credits). }
+        credits: { type: number, description: Credits and reversals, as a positive amount. }
+        by_class:
+          type: object
+          properties:
+            hourly: { type: number }
+            one_off: { type: number }
+            traffic: { type: number }
+
+    BillingCharge:
+      type: object
+      properties:
+        charge_type: { type: string, example: hourly_usage }
+        label: { type: string, description: The charge in the customer's words (Persian)., example: مصرف ساعتی }
+        class: { type: string, enum: [hourly, one_off, traffic] }
+        quantity: { type: number }
+        unit: { type: string, enum: [hours, GB, times] }
+        unit_cost: { type: number }
+        total: { type: number }
+        first_at: { type: string, format: date-time }
+        last_at: { type: string, format: date-time }
+
+    BillingUsage:
+      type: object
+      properties:
+        period:
+          type: object
+          properties:
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+            timezone: { type: string, example: Asia/Tehran }
+            days: { type: number }
+        currency: { type: object, properties: { id: { type: integer }, code: { type: string, example: IRR } } }
+        group_by: { type: string, enum: [service, product, day] }
+        service_id: { type: integer, nullable: true }
+        totals:
+          type: object
+          properties:
+            charges: { type: number }
+            credits: { type: number }
+            net: { type: number }
+            average_per_day: { type: number }
+            by_class: { type: object, properties: { hourly: { type: number }, one_off: { type: number }, traffic: { type: number } } }
+        wallet:
+          type: object
+          description: Only without service_id, except balance.
+          properties:
+            balance: { type: number }
+            top_ups: { type: object, properties: { amount: { type: number }, count: { type: integer } } }
+            credits: { type: object, properties: { amount: { type: number }, count: { type: integer } } }
+            refunds_to_bank: { type: object, properties: { amount: { type: number }, count: { type: integer } } }
+            other_debits: { type: object, properties: { amount: { type: number }, count: { type: integer } } }
+            invoice_payments: { type: object, properties: { count: { type: integer } } }
+        runway:
+          type: object
+          properties:
+            balance: { type: number }
+            daily_burn: { type: number, description: Metered spend of the last 24 hours. }
+            days_left: { type: number, nullable: true }
+        groups:
+          type: array
+          description: >-
+            group_by=service: one per service (or resource, or account-level charges) with name, kind,
+            kind_label, status, is_deleted, plan_name, datacenter_name, hours, traffic_gb and charges[];
+            product: one per kind with item_count and top_items[]; day: one per Tehran date.
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/BillingAmounts' }
+              - type: object
+                properties:
+                  service_id: { type: integer, nullable: true }
+                  resource_id: { type: integer, nullable: true }
+                  subject_type: { type: string, enum: [service, resource, account] }
+                  name: { type: string }
+                  kind: { type: string, example: vps_server }
+                  kind_label: { type: string }
+                  status: { type: string, nullable: true }
+                  is_deleted: { type: boolean }
+                  plan_name: { type: string, nullable: true }
+                  datacenter_name: { type: string, nullable: true }
+                  hours: { type: integer }
+                  traffic_gb: { type: number, nullable: true }
+                  date: { type: string, format: date }
+                  item_count: { type: integer }
+                  top_items: { type: array, items: { type: object } }
+                  charges: { type: array, items: { $ref: '#/components/schemas/BillingCharge' } }
+        groups_total: { type: integer }
+        truncated: { type: boolean }
+
+    BillingTransaction:
+      type: object
+      properties:
+        id: { type: integer, format: int64 }
+        mode: { type: string, enum: [deposit, withdraw] }
+        amount: { type: number }
+        currency: { type: string, example: IRR }
+        title: { type: string, description: What the money moved for (Persian). }
+        detail: { type: string, nullable: true }
+        purpose: { type: string, enum: [invoice_payment, invoice_correction, manual, gateway, other] }
+        reason: { type: string, nullable: true, example: top_up }
+        moves_money: { type: boolean }
+        invoice_number: { type: string, nullable: true }
+        gateway: { type: string, nullable: true }
+        reference: { type: string, nullable: true }
+        balance_after: { type: number, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    BillingInvoice:
+      type: object
+      properties:
+        number: { type: string }
+        status: { type: string }
+        payment_status: { type: string }
+        currency: { type: object, properties: { id: { type: integer }, code: { type: string } } }
+        total: { type: number }
+        issued_at: { type: string, format: date-time, nullable: true }
+        period: { type: object, properties: { title: { type: string }, start: { type: string, format: date-time }, end: { type: string, format: date-time } } }
+        lines_total: { type: number }
+        matches_invoice_total: { type: boolean }
+        groups:
+          type: array
+          items:
+            type: object
+            properties:
+              kind: { type: string }
+              kind_label: { type: string }
+              total: { type: number }
+              lines:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    service_id: { type: integer, nullable: true }
+                    resource_id: { type: integer, nullable: true }
+                    name: { type: string }
+                    is_deleted: { type: boolean }
+                    plan_name: { type: string, nullable: true }
+                    datacenter_name: { type: string, nullable: true }
+                    charge_type: { type: string }
+                    charge_label: { type: string }
+                    class: { type: string, enum: [hourly, one_off, traffic] }
+                    quantity: { type: number }
+                    unit: { type: string }
+                    unit_cost: { type: number }
+                    total: { type: number }
+                    first_at: { type: string, format: date-time }
+                    last_at: { type: string, format: date-time }
 
     Invoice:
       type: object

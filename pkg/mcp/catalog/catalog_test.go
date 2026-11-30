@@ -175,7 +175,11 @@ func TestClassify(t *testing.T) {
 		{OpInfo{Method: "PUT", Path: "/projects/{id}/plan"}, ClassBillable, false},
 		{OpInfo{Method: "POST", Path: "/messages", Permission: "sms:messages:send"}, ClassBillable, false},
 		{OpInfo{Method: "PUT", Path: "/accounts/{id}/backups", Summary: "Turn the add-on on: charged for the rest of the term"}, ClassBillable, false},
-		{OpInfo{Method: "DELETE", Path: "/servers/{id}", Responses: []string{"402"}}, ClassBillable, true},
+		// A 402 alone does not make a DELETE a purchase: deleting stops the charges (#1468).
+		{OpInfo{Method: "DELETE", Path: "/servers/{id}", Responses: []string{"402"}}, ClassDestructive, true},
+		{OpInfo{Method: "DELETE", Path: "/servers/{id}", Codes: []string{"insufficient_balance"}}, ClassDestructive, true},
+		// A DELETE that is an order path still is one.
+		{OpInfo{Method: "DELETE", Path: "/orders/{id}", Create: true, Responses: []string{"402"}}, ClassBillable, true},
 		{OpInfo{Method: "POST", Path: "/orders/{id}/cancel", OperationID: "cancelOrder"}, ClassBillable, true},
 		{OpInfo{Method: "DELETE", Path: "/keys/{id}"}, ClassDestructive, true},
 		{OpInfo{Method: "POST", Path: "/servers/{id}/reinstall", OperationID: "reinstallServer"}, ClassDestructive, true},

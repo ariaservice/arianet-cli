@@ -3979,10 +3979,10 @@
    "method": "DELETE",
    "path": "/servers/{id}",
    "title": "Delete a server",
-   "description": "Delete a server\n[cloud] API: DELETE /cloud/v1/servers/{id}; token scope: one of cloud:servers:read, cloud:servers:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
-   "class": "billable",
+   "description": "Delete a server\n[cloud] API: DELETE /cloud/v1/servers/{id}; token scope: one of cloud:servers:read, cloud:servers:write; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
    "destructive": true,
-   "why": "answers 402 (insufficient balance)",
+   "why": "DELETE removes",
    "scopes": [
     "cloud:servers:read",
     "cloud:servers:write"
@@ -4015,9 +4015,6 @@
      "in": "query"
     }
    ],
-   "price": {
-    "tool": "cloud_listPricing"
-   },
    "input_schema": {
     "additionalProperties": false,
     "properties": {

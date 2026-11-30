@@ -65,9 +65,11 @@ func Classify(op OpInfo) (class string, destructive bool, why string) {
 	switch {
 	case op.Create:
 		return ClassBillable, destructive, "the gateway lists it as an order path"
-	case has402(op):
+	// A DELETE stops what it removes from being charged: a 402 listed on it (often a shared
+	// response template) does not make it a purchase. It is still destructive (#1468).
+	case has402(op) && method != "DELETE":
 		return ClassBillable, destructive, "answers 402 (insufficient balance)"
-	case hasCode(op, "insufficient_balance"):
+	case hasCode(op, "insufficient_balance") && method != "DELETE":
 		return ClassBillable, destructive, "may answer insufficient_balance"
 	case billablePerm.MatchString(op.Permission):
 		return ClassBillable, destructive, "its permission " + op.Permission + " spends money"

@@ -222,7 +222,7 @@ func TestToolsListedWithAnnotationsAndApprovalID(t *testing.T) {
 			t.Errorf("%s: annotations %v", tl.Name, tl.Annotations)
 		}
 		hasApproval := strings.Contains(string(tl.InputSchema), `"approval_id"`)
-		if (tl.Name == "create_baas_project" || tl.Name == "create_server" || tl.Name == "call_api") != hasApproval {
+		if (tl.Name == "create_baas_project" || tl.Name == "create_server" || tl.Name == "call_api" || tl.Name == "run_command") != hasApproval {
 			t.Errorf("%s: approval_id in schema = %v", tl.Name, hasApproval)
 		}
 		if tl.Name == "rollback_site" && tl.Annotations["destructiveHint"] != true {
@@ -232,7 +232,7 @@ func TestToolsListedWithAnnotationsAndApprovalID(t *testing.T) {
 			t.Errorf("get_project_brief must be read-only")
 		}
 	}
-	for _, n := range []string{"get_project_brief", "create_baas_project", "run_baas_migrations", "deploy_site", "deploy_status", "get_logs", "rollback_site", "create_server", "server_power"} {
+	for _, n := range []string{"get_project_brief", "create_baas_project", "run_baas_migrations", "deploy_site", "deploy_status", "get_logs", "rollback_site", "create_server", "server_power", "run_command", "server_agent_status"} {
 		if !seen[n] {
 			t.Errorf("%s not served", n)
 		}

@@ -41,6 +41,8 @@ func Tools(e *engine.Engine) []*engine.Tool {
 		rollbackSite(e),
 		createServer(e),
 		serverPower(e),
+		runCommand(e),
+		serverAgentStatus(e),
 	}
 	all = append(all, billingTools(e)...)
 	out := make([]*engine.Tool, 0, len(all))

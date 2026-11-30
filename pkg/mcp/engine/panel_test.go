@@ -48,6 +48,8 @@ func TestPanelPriceReadsRialAndToman(t *testing.T) {
 		{`{"data":{"prices":[{"code":"USD","monthly":"5"},{"code":"IRR","monthly":"4,500,001"}]}}`, 450001, true},
 		{`{"code":"pro","price_monthly":2500000,"currency":"IRR"}`, 250000, true},
 		{`{"code":"free","free":true}`, 0, true},
+		{`{"id":18,"name":"S1","hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 1522196, true},
+		{`{"id":18,"monthly_price":15.5,"currency":"USD"}`, 0, false},
 		{`{"price_monthly":10,"currency":"USD"}`, 0, false},
 	}
 	for _, c := range cases {

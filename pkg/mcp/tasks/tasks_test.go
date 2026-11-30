@@ -490,3 +490,22 @@ func TestServerPowerConfirmsAndCreateServerPrices(t *testing.T) {
 		t.Fatalf("create_server: %s", text(res))
 	}
 }
+
+// A cloud server ordered through the generic tool is priced from the
+// plan's monthly_price, times the number of servers (#1461).
+func TestCloudCreateServerIsPricedFromThePlanTimesCount(t *testing.T) {
+	e, api, panel := setup(t)
+	api.on("GET /cloud/v1/plans", 200, `{"data":[{"id":17,"name":"S0","monthly_price":11333980,"currency":"IRR"},{"id":18,"name":"S1","hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}]}`)
+	res := call(t, e, "call_api", map[string]any{"tool": "cloud_createServer", "arguments": map[string]any{
+		"body": map[string]any{"name": "web", "plan_id": 18, "datacenter": "ovh-de", "image": "ubuntu-24.04", "count": 2}}})
+	if len(panel.requests) != 1 {
+		t.Fatalf("no approval filed: %s", text(res))
+	}
+	r := panel.requests[0]
+	if r.Amount == nil || *r.Amount != 2*1522196 || !r.Billable {
+		t.Fatalf("approval %+v", r)
+	}
+	if api.called("POST /cloud/v1/servers") {
+		t.Fatal("ordered before the approval")
+	}
+}

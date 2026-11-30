@@ -153,7 +153,12 @@ func PanelPrice(v any) (int64, bool) {
 			}
 			return 0, false
 		}
-		if n, ok := number(t["price_monthly"]); ok {
+		// price_monthly (vps, baas plans) or monthly_price (cloud plans).
+		for _, key := range []string{"price_monthly", "monthly_price"} {
+			n, ok := number(t[key])
+			if !ok {
+				continue
+			}
 			cur, _ := t["currency"].(string)
 			switch strings.ToUpper(cur) {
 			case "IRR", "":

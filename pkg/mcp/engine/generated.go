@@ -381,7 +381,7 @@ func (e *Engine) APIErrorResult(t *catalog.Tool, err error) *ToolResult {
 	case "INSUFFICIENT_BALANCE":
 		b.WriteString("\nThe wallet balance is too low: top up in the panel, then try again.")
 	case "IDENTITY_NEEDED", "IDENTITY_HOLD":
-		b.WriteString("\nThe account's identity must be verified at https://cloud.ariaservice.net first.")
+		b.WriteString("\n" + identityHint(apiErr.Body))
 	}
 	if apiErr.RetryAfter > 0 {
 		fmt.Fprintf(&b, "\nRetry after %d seconds.", apiErr.RetryAfter)
@@ -393,6 +393,35 @@ func (e *Engine) APIErrorResult(t *catalog.Tool, err error) *ToolResult {
 		}
 	}
 	return ErrorResult(b.String())
+}
+
+// DefaultIdentityURL is the panel page where the account verifies its identity.
+const DefaultIdentityURL = "https://panel.ariaservice.net/users/identify"
+
+// identityHint tells the AI, in Persian for the user, that the account must
+// verify its identity in the panel first, with the link: the refusal's own
+// verify_url when it names an Arianet page (BaaS's comes back to the create
+// page, arianet-infra-tasks#1471), else the panel's identity page.
+func identityHint(body json.RawMessage) string {
+	link := DefaultIdentityURL
+	var refusal struct {
+		VerifyURL string `json:"verify_url"`
+	}
+	if len(body) > 0 && json.Unmarshal(body, &refusal) == nil && isArianetPage(refusal.VerifyURL) {
+		link = refusal.VerifyURL
+	}
+	return "Tell the user, in Persian: «احراز هویت حساب کاربری شما انجام نشده است. لطفاً ابتدا از این لینک در پنل آریانت احراز هویت کنید: " +
+		link + " ؛ پس از تأیید هویت، همین کار را دوباره انجام دهید.» Do not retry before the user confirms the verification is done."
+}
+
+// isArianetPage reports whether raw is an https page of ariaservice.net.
+func isArianetPage(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "ariaservice.net" || strings.HasSuffix(host, ".ariaservice.net")
 }
 
 // FormatAnswer shows an API answer: secrets redacted (or saved to a

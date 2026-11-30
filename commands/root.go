@@ -227,7 +227,7 @@ func describeError(err error) (string, []string) {
 			"Create a token that includes it at https://cloud.ariaservice.net/users/api-tokens",
 		}
 	case "IDENTITY_NEEDED":
-		return apiErr.Message, []string{"Verify your identity at https://cloud.ariaservice.net, then try again."}
+		return apiErr.Message, []string{"Verify your identity in the Arianet panel at https://panel.ariaservice.net/users/identify, then try again."}
 	case "IP_NOT_ALLOWED":
 		return apiErr.Message, []string{"Your token is restricted to an IP allowlist; add this machine's address to the token."}
 	case "RATE_LIMIT_EXCEEDED":

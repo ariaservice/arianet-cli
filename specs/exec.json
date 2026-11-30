@@ -1,0 +1,834 @@
+{
+  "components": {
+    "schemas": {
+      "Agent": {
+        "properties": {
+          "agent_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "description": "A credential exists: commands can be sent.",
+            "type": "boolean"
+          },
+          "enrolled_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hostname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "online": {
+            "description": "The agent is connected now.",
+            "type": "boolean"
+          },
+          "os": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "not_installed",
+              "pending",
+              "active",
+              "revoked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "online",
+          "status"
+        ],
+        "type": "object"
+      },
+      "Command": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "panel",
+              "api",
+              "ai"
+            ],
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "error_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exit_code": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "timed_out",
+              "agent_offline"
+            ],
+            "type": "string"
+          },
+          "stderr": {
+            "description": "Only on a single command.",
+            "type": "string"
+          },
+          "stderr_bytes": {
+            "type": "integer"
+          },
+          "stdout": {
+            "description": "Only on a single command.",
+            "type": "string"
+          },
+          "stdout_bytes": {
+            "type": "integer"
+          },
+          "timeout_seconds": {
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "Output beyond 64 KiB per stream was dropped.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "command",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "Enrollment": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "install_command": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "install_command",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "Error": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ],
+        "type": "object"
+      },
+      "Page": {
+        "properties": {
+          "last_page": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RunCommand": {
+        "properties": {
+          "command": {
+            "description": "Run with /bin/sh -c as root.",
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "default": 120,
+            "maximum": 900,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "wait_seconds": {
+            "default": 30,
+            "description": "How long to wait for the result; through the API gateway at most 35 s. A command still running is returned as running: poll GET /commands/{id}.",
+            "maximum": 60,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "contact": {
+      "email": "support@ariaservice.net"
+    },
+    "description": "Run shell commands on your own servers through the Arianet agent (an outbound connection from the server; no inbound port). Reached through the API gateway at /exec/v1 with an API token holding servers:exec or servers:exec:read; both scopes are off unless chosen explicitly.",
+    "title": "Arianet Run Command API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/commands/{id}": {
+      "get": {
+        "description": "Scope servers:exec:read (or servers:exec).",
+        "operationId": "getCommand",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Command"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The command."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid API token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The token lacks the scope (servers:exec / servers:exec:read), or the account must verify its identity (code identity_needed)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not this account's server (code not_found), or Run Command is not enabled on it (code agent_not_enabled)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests."
+          }
+        },
+        "summary": "A command and its output",
+        "tags": [
+          "commands"
+        ],
+        "x-arianet-scope": "servers:exec:read"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "pattern": "^cmd_[0-9A-Z]{26}$",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/servers/{product}/{server_id}/agent": {
+      "delete": {
+        "description": "Revokes the server's agent credential; a connected agent is told to uninstall itself at once, an offline one when it next connects. Scope servers:exec. Destructive.",
+        "operationId": "revokeServerAgent",
+        "responses": {
+          "204": {
+            "description": "Revoked."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid API token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The token lacks the scope (servers:exec / servers:exec:read), or the account must verify its identity (code identity_needed)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not this account's server (code not_found), or Run Command is not enabled on it (code agent_not_enabled)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Turn Run Command off on a server",
+        "tags": [
+          "agent"
+        ],
+        "x-arianet-destructive": true,
+        "x-arianet-scope": "servers:exec"
+      },
+      "get": {
+        "description": "Whether Run Command is enabled on the server and whether its agent is connected. Scope servers:exec:read (or servers:exec).",
+        "operationId": "getServerAgent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Agent"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The agent."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid API token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The token lacks the scope (servers:exec / servers:exec:read), or the account must verify its identity (code identity_needed)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not this account's server (code not_found), or Run Command is not enabled on it (code agent_not_enabled)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Agent status of a server",
+        "tags": [
+          "agent"
+        ],
+        "x-arianet-scope": "servers:exec:read"
+      },
+      "parameters": [
+        {
+          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+          "in": "path",
+          "name": "product",
+          "required": true,
+          "schema": {
+            "enum": [
+              "cloud",
+              "vps"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "server_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/servers/{product}/{server_id}/agent/enroll": {
+      "parameters": [
+        {
+          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+          "in": "path",
+          "name": "product",
+          "required": true,
+          "schema": {
+            "enum": [
+              "cloud",
+              "vps"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "server_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "A one-time install command (valid 15 minutes) to run as root on the server itself: `curl -fsSL https://agent.ariaservice.net/install.sh | sudo sh -s -- \u003ctoken\u003e`. The server's public IP address must match. Issuing a new command voids earlier unused ones. Scope servers:exec.",
+        "operationId": "enrollServerAgent",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Enrollment"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The install command."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid API token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The token lacks the scope (servers:exec / servers:exec:read), or the account must verify its identity (code identity_needed)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not this account's server (code not_found), or Run Command is not enabled on it (code agent_not_enabled)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Get the agent's install command",
+        "tags": [
+          "agent"
+        ],
+        "x-arianet-scope": "servers:exec"
+      }
+    },
+    "/servers/{product}/{server_id}/commands": {
+      "get": {
+        "description": "Newest first, without output. Scope servers:exec:read (or servers:exec).",
+        "operationId": "listServerCommands",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "per_page",
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Command"
+                      },
+                      "type": "array"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Page"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of commands."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid API token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The token lacks the scope (servers:exec / servers:exec:read), or the account must verify its identity (code identity_needed)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not this account's server (code not_found), or Run Command is not enabled on it (code agent_not_enabled)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Command history of a server",
+        "tags": [
+          "commands"
+        ],
+        "x-arianet-scope": "servers:exec:read"
+      },
+      "parameters": [
+        {
+          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+          "in": "path",
+          "name": "product",
+          "required": true,
+          "schema": {
+            "enum": [
+              "cloud",
+              "vps"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "path",
+          "name": "server_id",
+          "required": true,
+          "schema": {
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Runs `/bin/sh -c \u003ccommand\u003e` as root on the server through its agent and waits up to wait_seconds for the result. Output is capped at 64 KiB per stream (truncated says so). Every command is logged with its full text. Scope servers:exec. Destructive: confirm the exact command with the user first.",
+        "operationId": "runServerCommand",
+        "parameters": [
+          {
+            "description": "Repeating a request with the same key returns the first command instead of running it again.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Command"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The command, finished or still running (poll GET /commands/{id})."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No valid API token."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The token lacks the scope (servers:exec / servers:exec:read), or the account must verify its identity (code identity_needed)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not this account's server (code not_found), or Run Command is not enabled on it (code agent_not_enabled)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The agent is not connected (code agent_offline)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request, or an Idempotency-Key reused for another command."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Execute a shell command on a server",
+        "tags": [
+          "commands"
+        ],
+        "x-arianet-destructive": true,
+        "x-arianet-scope": "servers:exec"
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "Through the API gateway, with an API token",
+      "url": "https://api.ariaservice.net/exec/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "agent"
+    },
+    {
+      "name": "commands"
+    }
+  ]
+}

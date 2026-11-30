@@ -105,6 +105,18 @@
    ],
    "spec": "specs/baas.json",
    "spec_sha256": "624e57c42e336d27d66a24c2a3994f59ac24c2ca083bd8eaa943c86133611932"
+  },
+  {
+   "key": "exec",
+   "title": "Arianet Run Command API",
+   "prefix": "/exec/v1",
+   "relayed": true,
+   "scopes": [
+    "servers:exec:read",
+    "servers:exec"
+   ],
+   "spec": "specs/exec.json",
+   "spec_sha256": "43736587847d5888e0ccd10f5f8a1b1ebc26e10225e629215d427adca38900fb"
   }
  ],
  "tools": [
@@ -35022,6 +35034,386 @@
      "bucket",
      "path",
      "body_file"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "exec_enrollServerAgent",
+   "product": "exec",
+   "operation_id": "enrollServerAgent",
+   "method": "POST",
+   "path": "/servers/{product}/{server_id}/agent/enroll",
+   "title": "Get the agent's install command",
+   "description": "Get the agent's install command. A one-time install command (valid 15 minutes) to run as root on the server itself: `curl -fsSL https://agent.ariaservice.net/install.sh | sudo sh -s -- \u003ctoken\u003e`. The server's public IP address must match. Issuing a new command voids earlier unused ones. Scope servers:exec.\n[exec] API: POST /exec/v1/servers/{product}/{server_id}/agent/enroll; token scope: one of servers:exec:read, servers:exec; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "servers:exec:read",
+    "servers:exec"
+   ],
+   "params": [
+    {
+     "name": "product",
+     "arg": "product",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "server_id",
+     "arg": "server_id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "product": {
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "enum": [
+       "cloud",
+       "vps"
+      ],
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "server_id": {
+      "pattern": "^[1-9][0-9]{0,19}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product",
+     "server_id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "exec_getCommand",
+   "product": "exec",
+   "operation_id": "getCommand",
+   "method": "GET",
+   "path": "/commands/{id}",
+   "title": "A command and its output",
+   "description": "A command and its output. Scope servers:exec:read (or servers:exec).\n[exec] API: GET /exec/v1/commands/{id}; token scope: one of servers:exec:read, servers:exec; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "servers:exec:read",
+    "servers:exec"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "pattern": "^cmd_[0-9A-Z]{26}$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "exec_getServerAgent",
+   "product": "exec",
+   "operation_id": "getServerAgent",
+   "method": "GET",
+   "path": "/servers/{product}/{server_id}/agent",
+   "title": "Agent status of a server",
+   "description": "Agent status of a server. Whether Run Command is enabled on the server and whether its agent is connected. Scope servers:exec:read (or servers:exec).\n[exec] API: GET /exec/v1/servers/{product}/{server_id}/agent; token scope: one of servers:exec:read, servers:exec; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "servers:exec:read",
+    "servers:exec"
+   ],
+   "params": [
+    {
+     "name": "product",
+     "arg": "product",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "server_id",
+     "arg": "server_id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "product": {
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "enum": [
+       "cloud",
+       "vps"
+      ],
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "server_id": {
+      "pattern": "^[1-9][0-9]{0,19}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product",
+     "server_id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "exec_listServerCommands",
+   "product": "exec",
+   "operation_id": "listServerCommands",
+   "method": "GET",
+   "path": "/servers/{product}/{server_id}/commands",
+   "title": "Command history of a server",
+   "description": "Command history of a server. Newest first, without output. Scope servers:exec:read (or servers:exec).\n[exec] API: GET /exec/v1/servers/{product}/{server_id}/commands; token scope: one of servers:exec:read, servers:exec; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "servers:exec:read",
+    "servers:exec"
+   ],
+   "params": [
+    {
+     "name": "product",
+     "arg": "product",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "server_id",
+     "arg": "server_id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "page",
+     "arg": "page",
+     "in": "query"
+    },
+    {
+     "name": "per_page",
+     "arg": "per_page",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "page": {
+      "minimum": 1,
+      "type": "integer"
+     },
+     "per_page": {
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "product": {
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "enum": [
+       "cloud",
+       "vps"
+      ],
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "server_id": {
+      "pattern": "^[1-9][0-9]{0,19}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product",
+     "server_id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "exec_revokeServerAgent",
+   "product": "exec",
+   "operation_id": "revokeServerAgent",
+   "method": "DELETE",
+   "path": "/servers/{product}/{server_id}/agent",
+   "title": "Turn Run Command off on a server",
+   "description": "Turn Run Command off on a server. Revokes the server's agent credential; a connected agent is told to uninstall itself at once, an offline one when it next connects. Scope servers:exec. Destructive.\n[exec] API: DELETE /exec/v1/servers/{product}/{server_id}/agent; token scope: one of servers:exec:read, servers:exec; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "servers:exec:read",
+    "servers:exec"
+   ],
+   "params": [
+    {
+     "name": "product",
+     "arg": "product",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "server_id",
+     "arg": "server_id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "product": {
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "enum": [
+       "cloud",
+       "vps"
+      ],
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "server_id": {
+      "pattern": "^[1-9][0-9]{0,19}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product",
+     "server_id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "exec_runServerCommand",
+   "product": "exec",
+   "operation_id": "runServerCommand",
+   "method": "POST",
+   "path": "/servers/{product}/{server_id}/commands",
+   "title": "Execute a shell command on a server",
+   "description": "Execute a shell command on a server. Runs `/bin/sh -c \u003ccommand\u003e` as root on the server through its agent and waits up to wait_seconds for the result. Output is capped at 64 KiB per stream (truncated says so). Every command is logged with its full text. Scope servers:exec. Destructive: confirm the exact command with the user first.\n[exec] API: POST /exec/v1/servers/{product}/{server_id}/commands; token scope: one of servers:exec:read, servers:exec; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "scopes": [
+    "servers:exec:read",
+    "servers:exec"
+   ],
+   "params": [
+    {
+     "name": "product",
+     "arg": "product",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "server_id",
+     "arg": "server_id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "idempotency": true,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "properties": {
+       "command": {
+        "description": "Run with /bin/sh -c as root.",
+        "maxLength": 8192,
+        "type": "string"
+       },
+       "timeout_seconds": {
+        "default": 120,
+        "maximum": 900,
+        "minimum": 1,
+        "type": "integer"
+       },
+       "wait_seconds": {
+        "default": 30,
+        "description": "How long to wait for the result; through the API gateway at most 35 s. A command still running is returned as running: poll GET /commands/{id}.",
+        "maximum": 60,
+        "minimum": 0,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "command"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "product": {
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "enum": [
+       "cloud",
+       "vps"
+      ],
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "server_id": {
+      "pattern": "^[1-9][0-9]{0,19}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "product",
+     "server_id",
+     "body"
     ],
     "type": "object"
    }

@@ -10,9 +10,9 @@
     "tokens:read",
     "tokens:write",
     "balance:read",
+    "invoices:read",
     "firewalls:read",
     "firewalls:write",
-    "invoices:read",
     "os:read",
     "plans:read",
     "regions:read",
@@ -22,7 +22,7 @@
     "ssh-keys:write"
    ],
    "spec": "specs/api.yaml",
-   "spec_sha256": "e4c3176a61bfe8bc726a1c80feb769aa10fd9ba714ee38d2017538fd5b47c23e"
+   "spec_sha256": "9f99e9c9da03d5ee785f987b5ab7371d4059a5d6b0bc136dbc59296b8bc72df5"
   },
   {
    "key": "cloud",
@@ -746,6 +746,115 @@
    }
   },
   {
+   "name": "api_getBillingInvoice",
+   "product": "api",
+   "operation_id": "getBillingInvoice",
+   "method": "GET",
+   "path": "/billing/invoices/{number}",
+   "title": "An invoice's lines, each tied to its service",
+   "description": "An invoice's lines, each tied to its service. Needs scope `invoices:read`. Every line of the invoice grouped by kind (VPS, cloud server, IP, traffic, hosting, ...), each with the service or resource it was for, what the charge was, its quantity (hours, GB or times), unit price and total. `matches_invoice_total` compares the lines with the invoice total.\n[api] API: GET /api/v1/billing/invoices/{number}; token scope: invoices:read; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "invoices:read"
+   ],
+   "params": [
+    {
+     "name": "number",
+     "arg": "number",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "number": {
+      "pattern": "^[A-Za-z0-9-]{1,50}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "number"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "api_getBillingUsage",
+   "product": "api",
+   "operation_id": "getBillingUsage",
+   "method": "GET",
+   "path": "/billing/usage",
+   "title": "Spend per service over a period",
+   "description": "Spend per service over a period. Needs scope `invoices:read`. What the account spent between `from` and `to` (at most 366 days; the last 30 days when omitted), per service, per product or per day: each service with its name, kind, status, plan and datacenter, split into hourly usage, one-off charges (orders, renewals, the prepaid minimum, IP changes) and traffic overage, with every kind of charge and its arithmetic. Credits and reversals are reported apart. `wallet` sums the…\n[api] API: GET /api/v1/billing/usage; token scope: invoices:read; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "invoices:read"
+   ],
+   "params": [
+    {
+     "name": "from",
+     "arg": "from",
+     "in": "query"
+    },
+    {
+     "name": "to",
+     "arg": "to",
+     "in": "query"
+    },
+    {
+     "name": "group_by",
+     "arg": "group_by",
+     "in": "query"
+    },
+    {
+     "name": "service_id",
+     "arg": "service_id",
+     "in": "query"
+    },
+    {
+     "name": "currency",
+     "arg": "currency",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "default": "IRR",
+      "description": "Currency code.",
+      "type": "string"
+     },
+     "from": {
+      "description": "Start: a date (a whole Tehran calendar day) or an ISO 8601 instant.",
+      "type": "string"
+     },
+     "group_by": {
+      "default": "service",
+      "enum": [
+       "service",
+       "product",
+       "day"
+      ],
+      "type": "string"
+     },
+     "service_id": {
+      "description": "Only this service's charges.",
+      "format": "int64",
+      "type": "integer"
+     },
+     "to": {
+      "description": "End, inclusive: a date or an ISO 8601 instant. Default: now.",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
    "name": "api_getFirewall",
    "product": "api",
    "operation_id": "getFirewall",
@@ -978,6 +1087,85 @@
     "required": [
      "id"
     ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "api_listBillingTransactions",
+   "product": "api",
+   "operation_id": "listBillingTransactions",
+   "method": "GET",
+   "path": "/billing/transactions",
+   "title": "Wallet transactions of a period, with what each was for",
+   "description": "Wallet transactions of a period, with what each was for. Needs scope `balance:read`. Successful wallet transactions between `from` and `to` (the last 30 days when omitted), newest first. `title` says what the money moved for, `reason` is its finance reason (`top_up`, `bank_refund`, `manual_credit`, `manual_debit`, `other_credit`, `other_debit`, ...) and is null for a row that moved no money, such as a month-end invoice payment (`invoice_number` names the invoice; GET /billin…\n[api] API: GET /api/v1/billing/transactions; token scope: balance:read; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "balance:read"
+   ],
+   "params": [
+    {
+     "name": "from",
+     "arg": "from",
+     "in": "query"
+    },
+    {
+     "name": "to",
+     "arg": "to",
+     "in": "query"
+    },
+    {
+     "name": "type",
+     "arg": "type",
+     "in": "query"
+    },
+    {
+     "name": "currency",
+     "arg": "currency",
+     "in": "query"
+    },
+    {
+     "name": "page",
+     "arg": "page",
+     "in": "query"
+    },
+    {
+     "name": "per_page",
+     "arg": "per_page",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "currency": {
+      "type": "string"
+     },
+     "from": {
+      "type": "string"
+     },
+     "page": {
+      "default": 1,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "per_page": {
+      "default": 50,
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "to": {
+      "type": "string"
+     },
+     "type": {
+      "enum": [
+       "deposit",
+       "withdraw"
+      ],
+      "type": "string"
+     }
+    },
     "type": "object"
    }
   },

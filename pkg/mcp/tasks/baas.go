@@ -781,7 +781,20 @@ func deployStatus(e *engine.Engine) *engine.Tool {
 				}
 				v, _ = engine.Redact(v)
 				d := dig(v, "data")
-				return engine.JSONResult(map[string]any{"project_id": pid, "deployment": d}, statusNote(d, pid, dep))
+				out := map[string]any{"project_id": pid, "deployment": d}
+				switch strings.ToLower(digStr(d, "status")) {
+				case "ready":
+					// The site's address, only when it is live (#1497).
+					if live, _ := dig(d, "steps.site.live").(bool); live {
+						out["site_url"] = dig(d, "steps.site.url")
+					} else if u := digStr(d, "preview_url"); u != "" {
+						out["preview_url"] = u
+					}
+				case "failed":
+					out["failed_step"] = firstOf(dig(d, "stage"), dig(d, "error_code"))
+					out["log_excerpt"] = logTail(ctx, e, args, pid, dep, 3000)
+				}
+				return engine.JSONResult(out, statusNote(d, pid, dep))
 			}
 			out := map[string]any{"project_id": pid}
 			if v, err := e.Invoke(ctx, "baas_listGitDeployments", regionArgs(args, map[string]any{"id": pid}), ""); err == nil {
@@ -811,7 +824,8 @@ func statusNote(d any, pid, dep string) string {
 	case "queued", "running", "building", "pending", "deploying":
 		return "Still running: ask again in a little while, or read the log with get_logs {project: " + pid + ", deployment: " + dep + "}."
 	case "failed", "error", "canceled", "superseded":
-		return "It did not finish: read why with get_logs {project: " + pid + ", deployment: " + dep + "}."
+		return "It did not finish (" + digStr(d, "error_code") + "): log_excerpt has the end of its log (more with get_logs {project: " + pid +
+			", deployment: " + dep + "}). Fix the cause, write the files again, and do not tell the user it is published."
 	case "ready":
 		if w := list(map[string]any{"data": dig(d, "warnings")}); len(w) > 0 {
 			return "Ready WITH WARNINGS (tell the user; do not call it a successful site deploy): " + digStr(w[0], "message")
@@ -819,7 +833,10 @@ func statusNote(d any, pid, dep string) string {
 		if digStr(d, "site") == "" {
 			return "Ready, but this deployment built no website (the connection has no site)."
 		}
-		return "Ready and live."
+		if u := digStr(d, "steps.site.url"); u != "" {
+			return "Ready and live at " + u + "."
+		}
+		return "Ready."
 	}
 	return ""
 }

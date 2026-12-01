@@ -36,6 +36,8 @@ func Tools(e *engine.Engine) []*engine.Tool {
 		createBaaSProject(e),
 		runBaaSMigrations(e),
 		deploySite(e),
+		createRepository(e),
+		writeFiles(e),
 		deployStatus(e),
 		getLogs(e),
 		rollbackSite(e),

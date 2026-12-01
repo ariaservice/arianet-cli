@@ -282,8 +282,9 @@ func deploySite(e *engine.Engine) *engine.Tool {
 		Description: "Deploy a website (and, from Git, the backend: migrations, functions, config.toml) to an Arianet BaaS project. " +
 			"git {repo: \"owner/name\", branch}: connects the repository once (GitHub needs the Arianet GitHub App installed by the user; the " +
 			"answer gives the link when it is missing) and deploys the branch; afterwards every push deploys by itself. Prefer git when the user " +
-			"works in a repository. files {path: content}: uploads built files (text, or {\"base64\": \"...\"} for binary; at most 10 MB) as a new " +
-			"live deployment of the site.",
+			"works in a repository; when the repository is empty or lacks the Arianet layout the user is asked to add the template (the " +
+			"answer lists its paths: follow that layout). files {path: content}: uploads built files (text, or {\"base64\": \"...\"} for " +
+			"binary; at most 10 MB) as a new live deployment of the site; it answers success only once the deployment is ready and live.",
 		Schema: schema(map[string]any{
 			"project": projectProp,
 			"git": map[string]any{"type": "object", "properties": map[string]any{
@@ -294,6 +295,10 @@ func deploySite(e *engine.Engine) *engine.Tool {
 				"build_command":   map[string]any{"type": "string"},
 				"output_dir":      map[string]any{"type": "string"},
 				"install_command": map[string]any{"type": "string"},
+				"template": map[string]any{"type": "string", "enum": []string{"ask", "skip"}, "description": "The Arianet repository " +
+					"template (arianet/config.toml, arianet/migrations, arianet/functions/hello, arianet/README.md, a site root): when the " +
+					"repository is empty or has no arianet/ directory the tool asks the user to add its missing files (a commit to their " +
+					"repository; existing files are never touched). ask (default) or skip (connect without it, after the user said no)."},
 			}, "required": []string{"repo"}},
 			"files": map[string]any{"type": "object", "description": "path -> file content (a string), or {\"base64\": \"...\"}.",
 				"additionalProperties": map[string]any{"anyOf": []any{map[string]any{"type": "string"}, map[string]any{"type": "object", "properties": map[string]any{"base64": map[string]any{"type": "string"}}}}}},
@@ -340,6 +345,23 @@ func deployGit(ctx context.Context, e *engine.Engine, args map[string]any, pid s
 	}
 	conn, _ := dig(cur, "data").(map[string]any)
 	connected := conn != nil && strings.EqualFold(fmt.Sprint(conn["repo"]), repo)
+	var template any // the template's plan or result, for the answer
+
+	if connected && str(g, "template") != "skip" {
+		// The connected repository may still lack the layout (#1497).
+		if plan, err := e.Direct(ctx, "baas", str(args, "region"), http.MethodGet, "/projects/"+pid+"/git/template", nil, nil); err == nil {
+			t := dig(plan, "template")
+			if needsTemplate(t) {
+				res := askTemplate(ctx, e, args, repo, t, func() (any, error) {
+					return e.Direct(ctx, "baas", str(args, "region"), http.MethodPost, "/projects/"+pid+"/git/template", nil, map[string]any{})
+				})
+				if res.result != nil {
+					return res.result
+				}
+				template = res.applied
+			}
+		}
+	}
 
 	if !connected {
 		if conn != nil {
@@ -355,8 +377,22 @@ func deployGit(ctx context.Context, e *engine.Engine, args map[string]any, pid s
 				site[k] = v
 			}
 		}
-		if det, err := e.Direct(ctx, "baas", str(args, "region"), http.MethodGet, "/projects/"+pid+"/git/accounts/"+acct+"/detect",
-			url.Values{"repo": {repo}, "branch": {branch}, "root_dir": {str(g, "root_dir")}}, nil); err == nil {
+		det, derr := e.Direct(ctx, "baas", str(args, "region"), http.MethodGet, "/projects/"+pid+"/git/accounts/"+acct+"/detect",
+			url.Values{"repo": {repo}, "branch": {branch}, "root_dir": {str(g, "root_dir")}}, nil)
+		if t := dig(det, "template"); derr == nil && str(g, "template") != "skip" && needsTemplate(t) {
+			res := askTemplate(ctx, e, args, repo, t, func() (any, error) {
+				return e.Direct(ctx, "baas", str(args, "region"), http.MethodPost, "/projects/"+pid+"/git/accounts/"+acct+"/template", nil,
+					map[string]any{"repo": repo, "branch": branch, "root_dir": str(g, "root_dir")})
+			})
+			if res.result != nil {
+				return res.result
+			}
+			template = res.applied
+			// The template may have added the site's index.html: read again.
+			det, derr = e.Direct(ctx, "baas", str(args, "region"), http.MethodGet, "/projects/"+pid+"/git/accounts/"+acct+"/detect",
+				url.Values{"repo": {repo}, "branch": {branch}, "root_dir": {str(g, "root_dir")}}, nil)
+		}
+		if derr == nil {
 			for _, k := range []string{"build_command", "output_dir", "install_command"} {
 				if _, set := site[k]; !set {
 					if v := digStr(det, k); v != "" {
@@ -400,8 +436,67 @@ func deployGit(ctx context.Context, e *engine.Engine, args map[string]any, pid s
 	}
 	d, _ := dig(v, "data").(map[string]any)
 	out := map[string]any{"project_id": pid, "repo": repo, "connected_now": !connected, "deployment": d, "panel_url": gitLink}
-	return engine.JSONResult(out, "Deploying from Git. Follow it with deploy_status {project: "+pid+", deployment: "+fmt.Sprint(dig(d, "id"))+"} and get_logs. "+
-		"From now on every push to the production branch deploys by itself.")
+	note := "Deploying from Git (queued, NOT live yet). Follow it with deploy_status {project: " + pid + ", deployment: " + fmt.Sprint(dig(d, "id")) +
+		"} until it is ready, and get_logs; tell the user it is deployed only then. From now on every push to the production branch deploys by itself."
+	if template != nil {
+		out["template"] = template
+		out["layout"] = dig(template, "layout")
+		note += " The Arianet template was added to the repository (files in template.add): keep that layout when you write code " +
+			"(arianet/migrations/*.sql, arianet/functions/<name>/index.ts, arianet/config.toml, the site at the root or a build's output)."
+	}
+	if now, err := e.Invoke(ctx, "baas_getGit", regionArgs(args, map[string]any{"id": pid}), ""); err == nil && dig(now, "data.site") == nil {
+		out["warning"] = "The connection has no site: this deployment builds no website."
+		note += " WARNING: the connection has no site, so no website is built; link one in the panel (" + gitLink + ")."
+	}
+	return engine.JSONResult(out, note)
+}
+
+// needsTemplate: the plan says the repository is empty or lacks the
+// Arianet layout and the template has files to add.
+func needsTemplate(t any) bool {
+	needed, _ := dig(t, "needed").(bool)
+	return needed && len(list(map[string]any{"data": dig(t, "add")})) > 0
+}
+
+type templateAnswer struct {
+	result  *engine.ToolResult // ask the user (or a failure): answer with it
+	applied any                // the applied template's plan
+}
+
+// askTemplate asks the user (TierConfirm: a commit to their repository is a
+// write) to add the template's missing files; apply commits them once
+// they agreed.
+func askTemplate(ctx context.Context, e *engine.Engine, args map[string]any, repo string, t any, apply func() (any, error)) templateAnswer {
+	var add, keep []string
+	for _, p := range list(map[string]any{"data": dig(t, "add")}) {
+		add = append(add, fmt.Sprint(p))
+	}
+	for _, p := range list(map[string]any{"data": dig(t, "keep")}) {
+		keep = append(keep, fmt.Sprint(p))
+	}
+	action := "Your repository " + repo + " needs the Arianet template so that pushes deploy a site and a backend. These files will be " +
+		"committed straight onto its branch " + digStr(t, "branch") + " (nothing existing is changed):\n  " + strings.Join(add, "\n  ")
+	if len(keep) > 0 {
+		action += "\nKept as they are: " + strings.Join(keep, ", ")
+	}
+	c := engine.Confirmation{Tool: "deploy_site", Class: catalog.ClassWrite, Action: action, Tier: engine.TierConfirm,
+		Title: "افزودن قالب آریانت به مخزن", Summary: "فایل‌های قالب آریانت به مخزن " + repo + " اضافه می‌شود: " + strings.Join(add, "، "),
+		Note: "If the user says no, call deploy_site again with the same arguments plus git.template = \"skip\" (it connects without the template)."}
+	ok, _, res := e.Approve(ctx, c, args)
+	if !ok {
+		return templateAnswer{result: res}
+	}
+	v, err := apply()
+	if err != nil {
+		if st, code := apiCode(err); st == 422 && code == "repository_write_permission" {
+			r := engine.ErrorResult("The template could not be added: Arianet may not write to " + repo + " (GitHub: the user must accept " +
+				"the Arianet GitHub App's updated permission Contents: read and write). Nothing was connected. Call deploy_site again with " +
+				"git.template = \"skip\" to connect without it, or let the user add the files themselves.")
+			return templateAnswer{result: r}
+		}
+		return templateAnswer{result: failed(e, "deploy_site", err)}
+	}
+	return templateAnswer{applied: dig(v, "template")}
 }
 
 // gitAccount is the user's linked identity of provider in the project's
@@ -514,20 +609,49 @@ func deployFiles(ctx context.Context, e *engine.Engine, args map[string]any, pid
 	if max, ok := engine.AsInt(dig(v, "data.upload.max_files")); ok && max > 0 && count > max {
 		return engine.ErrorResult(fmt.Sprintf("The site has %d files, over the plan's %d.", count, max))
 	}
+	depPath := "/projects/" + pid + "/sites/" + site + "/deployments/" + dep
+	// Never leave an empty deployment behind (#1497: #24/#25 stayed
+	// "uploading" with 0 files while the assistant reported success).
+	abandon := func(why string) *engine.ToolResult {
+		_, _ = e.Direct(context.WithoutCancel(ctx), "baas", region, http.MethodDelete, depPath, nil, nil)
+		return engine.ErrorResult("NOT deployed: " + why + " Nothing changed on the site; do not tell the user it is deployed.")
+	}
 	if err := upload(ctx, upURL, firstStr(digStr(v, "data.upload.method"), http.MethodPut), dig(v, "data.upload.headers"), archive); err != nil {
-		return engine.ErrorResult("deploy_site: " + err.Error())
+		// The project's endpoint may be unreachable from here (the hosted
+		// server abroad): the same archive through the API instead.
+		if len(archive) > maxRelayArchive {
+			return abandon("the upload failed (" + err.Error() + ") and the site is too large to send through the API (" +
+				strconv.Itoa(len(archive)) + " bytes packed). Deploy it from Git instead.")
+		}
+		if _, aerr := e.Direct(ctx, "baas", region, http.MethodPut, depPath+"/archive", nil,
+			map[string]any{"archive_base64": base64.StdEncoding.EncodeToString(archive)}); aerr != nil {
+			return abandon("the upload failed (" + err.Error() + "; through the API: " + aerr.Error() + ").")
+		}
 	}
 	fin, err := e.Invoke(ctx, "baas_finalizeSiteDeployment", regionArgs(args, map[string]any{"id": pid, "site": site, "deployment": dep, "body": map[string]any{"promote": true}}), "")
 	if err != nil {
-		return failed(e, "deploy_site", err)
+		if st, code := apiCode(err); st == 409 && code == "deployment_held" {
+			return engine.ErrorResult("NOT live: the deployment is held for review by Arianet support (deployment_held); it goes live once " +
+				"released. Tell the user exactly this.")
+		}
+		res := failed(e, "deploy_site", err)
+		res.IsError = true
+		return res
+	}
+	if live, _ := dig(fin, "data.live").(bool); digStr(fin, "data.status") != "ready" || !live {
+		return engine.ErrorResult(fmt.Sprintf("NOT confirmed live: deployment %s is %q and not the live one. Check with deploy_status "+
+			"before telling the user anything.", dep, digStr(fin, "data.status")))
 	}
 	st, _ := e.Invoke(ctx, "baas_getSite", regionArgs(args, map[string]any{"id": pid, "site": site}), "")
-	_ = region
 	return engine.JSONResult(map[string]any{
 		"project_id": pid, "site": site, "url": dig(st, "data.url"), "deployment_id": dep, "files": count, "bytes": len(archive),
 		"deployment": dig(fin, "data"),
-	}, "Deployed and live. Roll back with rollback_site if needed.")
+	}, "Deployed and live (the deployment is ready and the site serves it). Roll back with rollback_site if needed.")
 }
+
+// maxRelayArchive bounds an archive sent through the API (base64 in JSON
+// over the region link, which carries 1 MiB).
+const maxRelayArchive = 700 << 10
 
 // packFiles turns {path: content} into a .tar.gz.
 func packFiles(files map[string]any) ([]byte, int, error) {
@@ -686,8 +810,16 @@ func statusNote(d any, pid, dep string) string {
 	switch st {
 	case "queued", "running", "building", "pending", "deploying":
 		return "Still running: ask again in a little while, or read the log with get_logs {project: " + pid + ", deployment: " + dep + "}."
-	case "failed", "error", "canceled":
+	case "failed", "error", "canceled", "superseded":
 		return "It did not finish: read why with get_logs {project: " + pid + ", deployment: " + dep + "}."
+	case "ready":
+		if w := list(map[string]any{"data": dig(d, "warnings")}); len(w) > 0 {
+			return "Ready WITH WARNINGS (tell the user; do not call it a successful site deploy): " + digStr(w[0], "message")
+		}
+		if digStr(d, "site") == "" {
+			return "Ready, but this deployment built no website (the connection has no site)."
+		}
+		return "Ready and live."
 	}
 	return ""
 }

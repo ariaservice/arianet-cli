@@ -228,11 +228,18 @@ func TestToolsListedWithAnnotationsAndApprovalID(t *testing.T) {
 		if tl.Name == "rollback_site" && tl.Annotations["destructiveHint"] != true {
 			t.Errorf("rollback_site must be destructive")
 		}
-		if tl.Name == "get_project_brief" && tl.Annotations["readOnlyHint"] != true {
-			t.Errorf("get_project_brief must be read-only")
+		switch tl.Name {
+		case "get_project_brief", "read_code", "list_versions", "get_version_diff", "export_code":
+			if tl.Annotations["readOnlyHint"] != true {
+				t.Errorf("%s must be read-only", tl.Name)
+			}
+		case "rollback_version":
+			if tl.Annotations["destructiveHint"] != true || tl.Annotations["readOnlyHint"] == true {
+				t.Errorf("rollback_version must be destructive")
+			}
 		}
 	}
-	for _, n := range []string{"get_project_brief", "create_baas_project", "run_baas_migrations", "deploy_site", "create_repository", "write_files", "deploy_status", "get_logs", "rollback_site", "create_server", "server_power", "run_command", "server_agent_status"} {
+	for _, n := range []string{"get_project_brief", "create_baas_project", "run_baas_migrations", "deploy_site", "create_repository", "write_files", "read_code", "list_versions", "get_version_diff", "rollback_version", "export_code", "deploy_status", "get_logs", "rollback_site", "create_server", "server_power", "run_command", "server_agent_status"} {
 		if !seen[n] {
 			t.Errorf("%s not served", n)
 		}
@@ -655,5 +662,145 @@ func TestDeployStatusOfAFailedBuildHasTheLog(t *testing.T) {
 	res := call(t, e, "deploy_status", map[string]any{"project": "7", "deployment": "5"})
 	if !strings.Contains(text(res), "missing script") || !strings.Contains(text(res), "do not tell the user") {
 		t.Fatalf("got %s", text(res))
+	}
+}
+
+// write_files works on a project without any connection (the backend makes
+// the Arianet repository), deletes in the same commit and answers the
+// version (#1508).
+func TestWriteFilesDeletesAndAnswersTheVersion(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("POST /baas/v1/projects/7/git/commits", 201, `{"data":{"commit":"0123456789abcdef","branch":"main","files":["index.html"],`+
+		`"version":{"sha":"0123456789abcdef","short_sha":"0123456"},"deployment":{"id":93}}}`)
+	args := map[string]any{"project": "7", "message": "tidy", "delete": []any{"old.html"}}
+	res := call(t, e, "write_files", args)
+	if tok, _ := structured(t, res)["confirm_token"].(string); tok != "" {
+		args["confirm_token"] = tok
+		res = call(t, e, "write_files", args)
+	}
+	body := api.bodies["POST /baas/v1/projects/7/git/commits"]
+	if res.IsError || !strings.Contains(body, `"delete":["old.html"]`) || !strings.Contains(body, `"files":{}`) {
+		t.Fatalf("got %s / body %s", text(res), body)
+	}
+	if !strings.Contains(text(res), "version 0123456") || !strings.Contains(text(res), "deployment: 93") {
+		t.Fatalf("no version or deployment: %s", text(res))
+	}
+	if r := call(t, e, "write_files", map[string]any{"project": "7"}); !r.IsError {
+		t.Fatal("nothing to write must be refused")
+	}
+}
+
+func TestWriteFilesRepoFullSaysNothingWasCommitted(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("POST /baas/v1/projects/7/git/commits", 413, `{"code":"code_repo_full","error":"the repository would be larger than the plan's 50 MB"}`)
+	res := call(t, e, "write_files", map[string]any{"project": "7", "files": map[string]any{"a.txt": "x"}})
+	if !res.IsError || !strings.Contains(text(res), "50 MB") || !strings.Contains(text(res), "Nothing was committed") {
+		t.Fatalf("got %s", text(res))
+	}
+}
+
+func TestListVersionsAndDiff(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/code/versions", 200, `{"data":[{"sha":"aaaa1111","short_sha":"aaaa111","message":"Add cart","live":true}],"next_before":"bbbb2222"}`)
+	res := call(t, e, "list_versions", map[string]any{"project": "7", "limit": 5, "before": "cccc3333"})
+	if res.IsError || !strings.Contains(text(res), "Add cart") || !strings.Contains(text(res), "bbbb2222") {
+		t.Fatalf("got %s", text(res))
+	}
+	if q := api.lastQuery("GET /baas/v1/projects/7/code/versions"); q != "before=cccc3333&limit=5" {
+		t.Fatalf("query %q", q)
+	}
+	if r := call(t, e, "list_versions", map[string]any{"project": "7", "before": "../x"}); !r.IsError {
+		t.Fatal("a bad sha must be refused")
+	}
+	api.on("GET /baas/v1/projects/7/code/diff", 200, `{"data":{"from":"bbbb2222","to":"aaaa1111","files":[{"path":"index.html","change":"modified","patch":"@@ -1 +1 @@\n-old\n+new"}],"truncated":false}}`)
+	res = call(t, e, "get_version_diff", map[string]any{"project": "7", "to": "aaaa1111"})
+	if res.IsError || !strings.Contains(text(res), "+new") || api.lastQuery("GET /baas/v1/projects/7/code/diff") != "to=aaaa1111" {
+		t.Fatalf("got %s", text(res))
+	}
+}
+
+// read_code reads a file, and a path that is no file as a directory.
+func TestReadCodeFileThenTree(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/code/file", 200, `{"data":{"path":"index.html","size":13,"binary":false,"content":"<h1>Shop</h1>"}}`)
+	res := call(t, e, "read_code", map[string]any{"project": "7", "path": "index.html"})
+	if res.IsError || !strings.Contains(text(res), "<h1>Shop</h1>") || api.lastQuery("GET /baas/v1/projects/7/code/file") != "path=index.html" {
+		t.Fatalf("got %s", text(res))
+	}
+	api.routes = map[string]route{}
+	api.on("GET /baas/v1/projects/7/code/tree", 200, `{"data":{"ref":"aaaa1111","entries":[{"path":"arianet/functions/hello/index.ts","size":120}]}}`)
+	res = call(t, e, "read_code", map[string]any{"project": "7", "path": "arianet/functions", "ref": "main"})
+	if res.IsError || !strings.Contains(text(res), "hello/index.ts") {
+		t.Fatalf("got %s", text(res))
+	}
+	if q := api.lastQuery("GET /baas/v1/projects/7/code/tree"); q != "path=arianet%2Ffunctions&ref=main" {
+		t.Fatalf("tree query %q", q)
+	}
+}
+
+func TestExportCodeGivesTheLink(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("POST /baas/v1/projects/7/code/export", 200, `{"data":{"url":"https://abc.baas.example.test/sites/v1/download/x.zip","filename":"shop.zip","bytes":2048,"expires_at":"2026-12-01T12:00:00Z"}}`)
+	res := call(t, e, "export_code", map[string]any{"project": "7"})
+	if res.IsError || !strings.Contains(text(res), "download/x.zip") {
+		t.Fatalf("got %s", text(res))
+	}
+	api.on("POST /baas/v1/projects/7/code/export", 403, `{"code":"code_export_not_in_plan","error":"no"}`)
+	if res := call(t, e, "export_code", map[string]any{"project": "7"}); !res.IsError || !strings.Contains(text(res), "plan") {
+		t.Fatalf("got %s", text(res))
+	}
+}
+
+// rollback_version asks first, then restores the version as a new commit.
+func TestRollbackVersionConfirmsThenRestores(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/code/versions/bbbb2222", 200, `{"data":{"sha":"bbbb2222","short_sha":"bbbb222","message":"Add cart","created_at":"2026-12-01T10:00:00Z","live":false}}`)
+	args := map[string]any{"project": "7", "version": "bbbb2222"}
+	first := call(t, e, "rollback_version", args)
+	tok, _ := structured(t, first)["confirm_token"].(string)
+	if tok == "" || api.called("POST /baas/v1/projects/7/code/versions/bbbb2222/restore") || !strings.Contains(text(first), "Add cart") {
+		t.Fatalf("expected a confirmation first: %s", text(first))
+	}
+	api.on("POST /baas/v1/projects/7/code/versions/bbbb2222/restore", 201, `{"data":{"version":{"sha":"dddd4444","short_sha":"dddd444","restored_from":"bbbb2222"},"deployment":{"id":95}}}`)
+	done := call(t, e, "rollback_version", map[string]any{"project": "7", "version": "bbbb2222", "confirm_token": tok})
+	if done.IsError || !strings.Contains(text(done), "dddd444") || !strings.Contains(text(done), "deployment: 95") {
+		t.Fatalf("got %s", text(done))
+	}
+}
+
+func TestRollbackVersionRefusedWhenCodeIsOnGitHub(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/code/versions/bbbb2222", 200, `{"data":{"sha":"bbbb2222","short_sha":"bbbb222","live":false}}`)
+	api.on("POST /baas/v1/projects/7/code/versions/bbbb2222/restore", 409, `{"code":"code_not_arianet","error":"no"}`)
+	first := call(t, e, "rollback_version", map[string]any{"project": "7", "version": "bbbb2222"})
+	tok, _ := structured(t, first)["confirm_token"].(string)
+	done := call(t, e, "rollback_version", map[string]any{"project": "7", "version": "bbbb2222", "confirm_token": tok})
+	if !done.IsError || !strings.Contains(text(done), "GitHub/GitLab") {
+		t.Fatalf("got %s", text(done))
+	}
+}
+
+// A project whose code is in its Arianet repository moves it, with its
+// history, to the new GitHub repository instead of starting over (#1508).
+func TestCreateRepositoryMovesTheArianetCode(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/git/providers", 200, `{"providers":[{"provider":"github","oauth":true}]}`)
+	api.on("GET /baas/v1/projects/7/git/accounts", 200, `{"accounts":[{"id":17,"provider":"github","status":"active"}]}`)
+	api.on("GET /baas/v1/projects/7/code", 200, `{"data":{"source":"arianet","repository":{"branch":"main","head":"aaaa1111","versions":4}}}`)
+	args := map[string]any{"project": "7", "name": "my-shop"}
+	first := call(t, e, "create_repository", args)
+	tok, _ := structured(t, first)["confirm_token"].(string)
+	if tok == "" || !strings.Contains(text(first), "push the code") {
+		t.Fatalf("expected a question about moving the code: %s", text(first))
+	}
+	api.on("POST /baas/v1/projects/7/code/github", 200, `{"data":{"repo":"octo/my-shop","web_url":"https://github.com/octo/my-shop","pushed":4,"connection":{"provider":"github"}}}`)
+	args["confirm_token"] = tok
+	done := call(t, e, "create_repository", args)
+	body := api.bodies["POST /baas/v1/projects/7/code/github"]
+	if done.IsError || !strings.Contains(body, `"git_account_id":17`) || !strings.Contains(body, `"create":true`) || !strings.Contains(text(done), "octo/my-shop") {
+		t.Fatalf("got %s / %s", text(done), body)
+	}
+	if api.called("POST /baas/v1/projects/7/git/accounts/17/repositories") {
+		t.Fatal("the template repository must not be made when the code moves")
 	}
 }

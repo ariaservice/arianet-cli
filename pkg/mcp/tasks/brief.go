@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"context"
+	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -76,8 +77,9 @@ Before writing code for a project, call get_project_brief {project}: it answers 
 - Single-page apps: keep client-side routing working (the site's spa_fallback).
 
 ## Deploy
-- Preferred: Git. A user who asks for a new GitHub/GitLab repository: create_repository makes one in their account (template, connected, deployed; if their account is not linked it answers a one-click link_url to show, then call it again — never ask them to create a repository by hand); write the app with write_files (one commit each, each deploys). Connect an existing repository once (deploy_site with git {repo, branch}); after that every push to the production branch deploys (migrations, functions, config.toml, then the site), other branches make previews. When the user works in a repository, commit and push instead of uploading files.
-- Without a repository: deploy_site with files {path: content} (up to 10 MB) uploads a built site directly.
+- Default: the Arianet repository. Every project has a built-in Git repository hosted by Arianet in its region: nothing to create or connect, no GitHub account needed. Write the app with write_files (one commit = one version, each deploys: migrations, functions, config.toml, then the site); read existing code with read_code; list_versions, get_version_diff and rollback_version (an earlier version back, after the user's yes) manage versions; export_code gives a zip download link.
+- Optional, when the user asks for it or clearly works with Git: GitHub/GitLab. create_repository moves the code (with its history) to a new repository in the user's account (if their account is not linked it answers a one-click link_url to show, then call it again; never ask them to create a repository by hand); deploy_site with git {repo, branch} connects an existing one. After that every push to the production branch deploys, other branches make previews; when the user works in a repository, commit and push.
+- Without any code: deploy_site with files {path: content} (up to 10 MB) uploads an already built site directly.
 - Follow a deployment with deploy_status and get_logs; undo a bad release with rollback_site.
 - Database changes go in arianet/migrations; try them with run_baas_migrations (dry_run is the default) before applying.
 
@@ -101,7 +103,7 @@ func projectBrief(e *engine.Engine) *engine.Tool {
 		Name:  "get_project_brief",
 		Title: "Brief of a BaaS project for building on it",
 		Description: "Everything needed to write code for an Arianet BaaS project, before writing it: its endpoint and region, what is enabled " +
-			"(auth providers, storage buckets, edge functions, realtime), the connected Git repository and branch, the expected repository " +
+			"(auth providers, storage buckets, edge functions, realtime), where its code lives (the built-in Arianet repository, or a connected GitHub/GitLab one), the expected repository " +
 			"layout and the keys of arianet/config.toml, and where the docs are. Never returns secrets.",
 		Schema:  schema(map[string]any{"project": projectProp, "region": regionProp}, "project"),
 		Class:   catalog.ClassRead,
@@ -153,6 +155,19 @@ func projectBrief(e *engine.Engine) *engine.Tool {
 			fetch("storage_buckets", "baas_listBuckets", namesOf("name", "public"))
 			fetch("functions", "baas_listFunctions", namesOf("name", "status", "verify_jwt"))
 			fetch("realtime", "baas_getProjectRealtime", func(v any) any { return dig(v, "data") })
+			var code any
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				v, err := e.Direct(ctx, "baas", str(args, "region"), http.MethodGet, "/projects/"+pid+"/code", nil, nil)
+				if err != nil {
+					return // an older API without the Arianet repository
+				}
+				d, _ := dig(v, "data").(map[string]any)
+				mu.Lock()
+				defer mu.Unlock()
+				code = map[string]any{"source": d["source"], "repository": d["repository"], "limits": d["limits"]}
+			}()
 			var git any
 			wg.Add(1)
 			go func() {
@@ -183,10 +198,17 @@ func projectBrief(e *engine.Engine) *engine.Tool {
 			out["recipe"] = BuildRecipe
 			out["links"] = map[string]any{"docs_index_for_ai": DocsLLMs, "docs_full_reference": DocsLLMsFull, "build_with_ai": DocsBuildWithAI,
 				"starter_repository": StarterRepo, "agents_md": StarterAgents, "panel": projectLink(pid)}
-			note := "Deploy model: push to the connected production branch to deploy (deploy_site git connects a repository once); without a repository use deploy_site files."
-			if git == nil {
-				note = "No repository is connected: connect the user's with deploy_site {git: {repo}}, or, when they ask for a new GitHub/GitLab " +
-					"repository, create one with create_repository {project, name} (see recipe); a plain built site can also go up with deploy_site {files}."
+			note := "Code: the project's built-in Arianet repository. Write with write_files {project: " + pid + "} (each commit is a version " +
+				"and deploys); read code with read_code, versions with list_versions / rollback_version. No GitHub needed."
+			if code != nil {
+				out["code"] = code
+			}
+			switch src := digStr(code, "source"); {
+			case src == "github" || src == "gitlab":
+				note = "Code: the connected " + src + " repository " + digStr(git, "repo") + ": a push to its production branch deploys; " +
+					"write_files commits there too."
+			case src == "" && git != nil && digStr(git, "provider") != "arianet" && digStr(git, "provider") != "":
+				note = "Code: the connected repository " + digStr(git, "repo") + ": a push to its production branch deploys; write_files commits there too."
 			}
 			return engine.JSONResult(out, note)
 		},

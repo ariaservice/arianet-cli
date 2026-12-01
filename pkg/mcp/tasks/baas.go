@@ -124,7 +124,7 @@ func createBaaSProject(e *engine.Engine) *engine.Tool {
 			} else {
 				note = "The project is still being provisioned; check it with baas_getProject or deploy_status. " + note
 			}
-			out["next"] = "Call get_project_brief {project: " + pid + "} before writing code; deploy with deploy_site."
+			out["next"] = "Call get_project_brief {project: " + pid + "} before writing code; write the app with write_files (it deploys)."
 			return engine.JSONResult(out, note)
 		},
 	}
@@ -280,7 +280,8 @@ func deploySite(e *engine.Engine) *engine.Tool {
 		Name:  "deploy_site",
 		Title: "Deploy a site to a BaaS project",
 		Description: "Deploy a website (and, from Git, the backend: migrations, functions, config.toml) to an Arianet BaaS project. " +
-			"git {repo: \"owner/name\", branch}: connects the repository once (GitHub needs the Arianet GitHub App installed by the user; the " +
+			"To build an app, use write_files instead: every project has a built-in Arianet repository and each write deploys. " +
+			"Optional, when the user asks for GitHub/GitLab: git {repo: \"owner/name\", branch}: connects the repository once (GitHub needs the Arianet GitHub App installed by the user; the " +
 			"answer gives the link when it is missing) and deploys the branch; afterwards every push deploys by itself. Prefer git when the user " +
 			"works in a repository; when the repository is empty or lacks the Arianet layout the user is asked to add the template (the " +
 			"answer lists its paths: follow that layout). files {path: content}: uploads built files (text, or {\"base64\": \"...\"} for " +

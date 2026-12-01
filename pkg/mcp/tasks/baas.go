@@ -503,13 +503,13 @@ func askTemplate(ctx context.Context, e *engine.Engine, args map[string]any, rep
 // account, or the answer telling them to link one.
 func gitAccount(ctx context.Context, e *engine.Engine, args map[string]any, pid, provider string) (string, string, *engine.ToolResult) {
 	region := str(args, "region")
-	gitLink := projectLink(pid) + "/git"
-	installURL := ""
+	installURL, linkURL := "", ""
 	if pv, err := e.Direct(ctx, "baas", region, http.MethodGet, "/projects/"+pid+"/git/providers", nil, nil); err == nil {
 		for _, p := range list(map[string]any{"data": dig(pv, "providers")}) {
 			m, _ := p.(map[string]any)
 			if m["provider"] == provider {
 				installURL, _ = m["install_url"].(string)
+				linkURL, _ = m["link_url"].(string)
 			}
 		}
 	}
@@ -517,21 +517,51 @@ func gitAccount(ctx context.Context, e *engine.Engine, args map[string]any, pid,
 	if err != nil {
 		return "", installURL, failed(e, "deploy_site", err)
 	}
+	stale := false
 	for _, a := range list(map[string]any{"data": dig(v, "accounts")}) {
 		m, _ := a.(map[string]any)
-		if m["provider"] == provider && m["status"] != "needs_reauth" {
-			return digStr(m, "id"), installURL, nil
+		if m["provider"] != provider {
+			continue
 		}
+		if m["status"] == "needs_reauth" {
+			stale = true
+			continue
+		}
+		return digStr(m, "id"), installURL, nil
 	}
-	msg := "The user has not linked a " + provider + " account to Arianet yet. Ask them to open " + gitLink +
-		" and connect " + provider
-	if provider == "github" && installURL != "" {
-		msg += " (install the Arianet GitHub App on the repository: " + installURL + ")"
+	return "", installURL, linkRequired(pid, provider, linkURL, installURL, stale)
+}
+
+// gitLinkURL is the panel page that links the user's git host identity in
+// one click (#1507): the region's link_url when it gives one.
+func gitLinkURL(pid, provider, given string) string {
+	if given != "" {
+		return given
 	}
-	msg += ", then call deploy_site again with the same git arguments."
+	return projectLink(pid) + "/git?link=" + url.QueryEscape(provider)
+}
+
+// linkRequired is the answer when the user's Arianet account is not linked
+// to their git host (#1507): one link to show, then the same call again.
+// Never a repository made by hand.
+func linkRequired(pid, provider, linkURL, installURL string, reauth bool) *engine.ToolResult {
+	name := map[string]string{"github": "GitHub", "gitlab": "GitLab"}[provider]
+	if name == "" {
+		name = provider
+	}
+	link := gitLinkURL(pid, provider, linkURL)
+	why := "is not linked to " + name + " yet"
+	if reauth {
+		why = "must approve its " + name + " link again"
+	}
+	msg := "ACTION REQUIRED, show this to the user: their Arianet account " + why + ". Give them this link as a clickable link: " + link +
+		" . It opens their Arianet panel; they click «اتصال با " + name + "», approve Arianet on " + name +
+		" and come back (one click, nothing else to do). Ask them to tell you when done, then call this tool again with the same arguments. " +
+		"Do not ask the user to create a repository or copy anything by hand."
 	res := engine.TextResult(msg)
-	res.StructuredContent = map[string]any{"action_required": "link_git_account", "panel_url": gitLink, "install_url": installURL}
-	return "", installURL, res
+	res.StructuredContent = map[string]any{"action_required": "link_git_account", "provider": provider, "link_url": link,
+		"panel_url": projectLink(pid) + "/git", "install_url": installURL, "retry": "call the same tool again after the user approved"}
+	return res
 }
 
 func siteNameFrom(s string) string {

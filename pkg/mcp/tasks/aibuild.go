@@ -2,6 +2,8 @@ package tasks
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -21,9 +23,12 @@ import (
 const BuildRecipe = `## Recipe: "build me an app/shop and publish it on Arianet"
 1. Project: baas_listProjects; create one with create_baas_project when the user has none (it costs money on paid plans: the user confirms).
 2. Repository: get_project_brief {project}. No repository connected:
-   - the user has a repository: deploy_site {project, git: {repo}} (it offers the Arianet template when the layout is missing);
-   - the user has none or does not know Git: create_repository {project, name} makes a private one in their GitHub (or GitLab) account
-     after their yes, with the template, connected and deployed. If their git account is not linked yet the answer gives the panel link.
+   - the user wants their own GitHub/GitLab repository connected: deploy_site {project, git: {repo}} (it offers the Arianet template
+     when the layout is missing);
+   - only when the user asks for a new GitHub (or GitLab) repository: create_repository {project, name} makes a private one in their
+     account after their yes, with the template, connected and deployed. If their account is not linked yet the answer has a one-click
+     link_url: show it to the user, wait for them to approve, then call create_repository again. Never ask the user to create a
+     repository by hand.
 3. Write the app: write_files {project, message, files: {path: content}} (one commit, up to 200 files / 900 KB; split bigger apps
    into several commits). Follow the layout: the site at the repository root (index.html and its assets, or a package.json app with a
    build script), SQL in arianet/migrations/<timestamp>_<name>.sql, functions in arianet/functions/<name>/index.ts, settings in
@@ -42,10 +47,12 @@ func createRepository(e *engine.Engine) *engine.Tool {
 	return &engine.Tool{
 		Name:  "create_repository",
 		Title: "Create a Git repository for a BaaS project",
-		Description: "For a user who has no repository (or does not know Git): creates a new private repository in the user's own GitHub " +
-			"(or GitLab) account through their linked Arianet authorization, adds the Arianet template (arianet/config.toml, migrations, " +
-			"functions/hello, README, index.html) as its first commit, connects it to the project with a site and starts the first deploy. " +
-			"Asks the user first. Then write the app with write_files.",
+		Description: "Only when the user wants their app in their own GitHub (or GitLab) account: creates a new private repository there " +
+			"through their linked Arianet authorization, adds the Arianet template (arianet/config.toml, migrations, functions/hello, README, " +
+			"index.html) as its first commit, connects it to the project with a site and starts the first deploy. Asks the user first. " +
+			"Call it even when no GitHub account is linked yet: it then answers action_required with a one-click link_url; show that link " +
+			"to the user, wait until they approved, and call it again. Never ask the user to create a repository by hand. Then write the " +
+			"app with write_files.",
 		Schema: schema(map[string]any{
 			"project":  projectProp,
 			"name":     map[string]any{"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$", "description": "Repository name, e.g. my-shop."},
@@ -84,12 +91,29 @@ func createRepository(e *engine.Engine) *engine.Tool {
 			v, err := e.Direct(ctx, "baas", str(args, "region"), http.MethodPost, "/projects/"+pid+"/git/accounts/"+acct+"/repositories", nil,
 				map[string]any{"name": name, "private": private})
 			if err != nil {
-				if _, code := apiCode(err); code == "repository_create_permission" {
-					return engine.ErrorResult("Arianet may not create a repository in the user's " + provider + " account. Tell the user, step by step: " +
-						"1) on " + provider + " create a new empty repository named " + name + " (GitHub: + > New repository, no README; GitLab: " +
-						"New project > Create blank project, without a README); 2) GitHub: give the Arianet app access to it (the panel's Git page has " +
-						"the link: " + projectLink(pid) + "/git); 3) then call deploy_site {project: " + pid + ", git: {repo: \"<owner>/" + name +
-						"\"}}: it adds the template after their yes.")
+				var api *engine.APIError
+				if errors.As(err, &api) {
+					var body map[string]any
+					_ = json.Unmarshal(api.Body, &body)
+					link, _ := body["link_url"].(string)
+					install, _ := body["install_url"].(string)
+					switch strings.ToLower(api.Code) {
+					case "git_account_required", "git_reauth_required":
+						return linkRequired(pid, provider, link, install, true)
+					case "repository_create_permission":
+						if provider == "github" {
+							res := engine.TextResult("ACTION REQUIRED, show this to the user: Arianet is not installed on their GitHub account yet, so it " +
+								"cannot create the repository. Give them this link as a clickable link: " + gitLinkURL(pid, provider, link) +
+								" ; there they click «نصب Arianet روی GitHub», pick their account (All repositories, or this new one later), click " +
+								"Install and come back. Then call create_repository again with the same arguments. Do not ask them to create the " +
+								"repository by hand.")
+							res.StructuredContent = map[string]any{"action_required": "install_github_app", "link_url": gitLinkURL(pid, provider, link),
+								"install_url": install}
+							return res
+						}
+						return engine.ErrorResult("GitLab refused creating a project in the user's account (their account may not create projects). " +
+							"Tell the user; they can ask their GitLab admin, or connect an existing project with deploy_site {git: {repo}}.")
+					}
 				}
 				return failed(e, "create_repository", err)
 			}

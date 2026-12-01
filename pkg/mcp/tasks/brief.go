@@ -76,7 +76,7 @@ Before writing code for a project, call get_project_brief {project}: it answers 
 - Single-page apps: keep client-side routing working (the site's spa_fallback).
 
 ## Deploy
-- Preferred: Git. A user without a repository: create_repository makes one (template, connected, deployed); write the app with write_files (one commit each, each deploys). Connect an existing repository once (deploy_site with git {repo, branch}); after that every push to the production branch deploys (migrations, functions, config.toml, then the site), other branches make previews. When the user works in a repository, commit and push instead of uploading files.
+- Preferred: Git. A user who asks for a new GitHub/GitLab repository: create_repository makes one in their account (template, connected, deployed; if their account is not linked it answers a one-click link_url to show, then call it again — never ask them to create a repository by hand); write the app with write_files (one commit each, each deploys). Connect an existing repository once (deploy_site with git {repo, branch}); after that every push to the production branch deploys (migrations, functions, config.toml, then the site), other branches make previews. When the user works in a repository, commit and push instead of uploading files.
 - Without a repository: deploy_site with files {path: content} (up to 10 MB) uploads a built site directly.
 - Follow a deployment with deploy_status and get_logs; undo a bad release with rollback_site.
 - Database changes go in arianet/migrations; try them with run_baas_migrations (dry_run is the default) before applying.
@@ -185,8 +185,8 @@ func projectBrief(e *engine.Engine) *engine.Tool {
 				"starter_repository": StarterRepo, "agents_md": StarterAgents, "panel": projectLink(pid)}
 			note := "Deploy model: push to the connected production branch to deploy (deploy_site git connects a repository once); without a repository use deploy_site files."
 			if git == nil {
-				note = "No repository is connected: connect the user's with deploy_site {git: {repo}}, or create one with create_repository " +
-					"{project, name} when they have none (see recipe); a plain built site can also go up with deploy_site {files}."
+				note = "No repository is connected: connect the user's with deploy_site {git: {repo}}, or, when they ask for a new GitHub/GitLab " +
+					"repository, create one with create_repository {project, name} (see recipe); a plain built site can also go up with deploy_site {files}."
 			}
 			return engine.JSONResult(out, note)
 		},

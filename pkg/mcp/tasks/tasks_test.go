@@ -413,7 +413,13 @@ func TestDeploySiteFromGitAsksToLinkTheAccount(t *testing.T) {
 	api.on("GET /baas/v1/projects/7/git/providers", 200, `{"providers":[{"provider":"github","oauth":true,"install_url":"https://github.com/apps/arianet/installations/new"}]}`)
 	api.on("GET /baas/v1/projects/7/git/accounts", 200, `{"accounts":[]}`)
 	res := call(t, e, "deploy_site", map[string]any{"project": "7", "git": map[string]any{"repo": "octo/shop", "branch": "main"}})
-	if res.IsError || !strings.Contains(text(res), "https://github.com/apps/arianet/installations/new") || !strings.Contains(text(res), "/baas/projects/7/git") {
+	if res.IsError || !strings.Contains(text(res), "/baas/projects/7/git?link=github") || strings.Contains(text(res), "New repository") {
+		t.Fatalf("got %s", text(res))
+	}
+	// The region's own one-click link wins (#1507).
+	api.on("GET /baas/v1/projects/7/git/providers", 200, `{"providers":[{"provider":"github","oauth":true,"link_url":"https://panel.example/baas/projects/7/git?link=github"}]}`)
+	res = call(t, e, "deploy_site", map[string]any{"project": "7", "git": map[string]any{"repo": "octo/shop", "branch": "main"}})
+	if !strings.Contains(text(res), "https://panel.example/baas/projects/7/git?link=github") {
 		t.Fatalf("got %s", text(res))
 	}
 
@@ -596,6 +602,32 @@ func TestCreateRepositoryAsksThenCreates(t *testing.T) {
 	done := call(t, e, "create_repository", args)
 	if done.IsError || !strings.Contains(text(done), "deployment: 91") || !strings.Contains(api.bodies["POST /baas/v1/projects/7/git/accounts/17/repositories"], `"private":true`) {
 		t.Fatalf("got %s", text(done))
+	}
+}
+
+// No linked GitHub account (#1507): create_repository answers the one-click
+// link to show (before asking anything), and a GitHub that refuses the
+// creation answers the app's install step, never "create it by hand".
+func TestCreateRepositoryWithoutALinkedAccountGivesTheLink(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/git/providers", 200, `{"providers":[{"provider":"github","oauth":true,"link_url":"https://panel.example/baas/projects/7/git?link=github"}]}`)
+	api.on("GET /baas/v1/projects/7/git/accounts", 200, `{"accounts":[]}`)
+	args := map[string]any{"project": "7", "name": "my-shop"}
+	res := call(t, e, "create_repository", args)
+	st := structured(t, res)
+	if res.IsError || st["action_required"] != "link_git_account" || st["link_url"] != "https://panel.example/baas/projects/7/git?link=github" ||
+		st["confirm_token"] != nil || strings.Contains(text(res), "New repository") {
+		t.Fatalf("got %s %v", text(res), st)
+	}
+
+	api.on("GET /baas/v1/projects/7/git/accounts", 200, `{"accounts":[{"id":17,"provider":"github","status":"active"}]}`)
+	first := call(t, e, "create_repository", args)
+	args["confirm_token"], _ = structured(t, first)["confirm_token"].(string)
+	api.on("POST /baas/v1/projects/7/git/accounts/17/repositories", 422, `{"code":"repository_create_permission","error":"no","install_url":"https://github.com/apps/ariaservice/installations/new","link_url":"https://panel.example/baas/projects/7/git?link=github"}`)
+	res = call(t, e, "create_repository", args)
+	if st := structured(t, res); st["action_required"] != "install_github_app" || !strings.Contains(text(res), "https://panel.example/baas/projects/7/git?link=github") ||
+		strings.Contains(text(res), "New repository") {
+		t.Fatalf("got %s", text(res))
 	}
 }
 

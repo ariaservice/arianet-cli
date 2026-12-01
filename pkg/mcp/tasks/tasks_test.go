@@ -232,7 +232,7 @@ func TestToolsListedWithAnnotationsAndApprovalID(t *testing.T) {
 			t.Errorf("get_project_brief must be read-only")
 		}
 	}
-	for _, n := range []string{"get_project_brief", "create_baas_project", "run_baas_migrations", "deploy_site", "deploy_status", "get_logs", "rollback_site", "create_server", "server_power", "run_command", "server_agent_status"} {
+	for _, n := range []string{"get_project_brief", "create_baas_project", "run_baas_migrations", "deploy_site", "create_repository", "write_files", "deploy_status", "get_logs", "rollback_site", "create_server", "server_power", "run_command", "server_agent_status"} {
 		if !seen[n] {
 			t.Errorf("%s not served", n)
 		}
@@ -576,5 +576,52 @@ func TestDeploySiteFromGitOffersTheTemplate(t *testing.T) {
 	}
 	if !strings.Contains(api.bodies["PUT /baas/v1/projects/7/git"], `"output_dir":"."`) {
 		t.Fatalf("connect body %s", api.bodies["PUT /baas/v1/projects/7/git"])
+	}
+}
+
+// A user without a repository (#1497): asked first, then the repository is
+// made, templated, connected and deployed.
+func TestCreateRepositoryAsksThenCreates(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/git/providers", 200, `{"providers":[{"provider":"github","oauth":true}]}`)
+	api.on("GET /baas/v1/projects/7/git/accounts", 200, `{"accounts":[{"id":17,"provider":"github","status":"active"}]}`)
+	args := map[string]any{"project": "7", "name": "my-shop"}
+	first := call(t, e, "create_repository", args)
+	tok, _ := structured(t, first)["confirm_token"].(string)
+	if tok == "" || api.called("POST /baas/v1/projects/7/git/accounts/17/repositories") {
+		t.Fatalf("expected a question first: %s", text(first))
+	}
+	api.on("POST /baas/v1/projects/7/git/accounts/17/repositories", 201, `{"data":{"repo":"octo/my-shop","web_url":"https://github.com/octo/my-shop","template":{"add":["index.html"]},"deployment":{"id":91,"status":"queued"}}}`)
+	args["confirm_token"] = tok
+	done := call(t, e, "create_repository", args)
+	if done.IsError || !strings.Contains(text(done), "deployment: 91") || !strings.Contains(api.bodies["POST /baas/v1/projects/7/git/accounts/17/repositories"], `"private":true`) {
+		t.Fatalf("got %s", text(done))
+	}
+}
+
+// write_files commits and points at the deployment; a refused write says
+// nothing was committed.
+func TestWriteFilesCommitsAndDeploys(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("POST /baas/v1/projects/7/git/commits", 201, `{"data":{"commit":"abc","branch":"main","files":["index.html"],"deployment":{"id":92}}}`)
+	args := map[string]any{"project": "7", "message": "shop", "files": map[string]any{"index.html": "<h1>Shop</h1>"}}
+	res := call(t, e, "write_files", args)
+	if tok, _ := structured(t, res)["confirm_token"].(string); tok != "" {
+		args["confirm_token"] = tok
+		res = call(t, e, "write_files", args)
+	}
+	if res.IsError || !strings.Contains(text(res), "deployment: 92") || !strings.Contains(api.bodies["POST /baas/v1/projects/7/git/commits"], "Shop") {
+		t.Fatalf("got %s", text(res))
+	}
+}
+
+// A failed deployment answers its step and the end of its log.
+func TestDeployStatusOfAFailedBuildHasTheLog(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/git/deployments/5", 200, `{"data":{"id":5,"status":"failed","stage":"build","error_code":"build_failed","site":"shop"}}`)
+	api.on("GET /baas/v1/projects/7/git/deployments/5/logs", 200, `{"data":{"text":"npm ERR! missing script: build\n","next_offset":30,"done":true}}`)
+	res := call(t, e, "deploy_status", map[string]any{"project": "7", "deployment": "5"})
+	if !strings.Contains(text(res), "missing script") || !strings.Contains(text(res), "do not tell the user") {
+		t.Fatalf("got %s", text(res))
 	}
 }

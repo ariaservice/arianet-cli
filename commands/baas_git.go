@@ -254,7 +254,10 @@ The repository token:
 Give it with --token-file <file> or --token-file - (stdin); on a terminal without either you are
 asked for it. --token <value> works too but stays in your shell's history.
 
-Without --site no site is built (the backend only: migrations, config, functions).
+Without --site, a repository that is empty or has web content (index.html, package.json, public/,
+dist/) gets the project's only site, else one named after the repository; --no-site builds none
+(the backend only: migrations, config, functions). index.html without package.json is a static
+site: its output directory is the root (--output-dir .).
 Deploys act with your permissions on the project at the time you connect.
 Needs the baas:git:manage scope.`,
 		Example: `  arianet baas git connect --provider github --repo acme/shop --token-file ~/.secrets/shop-token --site shop
@@ -465,6 +468,12 @@ type gitDeploymentState struct {
 	Preview   *string `json:"preview_url"`
 	ErrorCode *string `json:"error_code"`
 	Error     *string `json:"error"`
+	// Warnings: what a ready deployment did not do (no_site: no site was
+	// built), never a plain success (#1497).
+	Warnings []struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	} `json:"warnings"`
 }
 
 func gitFinished(status string) bool {
@@ -545,6 +554,13 @@ func followGitDeployment(cc *api.CloudClient, id, dep string) error {
 	switch d.Status {
 	case "ready":
 		msg := fmt.Sprintf("Deployment #%d (%s of %s) is ready.", d.ID, d.Kind, d.Branch)
+		if len(d.Warnings) > 0 {
+			printer.Warn(msg + " With a warning:")
+			for _, w := range d.Warnings {
+				printer.Warn(printer.CleanLine(w.Message))
+			}
+			return nil
+		}
 		printer.Success(msg)
 		if d.Preview != nil && *d.Preview != "" {
 			fmt.Println(printer.CleanLine(*d.Preview))
@@ -776,6 +792,93 @@ func (p *product) baasGitPreviewsCmd() *cobra.Command {
 	return list
 }
 
+func (p *product) baasGitTemplateCmd() *cobra.Command {
+	var apply, yes bool
+	cmd := &cobra.Command{
+		Use:   "template [project-id] [--apply]",
+		Short: "Show (or add with --apply) the Arianet template files the connected repository lacks",
+		Long: `The Arianet template is the layout a deploy reads: arianet/README.md, arianet/config.toml, an example
+migration in arianet/migrations/, arianet/functions/hello/index.ts, and index.html when the app has no
+site. Without --apply this lists what it would add. --apply commits the missing files straight onto
+the production branch in one commit (that push deploys); files that exist are never touched. It needs
+write access to the repository (GitHub: the Arianet app's Contents read and write). Needs the
+baas:git:manage scope (--apply).`,
+		Example: "  arianet baas git template\n  arianet baas git template 12 --apply --yes",
+		Args:    projectArgsRange(0, 0),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			args, err := withProject(args, 0, 0)
+			if err != nil {
+				return err
+			}
+			cc := p.client()
+			if cc == nil {
+				return nil
+			}
+			var out struct {
+				Template struct {
+					Needed bool     `json:"needed"`
+					Branch string   `json:"branch"`
+					Add    []string `json:"add"`
+					Keep   []string `json:"keep"`
+					Commit *string  `json:"commit"`
+				} `json:"template"`
+			}
+			var raw json.RawMessage
+			if err := cc.Get(gitPath(args[0])+"/template", nil, &raw); err != nil {
+				handleAPIError(err)
+				return nil
+			}
+			_ = json.Unmarshal(raw, &out)
+			t := out.Template
+			if !apply {
+				if jsonMode() {
+					printRawJSON(raw)
+					return nil
+				}
+				if len(t.Add) == 0 {
+					printer.Success("The repository has every template file.")
+					return nil
+				}
+				fmt.Printf("The template would add to %s:\n", t.Branch)
+				for _, f := range t.Add {
+					fmt.Println("  " + f)
+				}
+				if len(t.Keep) > 0 {
+					fmt.Println("Kept as they are: " + strings.Join(t.Keep, ", "))
+				}
+				printer.Info("Add them: arianet baas git template " + args[0] + " --apply")
+				return nil
+			}
+			if len(t.Add) == 0 {
+				printer.Success("Nothing to add: the repository has every template file.")
+				return nil
+			}
+			if !yes && !confirm(fmt.Sprintf("Commit %d file(s) (%s) onto %s of the connected repository?", len(t.Add), strings.Join(t.Add, ", "), t.Branch)) {
+				printer.Info("Cancelled.")
+				return nil
+			}
+			if err := cc.Post(gitPath(args[0])+"/template", map[string]any{}, &raw); err != nil {
+				handleAPIError(err)
+				return nil
+			}
+			if jsonMode() {
+				printRawJSON(raw)
+				return nil
+			}
+			_ = json.Unmarshal(raw, &out)
+			commit := ""
+			if out.Template.Commit != nil {
+				commit = " (commit " + printer.CleanLine(*out.Template.Commit) + ")"
+			}
+			printer.Success(fmt.Sprintf("Added %d file(s) to %s%s: %s", len(out.Template.Add), out.Template.Branch, commit, strings.Join(out.Template.Add, ", ")))
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&apply, "apply", false, "commit the missing files onto the production branch")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
+	return cmd
+}
+
 func (p *product) baasGitCmd() *cobra.Command {
 	cmd := subgroup("git", "Deploy from a GitHub or GitLab repository: connect, deployments, logs, previews, promote", nil,
 		p.baasGitConnectCmd(),
@@ -783,6 +886,7 @@ func (p *product) baasGitCmd() *cobra.Command {
 			method: http.MethodGet, path: "/projects/{0}/git", nargs: 1, render: renderGitStatus,
 			example: "  arianet baas git status\n  arianet baas git status 12 -o json"}),
 		p.baasGitUpdateCmd(),
+		p.baasGitTemplateCmd(),
 		p.command(endpoint{use: "disconnect <project-id>", short: "Disconnect the repository: its webhook is removed, queued deployments canceled, previews removed",
 			method: http.MethodDelete, path: "/projects/{0}/git", nargs: 1,
 			confirm: "Disconnect the repository of project #{0}? Its webhook is removed, queued deployments are canceled and its previews removed (the history stays).",

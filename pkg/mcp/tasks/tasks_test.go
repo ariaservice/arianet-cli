@@ -513,3 +513,68 @@ func TestCloudCreateServerIsPricedFromThePlanTimesCount(t *testing.T) {
 		t.Fatalf("approval text: %q / %q", r.Title, r.PriceText)
 	}
 }
+
+// The project's endpoint unreachable (the hosted server abroad, #1497): the
+// archive goes through the API, and the answer is success only once the
+// deployment is ready and live.
+func TestDeploySiteFallsBackToTheAPIUpload(t *testing.T) {
+	allowPlainHTTP = true
+	defer func() { allowPlainHTTP = false }()
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/sites", 200, `{"data":[{"name":"shop"}]}`)
+	api.on("GET /baas/v1/projects/7/sites/shop", 200, `{"data":{"name":"shop","url":"https://shop.site.example.test"}}`)
+	api.on("POST /baas/v1/projects/7/sites/shop/deployments", 201, `{"data":{"deployment":{"id":5},"upload":{"url":"http://127.0.0.1:1/up","method":"PUT"}}}`)
+	api.on("PUT /baas/v1/projects/7/sites/shop/deployments/5/archive", 201, `{"data":{"deployment_id":5,"file_count":1,"bytes":20}}`)
+	api.on("POST /baas/v1/projects/7/sites/shop/deployments/5/finalize", 200, `{"data":{"id":5,"status":"ready","live":true}}`)
+	res := call(t, e, "deploy_site", map[string]any{"project": "7", "files": map[string]any{"index.html": "<h1>hi</h1>"}})
+	if res.IsError || !strings.Contains(api.bodies["PUT /baas/v1/projects/7/sites/shop/deployments/5/archive"], "archive_base64") {
+		t.Fatalf("got %s", text(res))
+	}
+}
+
+// Both uploads failing: an error that says nothing was deployed, and the
+// empty deployment is deleted instead of staying "uploading".
+func TestDeploySiteNeverLeavesAnEmptyDeployment(t *testing.T) {
+	allowPlainHTTP = true
+	defer func() { allowPlainHTTP = false }()
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/sites", 200, `{"data":[{"name":"shop"}]}`)
+	api.on("GET /baas/v1/projects/7/sites/shop", 200, `{"data":{"name":"shop"}}`)
+	api.on("POST /baas/v1/projects/7/sites/shop/deployments", 201, `{"data":{"deployment":{"id":5},"upload":{"url":"http://127.0.0.1:1/up","method":"PUT"}}}`)
+	api.on("PUT /baas/v1/projects/7/sites/shop/deployments/5/archive", 503, `{"code":"unavailable","error":"down"}`)
+	api.on("DELETE /baas/v1/projects/7/sites/shop/deployments/5", 204, ``)
+	res := call(t, e, "deploy_site", map[string]any{"project": "7", "files": map[string]any{"index.html": "<h1>hi</h1>"}})
+	if !res.IsError || !strings.Contains(text(res), "NOT deployed") || !api.called("DELETE /baas/v1/projects/7/sites/shop/deployments/5") ||
+		api.called("POST /baas/v1/projects/7/sites/shop/deployments/5/finalize") {
+		t.Fatalf("got %s (calls %v)", text(res), api.calls)
+	}
+}
+
+// A repository without the Arianet layout (#1497): the user is asked first,
+// the template is committed only after their yes, then it connects.
+func TestDeploySiteFromGitOffersTheTemplate(t *testing.T) {
+	e, api, _ := setup(t)
+	api.on("GET /baas/v1/projects/7/git", 200, `{"data":null}`)
+	api.on("GET /baas/v1/projects/7/git/providers", 200, `{"providers":[{"provider":"github","oauth":true}]}`)
+	api.on("GET /baas/v1/projects/7/git/accounts", 200, `{"accounts":[{"id":17,"provider":"github","status":"active"}]}`)
+	api.on("GET /baas/v1/projects/7/git/accounts/17/detect", 200, `{"framework":"static","output_dir":".","site_name":"shop",
+		"template":{"needed":true,"branch":"main","add":["arianet/README.md","arianet/config.toml"],"keep":["index.html"],"layout":{}}}`)
+	args := map[string]any{"project": "7", "git": map[string]any{"repo": "octo/shop", "branch": "main"}}
+	first := call(t, e, "deploy_site", args)
+	tok, _ := structured(t, first)["confirm_token"].(string)
+	if tok == "" || !strings.Contains(text(first), "arianet/config.toml") || api.called("POST /baas/v1/projects/7/git/accounts/17/template") ||
+		api.called("PUT /baas/v1/projects/7/git") {
+		t.Fatalf("expected the question first: %s", text(first))
+	}
+	api.on("POST /baas/v1/projects/7/git/accounts/17/template", 200, `{"template":{"needed":true,"branch":"main","add":["arianet/README.md","arianet/config.toml"],"commit":"abc","layout":{"arianet/migrations/":"sql"}}}`)
+	api.on("PUT /baas/v1/projects/7/git", 201, `{"data":{"repo":"octo/shop","site":{"name":"shop"}}}`)
+	api.on("POST /baas/v1/projects/7/git/deployments", 202, `{"data":{"id":88,"status":"queued"}}`)
+	args["confirm_token"] = tok
+	done := call(t, e, "deploy_site", args)
+	if done.IsError || !api.called("POST /baas/v1/projects/7/git/accounts/17/template") || !strings.Contains(text(done), "template") {
+		t.Fatalf("got %s", text(done))
+	}
+	if !strings.Contains(api.bodies["PUT /baas/v1/projects/7/git"], `"output_dir":"."`) {
+		t.Fatalf("connect body %s", api.bodies["PUT /baas/v1/projects/7/git"])
+	}
+}

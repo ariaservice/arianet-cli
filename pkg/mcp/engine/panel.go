@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -171,6 +172,62 @@ func PanelPrice(v any) (int64, bool) {
 		if t["free"] == true {
 			return 0, true
 		}
+	}
+	return 0, false
+}
+
+// FirstCharge reads what ordering an hourly server plan takes from the
+// wallet at once, in Toman: the IRR hourly price times the plan's
+// minimum_usage_hours (the core's Plan::calculateRequiredBalance). This is
+// the amount an AI connection's daily spend cap is compared with
+// (arianet-infra-tasks#1663); ok is false for a monthly plan, or when the
+// answer does not carry the hours or an hourly rial price, and the caller
+// keeps the monthly price.
+func FirstCharge(v any) (charge int64, hours int64, ok bool) {
+	m, _ := v.(map[string]any)
+	if d, isMap := m["data"].(map[string]any); isMap {
+		m = d
+	}
+	if m == nil {
+		return 0, 0, false
+	}
+	if cycle, _ := m["cycle"].(string); !strings.EqualFold(cycle, "hourly") {
+		return 0, 0, false
+	}
+	hours, ok = number(m["minimum_usage_hours"])
+	if !ok || hours < 1 {
+		return 0, 0, false
+	}
+	prices, _ := m["prices"].([]any)
+	for _, p := range prices {
+		pm, _ := p.(map[string]any)
+		if code, _ := pm["code"].(string); !strings.EqualFold(code, "IRR") {
+			continue
+		}
+		hourly, ok := rialAmount(pm["hourly"])
+		if !ok || hourly <= 0 {
+			return 0, 0, false
+		}
+		return ceilDiv(int64(math.Ceil(hourly*float64(hours))), 10), hours, true
+	}
+	return 0, 0, false
+}
+
+// rialAmount reads a rial price as written by the API ("60,313", 60313).
+func rialAmount(v any) (float64, bool) {
+	switch t := v.(type) {
+	case json.Number:
+		f, err := t.Float64()
+		return f, err == nil
+	case float64:
+		return t, true
+	case string:
+		s := strings.ReplaceAll(strings.TrimSpace(t), ",", "")
+		if s == "" {
+			return 0, false
+		}
+		f, err := strconv.ParseFloat(s, 64)
+		return f, err == nil
 	}
 	return 0, false
 }

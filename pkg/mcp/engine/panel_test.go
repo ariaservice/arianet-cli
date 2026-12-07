@@ -92,3 +92,29 @@ func TestSplitCallAPIKeepsReadsAndWritesApart(t *testing.T) {
 		t.Error("a read-only engine serves call_api_write")
 	}
 }
+
+func TestFirstChargeIsHourlyPriceTimesMinimumHours(t *testing.T) {
+	cases := []struct {
+		in          string
+		charge, hrs int64
+		ok          bool
+	}{
+		{`{"data":{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"0.0136"},{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, 1, true},
+		{`{"cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 289503, 48, true},
+		{`{"cycle":"Hourly","minimum_usage_hours":"2","prices":[{"code":"irr","hourly":100}]}`, 20, 2, true},
+		{`{"cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":0,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":""}]}`, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"1"}]}`, 0, 0, false},
+		{`{"cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
+		{`{"id":18,"hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 0, 0, false},
+	}
+	for _, c := range cases {
+		var v any
+		_ = json.Unmarshal([]byte(c.in), &v)
+		charge, hrs, ok := engine.FirstCharge(v)
+		if charge != c.charge || hrs != c.hrs || ok != c.ok {
+			t.Errorf("%s: got %d %d %v", c.in, charge, hrs, ok)
+		}
+	}
+}

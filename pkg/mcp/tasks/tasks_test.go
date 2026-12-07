@@ -657,3 +657,40 @@ func TestDeployStatusOfAFailedBuildHasTheLog(t *testing.T) {
 		t.Fatalf("got %s", text(res))
 	}
 }
+
+// An hourly server takes only its first hours at once, so that is the
+// amount the connection's daily spend cap counts, not the monthly price
+// (arianet-infra-tasks#1663: CX33 at 3.77M Toman a month was refused under
+// a 1M Toman cap although ordering it takes ~6,000 Toman).
+func TestCreateServerHourlyPlanCountsTheFirstChargeAgainstTheCap(t *testing.T) {
+	cases := []struct {
+		name, plan string
+		want       int64
+		fa         string
+	}{
+		{"1 hour", `{"data":{"id":568,"name":"CX33","cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, "۱ ساعت اول"},
+		{"48 hours", `{"data":{"id":9,"name":"L1","cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 289503, "۴۸ ساعت اول"},
+		{"old API without hours", `{"data":{"id":568,"name":"CX33","cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 3765103, ""},
+		{"monthly plan", `{"data":{"id":7,"name":"M1","cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"","monthly":"8,500,000"}]}}`, 850000, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e, api, panel := setup(t)
+			api.on("GET /api/v1/plans/3", 200, c.plan)
+			res := call(t, e, "create_server", map[string]any{"plan_id": 3, "datacenter_id": 9, "os_id": 186, "hostname": "github-runner"})
+			if len(panel.requests) != 1 || structured(t, res)["approval_required"] != true {
+				t.Fatalf("no approval filed: %s", text(res))
+			}
+			r := panel.requests[0]
+			if r.Amount == nil || *r.Amount != c.want || !r.Billable {
+				t.Fatalf("amount %v, want %d", r.Amount, c.want)
+			}
+			if c.fa != "" && (!strings.Contains(r.Summary, strings.NewReplacer("۱", "1", "۴", "4", "۸", "8").Replace(c.fa)) && !strings.Contains(r.Summary, c.fa)) {
+				t.Errorf("summary does not name the first hours: %q", r.Summary)
+			}
+			if c.fa != "" && !strings.Contains(r.Summary, "۳٬۷۶۵٬۱۰۳") && !strings.Contains(r.Summary, "3,765,103") {
+				t.Errorf("summary lost the monthly price: %q", r.Summary)
+			}
+		})
+	}
+}

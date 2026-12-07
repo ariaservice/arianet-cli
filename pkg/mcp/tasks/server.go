@@ -67,15 +67,27 @@ func createServer(e *engine.Engine) *engine.Tool {
 				body["project_id"] = mustInt(pr)
 			}
 			name := firstStr(p["display_name"], p["name"], "plan "+plan)
+			// An hourly plan takes only its first hours from the wallet at
+			// once; that, not the monthly price, is what the connection's
+			// daily spend cap counts (arianet-infra-tasks#1663).
+			charge := amount
+			price := toman(amount) + " a month (billed from the wallet while the server exists)"
+			costFa := "هزینه: " + faToman(amount) + " در ماه، از کیف پول."
+			if first, hours, ok := engine.FirstCharge(pv); ok {
+				charge = first
+				price = fmt.Sprintf("%s now (the first %d hour(s); this is what the daily spend cap counts), then about %s a month, billed hourly from the wallet while the server exists",
+					toman(first), hours, toman(amount))
+				costFa = fmt.Sprintf("هنگام سفارش %s (%d ساعت اول) از کیف پول کسر می‌شود؛ بعد از آن ساعتی، حدود %s در ماه.", faToman(first), hours, faToman(amount))
+			}
 			c := engine.Confirmation{
 				Tool:  "create_server",
 				Class: catalog.ClassBillable,
 				Action: fmt.Sprintf("create_server: POST %s/api/v1/servers\nhostname: %s\nplan: %s (%s)\ndatacenter: %s\nos: %s\nlogin: %s",
 					e.Caller().BaseURL(), host, name, specs, dc, osID, auth),
-				Price:   toman(amount) + " a month (billed from the wallet while the server exists)",
+				Price:   price,
 				Title:   "سفارش سرور «" + host + "»",
-				Summary: "یک سرور با طرح «" + name + "» (" + specs + ") در دیتاسنتر " + dc + " ساخته می‌شود؛ ورود با " + authFa + ". هزینه: " + faToman(amount) + " در ماه، از کیف پول.",
-				Amount:  &amount,
+				Summary: "یک سرور با طرح «" + name + "» (" + specs + ") در دیتاسنتر " + dc + " ساخته می‌شود؛ ورود با " + authFa + ". " + costFa,
+				Amount:  &charge,
 			}
 			ok, key, res := approve(ctx, e, c, args)
 			if !ok {

@@ -328,8 +328,14 @@ func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[str
 					if n, ok := PanelPrice(v); ok {
 						count := orderCount(args)
 						total := n * count
-						c.Amount = &total
 						c.Price = planSummary(v, n, count)
+						// An hourly plan takes only its first hours at once:
+						// that is what the daily spend cap counts (#1663).
+						if first, hours, ok := FirstCharge(v); ok {
+							total = first * count
+							c.Price += "\n" + FirstChargeLineFa(total, hours)
+						}
+						c.Amount = &total
 					}
 				}
 			}
@@ -724,6 +730,12 @@ func planSummary(v any, monthly, count int64) string {
 		lines = append(lines, strconv.FormatInt(count, 10)+" عدد · جمع ماهانه حدود "+tomanFa(monthly*count))
 	}
 	return strings.Join(lines, "\n")
+}
+
+// FirstChargeLineFa says, in Persian, what an hourly order takes from the
+// wallet at once and that this is what the daily spend cap counts.
+func FirstChargeLineFa(amount, hours int64) string {
+	return "کسر هنگام سفارش: " + tomanFa(amount) + " (" + strconv.FormatInt(hours, 10) + " ساعت اول؛ همین مبلغ با سقف خرج روزانه مقایسه می‌شود)"
 }
 
 func tomanFa(n int64) string {

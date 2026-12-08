@@ -83,8 +83,8 @@ func execCall(ctx context.Context, e *engine.Engine, method, p string, body any,
 }
 
 var execServerProps = map[string]any{
-	"server_id": map[string]any{"type": "integer", "minimum": 1, "description": "The server's id (cloud: cloud_listServers; vps: call_api_read api_listServers)."},
-	"product":   map[string]any{"type": "string", "enum": []string{"cloud", "vps"}, "description": "cloud for a cloud server, vps for a VPS."},
+	"server_id": map[string]any{"type": "integer", "minimum": 1, "description": "The server's id (cloud: cloud_listServers; vps: call_api_read api_listServers, or vps_listServers for a VPS in a region such as iran-1). Run Command is one central service: it takes no region, the id names the server."},
+	"product":   map[string]any{"type": "string", "enum": []string{"cloud", "vps"}, "description": "cloud for a cloud server, vps for a VPS (an Iran-region VPS too)."},
 }
 
 // execTarget reads server_id and product.

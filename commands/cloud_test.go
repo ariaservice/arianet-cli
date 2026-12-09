@@ -443,3 +443,25 @@ func TestDescribeErrorAcceptsCloudCodes(t *testing.T) {
 		t.Errorf("msg = %q", msg)
 	}
 }
+
+func TestCloudRegionFlagAndEnvPickTheRegionalInstall(t *testing.T) {
+	var regions []string
+	cloudTestServer(t, "json", func(w http.ResponseWriter, r *http.Request) {
+		regions = append(regions, r.Header.Get(api.RegionHeader))
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []any{}})
+	})
+	t.Cleanup(func() { cloudRegion = "" })
+
+	t.Setenv(cloudRegionEnv, "")
+	runCaptured(t, newCloudCmd(), "datacenters")
+	runCaptured(t, newCloudCmd(), "datacenters", "--region", "iran-1")
+	cloudRegion = ""
+	t.Setenv(cloudRegionEnv, "iran-1")
+	runCaptured(t, newCloudCmd(), "servers", "list")
+	runCaptured(t, newCloudCmd(), "servers", "list", "--region", "eu-central-1")
+
+	want := []string{"", "iran-1", "iran-1", "eu-central-1"}
+	if strings.Join(regions, ",") != strings.Join(want, ",") {
+		t.Fatalf("Arianet-Region headers = %q, want %q", regions, want)
+	}
+}

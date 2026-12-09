@@ -299,7 +299,7 @@ func publicCloud() (*api.CloudClient, error) {
 	if err := config.ValidateAPIURL(apiURL); err != nil {
 		return nil, err
 	}
-	return api.New(apiURL, "").Cloud(), nil
+	return api.New(apiURL, "").Product(api.CloudPrefix, selectedCloudRegion()), nil
 }
 
 func printPublicPricing(p *printer.Printer, pricing map[string]any, location string) {

@@ -36,8 +36,13 @@ The commands call the cloud API at <api-url>/cloud/v1 with your API token.
 
 Lists accept --label-selector (Kubernetes style, e.g. "env=prod,tier!=db")
 and --page/--per-page; without a page every item is fetched.
-Commands that start an operation print its action; --wait follows it to the end.`,
+Commands that start an operation print its action; --wait follows it to the end.
+
+--region (or $ARIANET_CLOUD_REGION) picks the regional install, e.g. iran-1
+for Iran Central 1; without it the default region is used. A region in
+preview answers only for the accounts it is open to.`,
 	}
+	cmd.PersistentFlags().StringVar(&cloudRegion, "region", "", "cloud region to call, e.g. iran-1 (default: $ARIANET_CLOUD_REGION, else the default region)")
 	cmd.AddCommand(
 		newCloudServersCmd(),
 		newCloudVolumesCmd(),
@@ -56,6 +61,21 @@ Commands that start an operation print its action; --wait follows it to the end.
 	return cmd
 }
 
+// cloudRegion is --region of arianet cloud.
+var cloudRegion string
+
+// cloudRegionEnv names the cloud region when --region is not given.
+const cloudRegionEnv = "ARIANET_CLOUD_REGION"
+
+// selectedCloudRegion is the regional install the cloud commands call; ""
+// is the default region.
+func selectedCloudRegion() string {
+	if r := strings.TrimSpace(cloudRegion); r != "" {
+		return r
+	}
+	return strings.TrimSpace(os.Getenv(cloudRegionEnv))
+}
+
 // requireCloud returns the cloud API client, or reports why there is none.
 func requireCloud() *api.CloudClient {
 	client, err := requireAuth()
@@ -63,7 +83,7 @@ func requireCloud() *api.CloudClient {
 		handleAPIError(err)
 		return nil
 	}
-	return client.Cloud()
+	return client.Product(api.CloudPrefix, selectedCloudRegion())
 }
 
 // ─── Resource descriptions ────────────────────────────────────────────────────

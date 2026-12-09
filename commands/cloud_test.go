@@ -465,3 +465,23 @@ func TestCloudRegionFlagAndEnvPickTheRegionalInstall(t *testing.T) {
 		t.Fatalf("Arianet-Region headers = %q, want %q", regions, want)
 	}
 }
+
+func TestCloudLoadBalancerCreateUsePrivateIP(t *testing.T) {
+	var body map[string]any
+	cloudTestServer(t, "json", func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_ = json.NewEncoder(w).Encode(map[string]any{"load_balancer": map[string]any{"id": 9}, "action": map[string]any{"id": 1, "status": "success"}})
+	})
+	runCaptured(t, newCloudCmd(), "load-balancers", "create", "--name", "web", "--datacenter", "isf", "--network", "4",
+		"--service", "http:80", "--target", "label_selector:app=web", "--target", "ip:203.0.113.5", "--use-private-ip")
+	targets, _ := body["targets"].([]any)
+	if len(targets) != 2 {
+		t.Fatalf("targets %v", body["targets"])
+	}
+	if sel := targets[0].(map[string]any); sel["use_private_ip"] != true {
+		t.Errorf("selector target %v", sel)
+	}
+	if ip := targets[1].(map[string]any); ip["use_private_ip"] != nil {
+		t.Errorf("an ip target has no private flag: %v", ip)
+	}
+}

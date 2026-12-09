@@ -209,7 +209,7 @@ func newCloudLoadBalancersCmd() *cobra.Command {
 	create := r.createCmd(`  arianet cloud load-balancers create --name web --datacenter eu-central-1 --type lb11 \
       --service tcp:80 --service tcp:443 --target label_selector:role=web --wait
   arianet cloud load-balancers create --name api --datacenter eu-central-1 --network 4 --no-public-interface \
-      --services-file services.json --target server:12 --target server:13`,
+      --services-file services.json --target server:12 --target server:13 --use-private-ip`,
 		func(cmd *cobra.Command) {
 			cmd.Flags().String("name", "", "load balancer name")
 			cmd.Flags().String("datacenter", "", "datacenter code")
@@ -220,6 +220,7 @@ func newCloudLoadBalancersCmd() *cobra.Command {
 			cmd.Flags().StringArrayVar(&services, "service", nil, "service protocol:listen[:destination], e.g. tcp:80:8080 (repeatable)")
 			cmd.Flags().StringVar(&servicesFile, "services-file", "", "JSON file with an array of services")
 			cmd.Flags().StringArrayVar(&targets, "target", nil, "target server:<id>, ip:<address> or label_selector:<selector> (repeatable)")
+			cmd.Flags().Bool("use-private-ip", false, "reach the server and label_selector targets over the private network (--network)")
 			_ = cmd.MarkFlagRequired("name")
 			_ = cmd.MarkFlagRequired("datacenter")
 		}, func(cmd *cobra.Command, body map[string]any) error {
@@ -258,6 +259,9 @@ func newCloudLoadBalancersCmd() *cobra.Command {
 					tg, err := parseTargetShorthand(t)
 					if err != nil {
 						return err
+					}
+					if private, _ := cmd.Flags().GetBool("use-private-ip"); private && tg["type"] != "ip" {
+						tg["use_private_ip"] = true
 					}
 					list = append(list, tg)
 				}

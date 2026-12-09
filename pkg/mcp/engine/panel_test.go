@@ -118,3 +118,48 @@ func TestFirstChargeIsHourlyPriceTimesMinimumHours(t *testing.T) {
 		}
 	}
 }
+
+// A vps-service plan lists a price per billing mode; the order's mode
+// picks it (arianet-infra-tasks#1690).
+func TestBillingViewPricesAVpsPlanByBillingMode(t *testing.T) {
+	plan := `{"id":8,"name":"VPS 1GB","ram_mb":1024,"disk_gb":20,"billing":[` +
+		`{"minimum_hours":48,"mode":"hourly","price":{"amount":"11800","currency":"IRR","unit":"hour"}},` +
+		`{"minimum_hours":48,"mode":"monthly","price":{"amount":"8500000","currency":"IRR","unit":"month"}}]}`
+	var v any
+	_ = json.Unmarshal([]byte(plan), &v)
+
+	monthly := engine.BillingView(v, "monthly")
+	if n, ok := engine.PanelPrice(monthly); !ok || n != 850000 {
+		t.Fatalf("monthly price: %d %v", n, ok)
+	}
+	if _, _, ok := engine.FirstCharge(monthly); ok {
+		t.Fatal("a monthly order has no hourly first charge")
+	}
+
+	hourly := engine.BillingView(v, "hourly")
+	if n, ok := engine.PanelPrice(hourly); !ok || n != 850000 {
+		t.Fatalf("hourly order, monthly price: %d %v", n, ok)
+	}
+	charge, hours, ok := engine.FirstCharge(hourly)
+	if !ok || hours != 48 || charge != 56640 {
+		t.Fatalf("hourly first charge: %d %d %v", charge, hours, ok)
+	}
+
+	if got := engine.BillingView(v, "yearly"); got == nil {
+		t.Fatal("unknown mode must return the value")
+	} else if _, ok := engine.PanelPrice(got); ok {
+		t.Fatal("a mode the plan does not sell must stay unpriced")
+	}
+
+	var usd any
+	_ = json.Unmarshal([]byte(`{"billing":[{"mode":"monthly","price":{"amount":"5","currency":"USD"}}]}`), &usd)
+	if _, ok := engine.PanelPrice(engine.BillingView(usd, "monthly")); ok {
+		t.Fatal("a price not in rials must stay unpriced")
+	}
+
+	var cloud any
+	_ = json.Unmarshal([]byte(`{"id":18,"monthly_price":15221960,"currency":"IRR"}`), &cloud)
+	if n, ok := engine.PanelPrice(engine.BillingView(cloud, "hourly")); !ok || n != 1522196 {
+		t.Fatalf("a plan without billing is unchanged: %d %v", n, ok)
+	}
+}

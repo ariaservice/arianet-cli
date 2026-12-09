@@ -325,6 +325,13 @@ func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[str
 			c.Price = e.PriceText(ctx, t, args)
 			if c.Tier == TierPanel {
 				if v, ok := e.priceValue(ctx, t, args); ok {
+					// A plan priced per billing mode (vps): the order's mode.
+					if body, _ := args[catalog.ArgBody].(map[string]any); body != nil {
+						mode, _ := body["billing_mode"].(string)
+						v = BillingView(v, mode)
+					} else {
+						v = BillingView(v, "")
+					}
 					if n, ok := PanelPrice(v); ok {
 						count := orderCount(args)
 						total := n * count

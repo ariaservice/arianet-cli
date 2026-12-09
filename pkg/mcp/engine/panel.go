@@ -176,6 +176,82 @@ func PanelPrice(v any) (int64, bool) {
 	return 0, false
 }
 
+// BillingView turns a plan that lists its prices per billing mode
+// (vps-service: billing: [{mode, price: {amount, currency, unit},
+// minimum_hours}]) into the shape PanelPrice and FirstCharge read, for the
+// order's billing mode: prices [{code IRR, monthly, hourly}] and, for an
+// hourly order, cycle hourly with minimum_usage_hours
+// (arianet-infra-tasks#1690). Any other value, a mode the plan does not
+// sell, or a price not in rials comes back unchanged.
+func BillingView(v any, mode string) any {
+	m, _ := v.(map[string]any)
+	if d, isMap := m["data"].(map[string]any); isMap {
+		m = d
+	}
+	billing, _ := m["billing"].([]any)
+	if len(billing) == 0 {
+		return v
+	}
+	rial := func(mode string) (float64, int64, bool) {
+		for _, b := range billing {
+			bm, _ := b.(map[string]any)
+			if got, _ := bm["mode"].(string); !strings.EqualFold(got, mode) {
+				continue
+			}
+			price, _ := bm["price"].(map[string]any)
+			if cur, _ := price["currency"].(string); !strings.EqualFold(cur, "IRR") {
+				return 0, 0, false
+			}
+			amount, ok := rialAmount(price["amount"])
+			if !ok || amount <= 0 {
+				return 0, 0, false
+			}
+			hours, _ := number(bm["minimum_hours"])
+			return amount, hours, true
+		}
+		return 0, 0, false
+	}
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	if mode == "" && len(billing) == 1 {
+		bm, _ := billing[0].(map[string]any)
+		mode, _ = bm["mode"].(string)
+		mode = strings.ToLower(mode)
+	}
+	out := make(map[string]any, len(m)+3)
+	for k, val := range m {
+		if k != "billing" {
+			out[k] = val
+		}
+	}
+	switch mode {
+	case "monthly":
+		monthly, _, ok := rial("monthly")
+		if !ok {
+			return v
+		}
+		out["prices"] = []any{map[string]any{"code": "IRR", "monthly": monthly}}
+	case "hourly":
+		hourly, hours, ok := rial("hourly")
+		if !ok {
+			return v
+		}
+		// About a month of hours when the plan has no monthly price.
+		monthly, _, ok := rial("monthly")
+		if !ok {
+			monthly = hourly * 730
+		}
+		out["prices"] = []any{map[string]any{"code": "IRR", "monthly": monthly, "hourly": hourly}}
+		out["cycle"] = "hourly"
+		if hours < 1 {
+			hours = 1
+		}
+		out["minimum_usage_hours"] = float64(hours)
+	default:
+		return v
+	}
+	return out
+}
+
 // FirstCharge reads what ordering an hourly server plan takes from the
 // wallet at once, in Toman: the IRR hourly price times the plan's
 // minimum_usage_hours (the core's Plan::calculateRequiredBalance). This is

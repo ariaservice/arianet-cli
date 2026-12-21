@@ -14,13 +14,12 @@ import (
 // downloads one from an http(s) URL into one datacenter, and a server is then
 // created from it with --image custom:<id>, like a snapshot.
 
+// The cloud API serves them under /images: POST /images imports one,
+// GET /images?type=custom lists them (in the unified image shape), and
+// GET|PATCH|DELETE /images/{id} answer for custom images only.
 var cloudCustomImage = cloudResource{
-	plural: "custom-images", singular: "custom image", path: "/custom-images",
-	cols: []col{
-		{"ID", "id"}, {"Image", "image"}, {"Name", "name"}, {"Datacenter", "datacenter"}, {"Status", "status"},
-		{"OS", "os_type"}, {"Boot", "boot_mode"}, {"Format", "format"}, {"Size (GB)", "size_gb"},
-		{"Disk (GB)", "disk_gb"}, {"Labels", "labels"},
-	},
+	plural: "custom-images", singular: "custom image", path: "/images",
+	cols: imageCols,
 	detail: []col{
 		{"ID", "id"}, {"Image", "image"}, {"Name", "name"}, {"Description", "description"},
 		{"Datacenter", "datacenter"}, {"Status", "status"}, {"Error", "error_message"},
@@ -44,7 +43,8 @@ func newCloudCustomImagesCmd() *cobra.Command {
 		Short:   "Import and manage your own disk images (bring your own image)",
 		Long: `Custom images are disk images you bring: Arianet Cloud downloads the file from
 an http(s) URL into one datacenter, and you create servers from it with
---image custom:<id>, the same way as from a snapshot.
+--image custom:<id>, the same way as from a snapshot. The same commands are
+under "arianet cloud images" (import, update, delete; list --type custom).
 
 Formats: qcow2, raw, vmdk, vhd and vhdx (no compressed archives, no ISO).
 Linux images need cloud-init for the root password, SSH keys and network;
@@ -52,22 +52,42 @@ Windows images need the virtio drivers and cloudbase-init.`,
 	}
 	cmd.AddCommand(
 		r.listCmd(`  arianet cloud custom-images list
-  arianet cloud custom-images list --label-selector os=debian -o json`, nil, nil),
+  arianet cloud custom-images list --label-selector os=debian -o json`, nil, func() url.Values {
+			return url.Values{"type": {"custom"}}
+		}),
 		r.getCmd(),
 		newCloudImageImportCmd(),
-		r.patchCmd(`  arianet cloud custom-images update 9 --name debian-12-app --description "app base"
-  arianet cloud custom-images update 9 --protection-delete=true --labels os=debian`, func(cmd *cobra.Command) {
-			cmd.Flags().String("name", "", "new name")
-			cmd.Flags().String("description", "", "new description")
-			cmd.Flags().Bool("protection-delete", false, "protect against deletion (true/false)")
-		}, func(cmd *cobra.Command, body map[string]any) error {
-			changedString(cmd, body, "name", "name")
-			changedString(cmd, body, "description", "description")
-			changedBool(cmd, body, "protection-delete", "protection_delete")
-			return nil
-		}),
-		r.deleteCmd(),
+		customImageUpdateCmd(),
+		customImageDeleteCmd(),
 	)
+	return cmd
+}
+
+// customImageUpdateCmd is PATCH /images/{id}: a custom image's name,
+// description, delete protection or labels.
+func customImageUpdateCmd() *cobra.Command {
+	cmd := cloudCustomImage.patchCmd(`  arianet cloud custom-images update 9 --name debian-12-app --description "app base"
+  arianet cloud custom-images update 9 --protection-delete=true --labels os=debian`, func(cmd *cobra.Command) {
+		cmd.Flags().String("name", "", "new name")
+		cmd.Flags().String("description", "", "new description")
+		cmd.Flags().Bool("protection-delete", false, "protect against deletion (true/false)")
+	}, func(cmd *cobra.Command, body map[string]any) error {
+		changedString(cmd, body, "name", "name")
+		changedString(cmd, body, "description", "description")
+		changedBool(cmd, body, "protection-delete", "protection_delete")
+		return nil
+	})
+	cmd.Short = "Change a custom image's name, description, labels or delete protection"
+	// The API cannot move a custom image to another project.
+	_ = cmd.Flags().MarkHidden("project-id")
+	return cmd
+}
+
+// customImageDeleteCmd is DELETE /images/{id}; on an image still importing
+// it cancels the import.
+func customImageDeleteCmd() *cobra.Command {
+	cmd := cloudCustomImage.deleteCmd()
+	cmd.Short = "Delete a custom image (cancels the import while it is importing)"
 	return cmd
 }
 

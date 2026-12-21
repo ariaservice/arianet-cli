@@ -96,7 +96,7 @@ func newCloudImagesCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "images",
 		Aliases: []string{"image"},
-		Short:   "List installable images, snapshots, backups and custom images",
+		Short:   "List installable images; import and manage custom images",
 	}
 
 	var typ, datacenter string
@@ -119,10 +119,12 @@ func newCloudImagesCmd() *cobra.Command {
 	get := &cobra.Command{
 		Use:   "get <id-or-image>",
 		Short: "Show one image, by its ID or its image name",
-		Long: `Show one image. The cloud API has no single-image endpoint, so this reads the
-image list and picks the entry whose id or image field matches.`,
+		Long: `Show one image. This reads the image list and picks the entry whose id or
+image field matches. For every detail of a custom image (source URL, format,
+import error) use: arianet cloud custom-images get <id>`,
 		Example: `  arianet cloud images get ubuntu-24.04
-  arianet cloud images get 41`,
+  arianet cloud images get 41
+  arianet cloud images get custom:9`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cc := requireCloud()
@@ -152,7 +154,7 @@ image list and picks the entry whose id or image field matches.`,
 			return fmt.Errorf("no image %q (see: arianet cloud images list)", want)
 		},
 	}
-	cmd.AddCommand(list, get, newCloudImageImportCmd())
+	cmd.AddCommand(list, get, newCloudImageImportCmd(), customImageUpdateCmd(), customImageDeleteCmd())
 	return cmd
 }
 

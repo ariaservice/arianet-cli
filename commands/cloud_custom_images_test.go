@@ -16,7 +16,7 @@ func TestCloudImageImportWaitsForItsAction(t *testing.T) {
 	var polls int32
 	cloudTestServer(t, "json", func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/cloud/v1/custom-images":
+		case r.Method == http.MethodPost && r.URL.Path == "/cloud/v1/images":
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			want := map[string]any{
@@ -123,28 +123,31 @@ func TestCloudCustomImagesListGetUpdateDelete(t *testing.T) {
 	var deleted int32
 	cloudTestServer(t, "table", func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/cloud/v1/custom-images":
+		case r.Method == http.MethodGet && r.URL.Path == "/cloud/v1/images":
 			if got := r.URL.Query().Get("label_selector"); got != "os=debian" {
 				t.Errorf("label_selector = %q", got)
 			}
+			if got := r.URL.Query().Get("type"); got != "custom" {
+				t.Errorf("type = %q", got)
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"data": []any{map[string]any{"id": 9, "image": "custom:9", "name": "debian-12", "datacenter": "eu-central-1",
-					"status": "available", "os_type": "linux", "boot_mode": "uefi", "format": "qcow2", "size_gb": 1.4, "disk_gb": 10}},
+				"data": []any{map[string]any{"id": "9", "image": "custom:9", "type": "custom", "name": "debian-12",
+					"datacenters": []any{"eu-central-1"}, "status": "available", "min_disk_gb": 10}},
 				"meta": map[string]any{"pagination": map[string]any{"page": 1, "per_page": 100, "last_page": 1, "total_entries": 1}},
 			})
-		case r.Method == http.MethodGet && r.URL.Path == "/cloud/v1/custom-images/9":
+		case r.Method == http.MethodGet && r.URL.Path == "/cloud/v1/images/9":
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{
 				"id": 9, "image": "custom:9", "name": "debian-12", "status": "error",
 				"error_message": "the file is not a disk image", "source_url": "https://example.com/debian-12.qcow2",
 			}})
-		case r.Method == http.MethodPatch && r.URL.Path == "/cloud/v1/custom-images/9":
+		case r.Method == http.MethodPatch && r.URL.Path == "/cloud/v1/images/9":
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			if body["name"] != "debian-app" || body["description"] != "app base" || body["protection_delete"] != true {
 				t.Errorf("patch body = %v", body)
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"id": 9}})
-		case r.Method == http.MethodDelete && r.URL.Path == "/cloud/v1/custom-images/9":
+		case r.Method == http.MethodDelete && r.URL.Path == "/cloud/v1/images/9":
 			if b, _ := io.ReadAll(r.Body); len(b) != 0 {
 				t.Errorf("delete must not send a body: %s", b)
 			}
@@ -158,7 +161,7 @@ func TestCloudCustomImagesListGetUpdateDelete(t *testing.T) {
 	})
 
 	out := runCaptured(t, newCloudCmd(), "custom-images", "list", "--label-selector", "os=debian")
-	for _, want := range []string{"custom:9", "debian-12", "available", "uefi", "qcow2"} {
+	for _, want := range []string{"custom:9", "debian-12", "available", "eu-central-1"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("list lacks %q:\n%s", want, out)
 		}
@@ -176,6 +179,15 @@ func TestCloudCustomImagesListGetUpdateDelete(t *testing.T) {
 	}
 	out = runCaptured(t, newCloudCmd(), "custom-images", "delete", "9", "--yes")
 	if atomic.LoadInt32(&deleted) != 1 || !strings.Contains(out, "arianet cloud actions wait 82") {
+		t.Errorf("delete: %s", out)
+	}
+	out = runCaptured(t, newCloudCmd(), "images", "update", "9", "--name", "debian-app",
+		"--description", "app base", "--protection-delete=true")
+	if !strings.Contains(out, "updated") {
+		t.Errorf("images update: %s", out)
+	}
+	out = runCaptured(t, newCloudCmd(), "images", "delete", "9", "--yes")
+	if atomic.LoadInt32(&deleted) != 2 || !strings.Contains(out, "arianet cloud actions wait 82") {
 		t.Errorf("delete: %s", out)
 	}
 }

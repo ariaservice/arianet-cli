@@ -42,9 +42,11 @@ func newCloudCustomImagesCmd() *cobra.Command {
 		Aliases: []string{"custom-image"},
 		Short:   "Import and manage your own disk images (bring your own image)",
 		Long: `Custom images are disk images you bring: Arianet Cloud downloads the file from
-an http(s) URL into one datacenter, and you create servers from it with
+an http(s) URL, or you upload it from this computer, into one datacenter, and
+you create servers from it with
 --image custom:<id>, the same way as from a snapshot. The same commands are
-under "arianet cloud images" (import, update, delete; list --type custom).
+under "arianet cloud images" (import, upload-resume, update, delete; list
+--type custom).
 
 Formats: qcow2, raw, vmdk, vhd and vhdx (no compressed archives, no ISO).
 Linux images need cloud-init for the root password, SSH keys and network;
@@ -57,6 +59,7 @@ Windows images need the virtio drivers and cloudbase-init.`,
 		}),
 		r.getCmd(),
 		newCloudImageImportCmd(),
+		newCloudImageUploadResumeCmd(),
 		customImageUpdateCmd(),
 		customImageDeleteCmd(),
 	)
@@ -91,30 +94,53 @@ func customImageDeleteCmd() *cobra.Command {
 	return cmd
 }
 
-// newCloudImageImportCmd is POST /custom-images: start importing a disk image
-// from a URL. It is both "cloud images import" and "cloud custom-images import".
+// newCloudImageImportCmd is POST /images: start importing a disk image from
+// a URL, or create it and upload a local file. It is both "cloud images
+// import" and "cloud custom-images import".
 func newCloudImageImportCmd() *cobra.Command {
 	var (
-		name, description, source, datacenter, osType, bootMode string
-		labels                                                  labelFlags
-		projectID                                               int64
-		w                                                       waitFlags
+		name, description, source, file, datacenter, osType, bootMode string
+		labels                                                        labelFlags
+		projectID                                                     int64
+		w                                                             waitFlags
 	)
 	cmd := &cobra.Command{
 		Use:     "import",
 		Aliases: []string{"create"},
-		Short:   "Import a disk image from a URL as a custom image",
-		Long: `Import a disk image (qcow2, raw, vmdk, vhd or vhdx) from a public http(s) URL
-into one datacenter. The import runs in the background: the image is
-"importing" until it is "available", or "error" with the reason. --wait follows
-it to the end. Create a server from it with --image custom:<id>.`,
+		Short:   "Import a disk image from a URL or a local file as a custom image",
+		Long: `Import a disk image (qcow2, raw, vmdk, vhd or vhdx) into one datacenter, either
+from a public http(s) URL (--url) or by uploading a file from this computer
+(--file). An upload is sent in pieces with a progress line on stderr; when it
+is cut off, continue it with "upload-resume". The import then runs in the
+background: the image is "importing" until it is "available", or "error" with
+the reason. --wait follows it to the end. Create a server from it with
+--image custom:<id>.`,
 		Example: `  arianet cloud images import --name debian-12 --url https://example.com/debian-12.qcow2 \
+    --datacenter eu-central-1 --os-type linux --boot-mode bios --wait
+  arianet cloud images import --name debian-12 --file ./debian-12.qcow2 \
     --datacenter eu-central-1 --os-type linux --boot-mode bios --wait
   arianet cloud custom-images import --name win-2022 --url https://example.com/win.vhdx \
     --datacenter eu-central-1 --os-type windows --boot-mode uefi --labels os=windows`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			body, err := customImageImportBody(name, description, source, datacenter, osType, bootMode)
+			hasURL, hasFile := strings.TrimSpace(source) != "", strings.TrimSpace(file) != ""
+			if hasURL == hasFile {
+				return fmt.Errorf("give exactly one of --url or --file")
+			}
+			var (
+				body map[string]any
+				img  *imageFile
+				err  error
+			)
+			if hasURL {
+				body, err = customImageImportBody(name, description, source, datacenter, osType, bootMode)
+			} else {
+				if img, err = openImageFile(file); err != nil {
+					return err
+				}
+				defer img.Close()
+				body, err = customImageUploadBody(name, description, img, datacenter, osType, bootMode)
+			}
 			if err != nil {
 				return err
 			}
@@ -128,19 +154,30 @@ it to the end. Create a server from it with --image custom:<id>.`,
 				handleAPIError(err)
 				return nil
 			}
-			reportMutation(cc, raw, "Custom image import accepted.", w)
+			if img == nil {
+				reportMutation(cc, raw, "Custom image import accepted.", w)
+				return nil
+			}
+			raw, err = uploadAfterCreate(cc, raw, img)
+			if err != nil {
+				handleAPIError(err)
+				return nil
+			}
+			reportMutation(cc, raw, "Custom image uploaded; import accepted.", w)
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "image name")
 	cmd.Flags().StringVar(&description, "description", "", "description")
-	cmd.Flags().StringVar(&source, "url", "", "public http(s) URL of the image file")
+	cmd.Flags().StringVar(&source, "url", "", "public http(s) URL of the image file (or --file)")
+	cmd.Flags().StringVar(&file, "file", "", "local image file to upload (or --url)")
 	cmd.Flags().StringVar(&datacenter, "datacenter", "", "datacenter to keep the image in (servers from it are created there)")
 	cmd.Flags().StringVar(&osType, "os-type", "", "linux or windows")
 	cmd.Flags().StringVar(&bootMode, "boot-mode", "", "bios or uefi (how the image boots)")
-	for _, f := range []string{"name", "url", "datacenter", "os-type", "boot-mode"} {
+	for _, f := range []string{"name", "datacenter", "os-type", "boot-mode"} {
 		_ = cmd.MarkFlagRequired(f)
 	}
+	cmd.MarkFlagsMutuallyExclusive("url", "file")
 	labels.add(cmd, false)
 	cmd.Flags().Int64Var(&projectID, "project-id", 0, "project to keep it in (default: the account's default project)")
 	w.add(cmd)
@@ -151,6 +188,33 @@ it to the end. Create a server from it with --image custom:<id>.`,
 // The service checks the URL itself (reachability, private addresses, size);
 // this only catches what is plainly wrong before a request is made.
 func customImageImportBody(name, description, source, datacenter, osType, bootMode string) (map[string]any, error) {
+	body, err := customImageBaseBody(name, description, datacenter, osType, bootMode)
+	if err != nil {
+		return nil, err
+	}
+	source = strings.TrimSpace(source)
+	u, err := url.Parse(source)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return nil, fmt.Errorf("--url must be an http:// or https:// URL")
+	}
+	body["url"] = source
+	return body, nil
+}
+
+// customImageUploadBody is the request body that creates a custom image
+// whose file is uploaded next: upload {size, file_name} instead of url.
+func customImageUploadBody(name, description string, img *imageFile, datacenter, osType, bootMode string) (map[string]any, error) {
+	body, err := customImageBaseBody(name, description, datacenter, osType, bootMode)
+	if err != nil {
+		return nil, err
+	}
+	body["upload"] = map[string]any{"size": img.size, "file_name": img.name}
+	return body, nil
+}
+
+// customImageBaseBody checks and builds the fields an import from a URL and
+// an upload share.
+func customImageBaseBody(name, description, datacenter, osType, bootMode string) (map[string]any, error) {
 	osType = strings.ToLower(strings.TrimSpace(osType))
 	bootMode = strings.ToLower(strings.TrimSpace(bootMode))
 	if !slices.Contains(customImageOSTypes, osType) {
@@ -159,14 +223,8 @@ func customImageImportBody(name, description, source, datacenter, osType, bootMo
 	if !slices.Contains(customImageBootModes, bootMode) {
 		return nil, fmt.Errorf("--boot-mode must be %s", strings.Join(customImageBootModes, " or "))
 	}
-	source = strings.TrimSpace(source)
-	u, err := url.Parse(source)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, fmt.Errorf("--url must be an http:// or https:// URL")
-	}
 	body := map[string]any{
 		"name":       strings.TrimSpace(name),
-		"url":        source,
 		"datacenter": strings.TrimSpace(datacenter),
 		"os_type":    osType,
 		"boot_mode":  bootMode,

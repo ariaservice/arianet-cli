@@ -50,6 +50,10 @@
       "description": "A server's own public addresses."
     },
     {
+      "name": "IP blocks",
+      "description": "The account's own IPv4 blocks (bring your own IP)."
+    },
+    {
       "name": "Firewalls",
       "description": "Firewalls and their rules."
     },
@@ -673,6 +677,14 @@
                     "format": "int64",
                     "description": "Project to create it in; the account's Default project when absent.",
                     "minimum": 1
+                  },
+                  "ipv4_block": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/IPv4BlockInput"
+                      }
+                    ],
+                    "description": "Take the address from the account's own block; not billed."
                   }
                 }
               }
@@ -1684,6 +1696,14 @@
                     "format": "int64",
                     "description": "Project to create it in; the account's Default project when absent.",
                     "minimum": 1
+                  },
+                  "ipv4_block": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/IPv4BlockInput"
+                      }
+                    ],
+                    "description": "IPv4 only: take the address from the account's own block (422 `block_ipv4_only` for IPv6); not billed."
                   }
                 },
                 "required": [
@@ -2059,7 +2079,7 @@
           "Images"
         ],
         "summary": "List images",
-        "description": "Every image a server can be created from: platform system and app images (one row per image, with the datacenters that have it) and the account's snapshots and backups.",
+        "description": "Every image a server can be created from: platform system and app images (one row per image, with the datacenters that have it) and the account's snapshots, backups and custom images. Custom images also carry os_type, boot_mode, format, source_url, size_gb and error_message.",
         "parameters": [
           {
             "name": "type",
@@ -2071,7 +2091,8 @@
                 "system",
                 "app",
                 "snapshot",
-                "backup"
+                "backup",
+                "custom"
               ]
             }
           },
@@ -2115,6 +2136,148 @@
           },
           "422": {
             "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      },
+      "post": {
+        "operationId": "importImage",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Import a custom image",
+        "description": "Imports a disk image into a datacenter: from an http(s) URL on the public internet (url), or a file you send yourself (upload, then PUT /images/{id}/upload in pieces). Formats: qcow2, raw, vmdk (single file), vhd, vhdx; not compressed archives or ISO. The file is checked (no backing or external data files) and converted to the datacenter's disk format. Progress is the returned action's. Linux images need cloud-init, Windows images virtio drivers and cloudbase-init, for passwords, SSH keys and the network to be set up. With type iso the file must be an ISO installer image.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "datacenter"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,61}[a-zA-Z0-9])?$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "maxLength": 2048,
+                    "description": "http or https; credentials in it are kept sealed and never shown."
+                  },
+                  "upload": {
+                    "type": "object",
+                    "required": [
+                      "size"
+                    ],
+                    "description": "A file you upload yourself in place of url; the answer carries upload (piece_size).",
+                    "properties": {
+                      "size": {
+                        "type": "integer",
+                        "format": "int64",
+                        "minimum": 1,
+                        "description": "The file's length in bytes."
+                      },
+                      "file_name": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "description": "Shown as the image's source."
+                      }
+                    }
+                  },
+                  "datacenter": {
+                    "type": "string"
+                  },
+                  "os_type": {
+                    "type": "string",
+                    "enum": [
+                      "linux",
+                      "windows"
+                    ],
+                    "default": "linux"
+                  },
+                  "boot_mode": {
+                    "type": "string",
+                    "enum": [
+                      "bios",
+                      "uefi"
+                    ],
+                    "default": "bios"
+                  },
+                  "labels": {
+                    "$ref": "#/components/schemas/Labels"
+                  },
+                  "project_id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "description": "The project to create it in."
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "disk",
+                      "iso"
+                    ],
+                    "default": "disk",
+                    "description": "iso: an installer image (ISO 9660), kept as it is and attached to servers with the attach_iso action; never a server's disk."
+                  }
+                },
+                "description": "Give url or upload, not both."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Import started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomImage"
+                    },
+                    "action_id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "upload": {
+                      "$ref": "#/components/schemas/ImageUpload"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "action_id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         }
       }
@@ -2163,6 +2326,45 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/ip-blocks": {
+      "get": {
+        "operationId": "listIPBlocks",
+        "tags": [
+          "IP blocks"
+        ],
+        "summary": "List the account's own IPv4 blocks",
+        "description": "Blocks linked to the account, with every address on a server. Their addresses are not billed.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/page"
+          },
+          {
+            "$ref": "#/components/parameters/per_page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IPBlockList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
           }
         }
       }
@@ -2374,6 +2576,14 @@
                     "format": "int64",
                     "description": "Project to create it in; the account's Default project when absent.",
                     "minimum": 1
+                  },
+                  "ipv4_block": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/IPv4BlockInput"
+                      }
+                    ],
+                    "description": "Take the public IPv4 VIP from the account's own block (needs `public_interface`, else 422 `block_public_interface_required`)."
                   }
                 },
                 "required": [
@@ -2846,6 +3056,14 @@
                     "format": "int64",
                     "description": "Project to create it in; the account's Default project when absent.",
                     "minimum": 1
+                  },
+                  "ipv4_block": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/IPv4BlockInput"
+                      }
+                    ],
+                    "description": "Take the public IPv4 from the account's own block instead of ours."
                   }
                 },
                 "required": [
@@ -4372,6 +4590,46 @@
         "security": []
       }
     },
+    "/public/image-exports/{token}": {
+      "get": {
+        "operationId": "downloadImageExport",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Download a custom image by its export link",
+        "description": "The data of the image an export link names (the link is the credential; no token). Used by another region to copy the image.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image data.",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Too many requests from this address."
+          }
+        }
+      }
+    },
     "/servers": {
       "get": {
         "operationId": "listServers",
@@ -5336,7 +5594,11 @@
               "enable_rescue",
               "disable_rescue",
               "reset_password",
-              "change_ipv4"
+              "change_ipv4",
+              "change_storage_tier",
+              "assign_block_ips",
+              "unassign_block_ips",
+              "assign_ipv4"
             ]
           }
         }
@@ -5347,7 +5609,7 @@
           "Server actions"
         ],
         "summary": "Run a server action",
-        "description": "Power (`poweron`, `poweroff` hard, `shutdown` ACPI, `reboot`, `reset`), `rebuild` from an image (new root password), `change_plan`, `enable_rescue` / `disable_rescue`, `reset_password`, and `change_ipv4` (a paid change needs `confirm_paid: true`, else 409 `ip_change_fee_not_confirmed`). The other server actions have paths of their own.",
+        "description": "Power (`poweron`, `poweroff` hard, `shutdown` ACPI, `reboot`, `reset`), `rebuild` from an image (new root password), `change_plan`, `enable_rescue` / `disable_rescue`, `attach_iso` (`image`: one of your ISO custom images, `custom:<id>`, in the server's datacenter: the server boots from it as its CD drive, its disks attached, until `detach_iso`), `reset_password`, and `change_ipv4` (a paid change needs `confirm_paid: true`, else 409 `ip_change_fee_not_confirmed`), and `change_storage_tier` (moves the disk to another storage tier in place, running or not; billed at the new tier's price from then on). `assign_block_ips` puts addresses of the account's own IPv4 block on the server (no charge; its primary IPv4 is the address the datacenter's DHCP gives it, the first of its block addresses as text, e.g. `.10` before `.2`), `unassign_block_ips` takes them off; both answer with `guest_ip_config`, the script that configures the addresses inside the server. `assign_ipv4` gives a server without public IPv4 one of ours (billed like any primary IPv4). A primary IPv4 from the account's own block cannot be changed with `change_ipv4` (409 `ip_change_own_block`). The other server actions have paths of their own.",
         "requestBody": {
           "required": false,
           "content": {
@@ -5631,6 +5893,57 @@
         }
       }
     },
+    "/servers/{id}/guest-ip-config": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "operationId": "getServerGuestIPConfig",
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Get the guest configuration of a server's own-block addresses",
+        "description": "The script (per OS family) that configures every address of the account's own IPv4 block the server has inside its operating system, persistently and safe to run again. `data` is null for a server without such addresses. New servers get the same at their first boot through cloud-init.",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/GuestIPConfig"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
     "/servers/{id}/ip-changes": {
       "parameters": [
         {
@@ -5891,6 +6204,60 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/ServerStorage"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/servers/{id}/traffic": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "operationId": "getServerTraffic",
+        "tags": [
+          "Servers"
+        ],
+        "summary": "Get a server's traffic this period",
+        "description": "The download of the current traffic period against the plan's quota. `data` is null for a server whose plan has no traffic quota (unmetered). There is no network cap: download above the quota is billed per GB.",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ServerTraffic"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -6251,6 +6618,14 @@
                     "format": "int64",
                     "description": "Project to create it in; the account's Default project when absent.",
                     "minimum": 1
+                  },
+                  "storage_tier": {
+                    "type": "string",
+                    "description": "Disk tier, a code of the datacenter's `storage_tiers`; the default tier when absent. A datacenter with a single disk tier refuses one (422 `invalid_storage_tier`)."
+                  },
+                  "accept_storage_risk": {
+                    "type": "boolean",
+                    "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data)."
                   }
                 },
                 "required": [
@@ -6489,7 +6864,8 @@
             "enum": [
               "attach",
               "detach",
-              "resize"
+              "resize",
+              "change_storage_tier"
             ]
           }
         }
@@ -6500,13 +6876,13 @@
           "Volumes"
         ],
         "summary": "Run a volume action",
-        "description": "`attach` to a server (`server_id`), `detach`, or `resize` (`size_gb`, grow only).",
+        "description": "`attach` to a server (`server_id`), `detach`, `resize` (`size_gb`, grow only), or `change_storage_tier` (`storage_tier`, `accept_storage_risk`).",
         "requestBody": {
           "required": false,
           "content": {
             "application/json": {
               "schema": {
-                "description": "`attach` takes `server_id`, `resize` takes `size_gb`; `detach` takes no body.",
+                "description": "`attach` takes `server_id`, `resize` takes `size_gb`, `change_storage_tier` takes `storage_tier`; `detach` takes no body.",
                 "anyOf": [
                   {
                     "type": "object",
@@ -6535,6 +6911,22 @@
                       "size_gb"
                     ],
                     "title": "resize"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "storage_tier": {
+                        "type": "string"
+                      },
+                      "accept_storage_risk": {
+                        "type": "boolean",
+                        "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data)."
+                      }
+                    },
+                    "required": [
+                      "storage_tier"
+                    ],
+                    "title": "change_storage_tier"
                   }
                 ]
               }
@@ -6578,6 +6970,378 @@
           },
           "503": {
             "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/images/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "operationId": "getCustomImage",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Get a custom image",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomImage"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateCustomImage",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Update a custom image",
+        "description": "Every field is optional: what is sent is changed, the rest stays.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,61}[a-zA-Z0-9])?$"
+                  },
+                  "labels": {
+                    "$ref": "#/components/schemas/Labels"
+                  },
+                  "protection_delete": {
+                    "type": "boolean"
+                  },
+                  "project_id": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Move it to this project of the account.",
+                    "minimum": 1
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CustomImage"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCustomImage",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Delete a custom image",
+        "responses": {
+          "202": {
+            "description": "Accepted; follow the action.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        },
+        "description": "Deletes it, and its billing ends this hour. An image still importing is cancelled."
+      }
+    },
+    "/images/{id}/upload": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "operationId": "getCustomImageUpload",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Where a custom image's upload stands",
+        "description": "How much of the file the datacenter holds: continue an interrupted upload from received.",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImageUpload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "operationId": "uploadCustomImagePiece",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Send a piece of a custom image's file",
+        "description": "The next piece of the file, in order, one at a time: the bytes from offset, as the body with its Content-Length (piece_size, up to 64 MiB). Not rate limited. After the last piece the image is checked and stored like an import from a URL; follow the create's action.",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "The piece's first byte in the file."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Piece stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImageUpload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The piece does not continue the upload (code wrong_offset, with received: send from there), or another piece is still arriving (upload_busy), or the image no longer waits for its file (upload_closed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "received": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "411": {
+            "description": "No Content-Length."
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/images/{id}/actions/export": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "post": {
+        "operationId": "exportCustomImage",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Sign a link to copy a custom image to another region",
+        "description": "A link, good for 24 hours, that streams an available custom image out of its region. To copy the image, import that link in the other region (POST /images with url and the same os_type and boot_mode): the other region fetches it from this one. Whoever holds the link can download the image; it stops working when the image is deleted.",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "expires_at"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "os_type": {
+                          "type": "string",
+                          "enum": [
+                            "linux",
+                            "windows"
+                          ]
+                        },
+                        "boot_mode": {
+                          "type": "string",
+                          "enum": [
+                            "bios",
+                            "uefi"
+                          ]
+                        },
+                        "disk_gb": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The image is not available yet (image_not_ready)."
           }
         }
       }
@@ -6695,7 +7459,7 @@
         }
       },
       "Conflict": {
-        "description": "The resource's state does not allow this now. Codes: `already_assigned`, `already_attached`, `already_exists`, `applied_by_selector`, `backup_already_enabled`, `backup_in_progress`, `backup_not_enabled`, `backup_too_soon`, `conflict`, `elastic_ip_busy`, `firewall_protected`, `floating_ip_busy`, `image_not_ready`, `ip_change_fee_not_confirmed`, `ip_change_in_progress`, `ip_in_use`, `last_subnet`, `lb_busy`, `lb_not_ready`, `metrics_unavailable`, `name_taken`, `nat_gateway_busy`, `nat_gateway_required`, `network_attached`, `network_detached`, `network_in_use`, `network_not_ready`, `network_required`, `not_applied`, `not_assigned`, `not_attached`, `not_ready`, `placement_group_busy`, `placement_group_in_use`, `plan_sold_out`, `primary_network`, `protected`, `rebuild_protected`, `rescue_disabled`, `rescue_enabled`, `resource_in_use`, `server_busy`, `server_in_rescue`, `server_must_be_off`, `server_not_billed_yet`, `server_not_ready`, `server_not_running`, `snapshots_in_progress`, `subnet_exists`, `subnet_in_use`, `subnet_not_ready`, `target_exists`, `type_too_small`, `volume_attached`, `volume_busy`, `volume_detached`, `volume_not_ready`, `volume_protected`.",
+        "description": "The resource's state does not allow this now. Codes: `already_assigned`, `already_attached`, `already_exists`, `applied_by_selector`, `backup_already_enabled`, `backup_in_progress`, `backup_not_convertible`, `backup_not_enabled`, `backup_too_soon`, `block_full`, `block_ip_in_use`, `block_not_active`, `conflict`, `elastic_ip_busy`, `firewall_protected`, `floating_ip_busy`, `has_public_ipv4`, `image_not_ready`, `ip_change_fee_not_confirmed`, `ip_change_in_progress`, `ip_change_own_block`, `ip_in_use`, `ipv4_sold_out`, `last_subnet`, `lb_busy`, `lb_not_ready`, `metrics_unavailable`, `name_taken`, `nat_gateway_busy`, `nat_gateway_required`, `network_attached`, `network_detached`, `network_in_use`, `network_not_ready`, `network_required`, `no_public_port`, `not_applied`, `not_assigned`, `not_attached`, `not_ready`, `password_reset_unsupported`, `placement_group_busy`, `placement_group_in_use`, `plan_sold_out`, `primary_network`, `protected`, `rebuild_protected`, `rescue_disabled`, `rescue_enabled`, `resource_in_use`, `server_busy`, `server_in_rescue`, `server_must_be_off`, `server_not_billed_yet`, `server_not_ready`, `server_not_running`, `snapshots_in_progress`, `subnet_exists`, `subnet_in_use`, `subnet_not_ready`, `target_exists`, `type_too_small`, `volume_attached`, `volume_busy`, `volume_detached`, `volume_not_ready`, `volume_protected`.",
         "content": {
           "application/json": {
             "schema": {
@@ -6705,7 +7469,7 @@
         }
       },
       "UnprocessableEntity": {
-        "description": "The request is well-formed but refused. Codes: `datacenter_closed`, `datacenter_mismatch`, `datacenter_not_found`, `delete_note_required`, `delete_note_too_long`, `disk_cannot_shrink`, `dns_ptr_rejected`, `feature_unavailable`, `firewall_not_found`, `image_needs_more_ram`, `image_not_found`, `image_required`, `image_too_large`, `invalid_algorithm`, `invalid_count`, `invalid_cursor`, `invalid_delete_reason`, `invalid_description`, `invalid_dns_ptr`, `invalid_filesystem`, `invalid_filter`, `invalid_input`, `invalid_ip`, `invalid_ip_range`, `invalid_kind`, `invalid_label`, `invalid_label_selector`, `invalid_labels`, `invalid_metrics`, `invalid_name`, `invalid_operation`, `invalid_page`, `invalid_project`, `invalid_request`, `invalid_route`, `invalid_rule`, `invalid_size`, `invalid_ssh_key`, `invalid_state`, `invalid_subnet`, `invalid_target`, `invalid_target_ip`, `invalid_type`, `invalid_user_data`, `invalid_window`, `ip_change_limit_reached`, `ip_change_unavailable`, `ip_outside_network`, `ip_reserved`, `ipv6_unavailable`, `lb_type_not_found`, `network_listed_twice`, `network_not_found`, `network_required`, `no_public_ipv4`, `not_private_range`, `order_unavailable`, `placement_group_datacenter`, `placement_group_full`, `placement_group_not_found`, `plan_not_found`, `plan_unavailable`, `private_ip_required`, `project_not_found`, `quota_exceeded`, `same_algorithm`, `same_plan`, `same_type`, `server_has_public_ip`, `server_not_found`, `server_not_in_network`, `server_private_only`, `server_required`, `sku_unavailable`, `ssh_key_not_found`, `subnet_not_found`, `subnet_outside_range`, `subnet_overlaps`, `too_many_labels`, `too_many_networks`, `too_many_routes`, `too_many_rules`, `too_many_selectors`, `too_many_services`, `too_many_ssh_keys`, `too_many_subnets`, `too_many_targets`, `too_many_volumes`, `user_data_too_large`, `volume_cannot_shrink`, `volume_not_found`, `volumes_need_one_server`.",
+        "description": "The request is well-formed but refused. Codes: `assign_ipv4_unavailable`, `block_count_exceeds_free`, `block_datacenter_mismatch`, `block_ip_listed_twice`, `block_ip_not_on_server`, `block_ip_reserved`, `block_ipv4_only`, `block_ipv4_required`, `block_not_found`, `block_public_interface_required`, `block_single_server`, `block_unavailable`, `datacenter_closed`, `datacenter_mismatch`, `datacenter_not_found`, `delete_note_required`, `delete_note_too_long`, `disk_cannot_shrink`, `dns_ptr_rejected`, `feature_unavailable`, `firewall_not_found`, `image_needs_more_ram`, `image_not_found`, `image_required`, `image_too_large`, `invalid_algorithm`, `invalid_block_count`, `invalid_block_ip`, `invalid_block_request`, `invalid_count`, `invalid_cursor`, `invalid_delete_reason`, `invalid_description`, `invalid_dns_ptr`, `invalid_filesystem`, `invalid_filter`, `invalid_input`, `invalid_ip`, `invalid_ip_range`, `invalid_kind`, `invalid_label`, `invalid_label_selector`, `invalid_labels`, `invalid_metrics`, `invalid_name`, `invalid_operation`, `invalid_page`, `invalid_project`, `invalid_request`, `invalid_route`, `invalid_rule`, `invalid_size`, `invalid_ssh_key`, `invalid_state`, `invalid_storage_tier`, `invalid_subnet`, `invalid_target`, `invalid_target_ip`, `invalid_type`, `invalid_user_data`, `invalid_window`, `ip_change_limit_reached`, `ip_change_unavailable`, `ip_outside_network`, `ip_reserved`, `ips_required`, `ipv6_unavailable`, `lb_type_not_found`, `network_listed_twice`, `network_not_found`, `network_required`, `no_public_ipv4`, `not_private_range`, `order_unavailable`, `placement_group_datacenter`, `placement_group_full`, `placement_group_not_found`, `plan_not_found`, `plan_unavailable`, `private_ip_required`, `project_not_found`, `quota_exceeded`, `rdns_range_unavailable`, `same_algorithm`, `same_plan`, `same_storage_tier`, `same_type`, `server_has_public_ip`, `server_not_found`, `server_not_in_network`, `server_private_only`, `server_required`, `sku_unavailable`, `ssh_key_not_found`, `storage_risk_not_accepted`, `subnet_not_found`, `subnet_outside_range`, `subnet_overlaps`, `too_many_labels`, `too_many_networks`, `too_many_routes`, `too_many_rules`, `too_many_selectors`, `too_many_services`, `too_many_ssh_keys`, `too_many_subnets`, `too_many_targets`, `too_many_volumes`, `user_data_too_large`, `volume_cannot_shrink`, `volume_not_found`, `volumes_need_one_server`.",
         "content": {
           "application/json": {
             "schema": {
@@ -6735,7 +7499,7 @@
         }
       },
       "ServiceUnavailable": {
-        "description": "The datacenter or a dependency is briefly out of reach; try again after `Retry-After`. Codes: `datacenter_unavailable`, `projects_unavailable`, `rdns_temporarily_unavailable`, `ssh_keys_unavailable`, `unavailable`.",
+        "description": "The datacenter or a dependency is briefly out of reach; try again after `Retry-After`. Codes: `datacenter_unavailable`, `projects_unavailable`, `rdns_temporarily_unavailable`, `ssh_keys_unavailable`, `storage_tiers_unavailable`, `unavailable`.",
         "content": {
           "application/json": {
             "schema": {
@@ -7103,6 +7867,45 @@
           "retention"
         ]
       },
+      "BlockIPsInput": {
+        "type": "object",
+        "description": "Exactly one of `count`, `addresses` or `all` (else 422 `invalid_block_request`). An address already on a server is 409 `block_ip_in_use`; asking for more than are free is 422 `block_count_exceeds_free`. Addresses of the customer's own block are never billed as IPv4.",
+        "properties": {
+          "block_id": {
+            "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the server's datacenter.",
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "description": "How many free addresses to take at random.",
+            "minimum": 1
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "These addresses of the block (not its network, gateway or broadcast address)."
+          },
+          "all": {
+            "type": "boolean",
+            "description": "Every free address of the block."
+          }
+        },
+        "required": [
+          "block_id"
+        ]
+      },
       "CatalogImage": {
         "type": "object",
         "description": "An image of a datacenter's catalog, as the create form shows it.",
@@ -7350,6 +8153,13 @@
           "ipv6": {
             "type": "boolean",
             "description": "Whether `features` contains `ipv6`."
+          },
+          "storage_tiers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorageTier"
+            },
+            "description": "Disk tiers an order here chooses from, in display order; absent for a datacenter with a single disk tier."
           }
         },
         "required": [
@@ -7437,6 +8247,14 @@
             "type": "integer",
             "format": "int64",
             "description": "Project the resource is in."
+          },
+          "customer_block_id": {
+            "type": "string",
+            "description": "The account's own IPv4 block (`GET /ip-blocks`) the public IPv4 is from, as a string; empty for one of ours. Such an address is never billed as IPv4."
+          },
+          "customer_block_prefix": {
+            "type": "string",
+            "description": "That block's prefix, e.g. `203.0.113.0/24`; empty for one of ours."
           }
         },
         "required": [
@@ -7449,7 +8267,9 @@
           "protection_delete",
           "labels",
           "created_at",
-          "project_id"
+          "project_id",
+          "customer_block_id",
+          "customer_block_prefix"
         ]
       },
       "ElasticIPList": {
@@ -7522,16 +8342,23 @@
             "applied_by_selector",
             "backup_already_enabled",
             "backup_in_progress",
+            "backup_not_convertible",
             "backup_not_enabled",
             "backup_too_soon",
+            "block_full",
+            "block_ip_in_use",
+            "block_not_active",
             "conflict",
             "elastic_ip_busy",
             "firewall_protected",
             "floating_ip_busy",
+            "has_public_ipv4",
             "image_not_ready",
             "ip_change_fee_not_confirmed",
             "ip_change_in_progress",
+            "ip_change_own_block",
             "ip_in_use",
+            "ipv4_sold_out",
             "last_subnet",
             "lb_busy",
             "lb_not_ready",
@@ -7544,10 +8371,12 @@
             "network_in_use",
             "network_not_ready",
             "network_required",
+            "no_public_port",
             "not_applied",
             "not_assigned",
             "not_attached",
             "not_ready",
+            "password_reset_unsupported",
             "placement_group_busy",
             "placement_group_in_use",
             "plan_sold_out",
@@ -7576,6 +8405,18 @@
             "volume_protected"
           ],
           "422": [
+            "assign_ipv4_unavailable",
+            "block_count_exceeds_free",
+            "block_datacenter_mismatch",
+            "block_ip_listed_twice",
+            "block_ip_not_on_server",
+            "block_ip_reserved",
+            "block_ipv4_only",
+            "block_ipv4_required",
+            "block_not_found",
+            "block_public_interface_required",
+            "block_single_server",
+            "block_unavailable",
             "datacenter_closed",
             "datacenter_mismatch",
             "datacenter_not_found",
@@ -7590,6 +8431,9 @@
             "image_required",
             "image_too_large",
             "invalid_algorithm",
+            "invalid_block_count",
+            "invalid_block_ip",
+            "invalid_block_request",
             "invalid_count",
             "invalid_cursor",
             "invalid_delete_reason",
@@ -7615,6 +8459,7 @@
             "invalid_size",
             "invalid_ssh_key",
             "invalid_state",
+            "invalid_storage_tier",
             "invalid_subnet",
             "invalid_target",
             "invalid_target_ip",
@@ -7625,6 +8470,7 @@
             "ip_change_unavailable",
             "ip_outside_network",
             "ip_reserved",
+            "ips_required",
             "ipv6_unavailable",
             "lb_type_not_found",
             "network_listed_twice",
@@ -7641,8 +8487,10 @@
             "private_ip_required",
             "project_not_found",
             "quota_exceeded",
+            "rdns_range_unavailable",
             "same_algorithm",
             "same_plan",
+            "same_storage_tier",
             "same_type",
             "server_has_public_ip",
             "server_not_found",
@@ -7651,6 +8499,7 @@
             "server_required",
             "sku_unavailable",
             "ssh_key_not_found",
+            "storage_risk_not_accepted",
             "subnet_not_found",
             "subnet_outside_range",
             "subnet_overlaps",
@@ -7683,6 +8532,7 @@
             "projects_unavailable",
             "rdns_temporarily_unavailable",
             "ssh_keys_unavailable",
+            "storage_tiers_unavailable",
             "unavailable"
           ]
         }
@@ -7989,6 +8839,14 @@
             "type": "integer",
             "format": "int64",
             "description": "Project the resource is in."
+          },
+          "customer_block_id": {
+            "type": "string",
+            "description": "The account's own IPv4 block (`GET /ip-blocks`) the public IPv4 is from, as a string; empty for one of ours. Such an address is never billed as IPv4."
+          },
+          "customer_block_prefix": {
+            "type": "string",
+            "description": "That block's prefix, e.g. `203.0.113.0/24`; empty for one of ours."
           }
         },
         "required": [
@@ -8004,7 +8862,9 @@
           "protection_delete",
           "labels",
           "created_at",
-          "project_id"
+          "project_id",
+          "customer_block_id",
+          "customer_block_prefix"
         ]
       },
       "FloatingIPList": {
@@ -8014,6 +8874,281 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/FloatingIP"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "GuestIPConfig": {
+        "type": "object",
+        "description": "Configuring the server's own-block addresses inside its operating system: only the primary IPv4 comes by DHCP, every other address answers only once configured in the server.",
+        "properties": {
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every address of the account's own block the server has (or will have once the action is done), its primary IPv4 first."
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses taken off (`unassign_block_ips`): the script deletes them in the server."
+          },
+          "prefix_length": {
+            "type": "integer",
+            "description": "The block's prefix length."
+          },
+          "gateway": {
+            "type": "string",
+            "description": "The block's gateway (never assignable)."
+          },
+          "not_assignable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Addresses of the block no server can take: what the datacenter's DHCP and metadata hold (e.g. the `.1` of a /24) and the gateway."
+          },
+          "recommended": {
+            "type": "string",
+            "description": "The family of the server's image.",
+            "enum": [
+              "netplan",
+              "networkmanager",
+              "ifupdown",
+              "auto"
+            ]
+          },
+          "snippets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GuestIPSnippet"
+            },
+            "description": "The script per family."
+          }
+        },
+        "required": [
+          "addresses",
+          "removed",
+          "prefix_length",
+          "gateway",
+          "not_assignable",
+          "recommended",
+          "snippets"
+        ]
+      },
+      "GuestIPSnippet": {
+        "type": "object",
+        "properties": {
+          "family": {
+            "type": "string",
+            "description": "`netplan` (Ubuntu, Debian 13), `networkmanager` (AlmaLinux, Rocky Linux, CentOS Stream, Fedora), `ifupdown` (Debian 12 and older), `auto` (any Linux: detects which one the server uses).",
+            "enum": [
+              "netplan",
+              "networkmanager",
+              "ifupdown",
+              "auto"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Which systems it is for."
+          },
+          "script": {
+            "type": "string",
+            "description": "A POSIX shell script to run as root on the server. Safe to run again."
+          }
+        },
+        "required": [
+          "family",
+          "title",
+          "script"
+        ]
+      },
+      "IPBlock": {
+        "type": "object",
+        "description": "An IPv4 block the customer owns or leases, announced in one datacenter for the account's servers.",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unique identifier.",
+            "minimum": 1
+          },
+          "datacenter": {
+            "type": "string",
+            "description": "Datacenter code, e.g. `ovh`.",
+            "examples": [
+              "ovh"
+            ]
+          },
+          "prefix": {
+            "type": "string",
+            "description": "The block, e.g. `203.0.113.0/24`."
+          },
+          "prefix_length": {
+            "type": "integer"
+          },
+          "netmask": {
+            "type": "string"
+          },
+          "gateway": {
+            "type": "string",
+            "description": "The block's gateway: its last usable address, never given to a server."
+          },
+          "network": {
+            "type": "string"
+          },
+          "broadcast": {
+            "type": "string"
+          },
+          "first_usable": {
+            "type": "string",
+            "description": "First address a server can take."
+          },
+          "last_usable": {
+            "type": "string",
+            "description": "Last address a server can take."
+          },
+          "usable": {
+            "type": "integer",
+            "description": "Addresses servers can take (the pool without what the platform holds)."
+          },
+          "used": {
+            "type": "integer"
+          },
+          "free": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "attaching",
+              "active",
+              "detaching"
+            ]
+          },
+          "addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IPBlockAddress"
+            },
+            "description": "Every address of the block in use, with what uses it."
+          },
+          "reserved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ip": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "`platform`: held by the datacenter's DHCP and metadata port.",
+                  "enum": [
+                    "network",
+                    "gateway",
+                    "broadcast",
+                    "platform"
+                  ]
+                }
+              },
+              "required": [
+                "ip",
+                "reason"
+              ]
+            },
+            "description": "Addresses of the block no resource can take."
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was created (RFC 3339).",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "datacenter",
+          "prefix",
+          "prefix_length",
+          "netmask",
+          "gateway",
+          "network",
+          "broadcast",
+          "first_usable",
+          "last_usable",
+          "usable",
+          "used",
+          "free",
+          "status",
+          "addresses",
+          "reserved",
+          "created_at"
+        ]
+      },
+      "IPBlockAddress": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "server_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The server for a server's address (its primary IPv4 included), 0 otherwise."
+          },
+          "primary": {
+            "type": "boolean",
+            "description": "A server's primary IPv4."
+          },
+          "resource_type": {
+            "type": "string",
+            "description": "What uses the address: a server's primary IPv4 is its `primary_ip`, its other addresses the `server`.",
+            "enum": [
+              "server",
+              "primary_ip",
+              "floating_ip",
+              "elastic_ip",
+              "router",
+              "load_balancer"
+            ]
+          },
+          "resource_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Id of what uses it."
+          },
+          "resource_name": {
+            "type": "string",
+            "description": "Name of what uses it."
+          }
+        },
+        "required": [
+          "ip",
+          "server_id",
+          "primary",
+          "resource_type",
+          "resource_id",
+          "resource_name"
+        ]
+      },
+      "IPBlockList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IPBlock"
             }
           },
           "meta": {
@@ -8182,6 +9317,33 @@
           "completed_at"
         ]
       },
+      "IPv4BlockInput": {
+        "type": "object",
+        "description": "Take the public IPv4 from the account's own block instead of ours. Refusals: 422 `block_not_found`, `block_datacenter_mismatch`, `invalid_block_ip`, `block_ip_reserved`; 409 `block_not_active`, `block_ip_in_use`, `block_full`. An address of the customer's own block is never billed as IPv4: a floating or elastic IP from it is free; a router or load balancer costs its type's price.",
+        "properties": {
+          "block_id": {
+            "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the resource's datacenter.",
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              },
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              }
+            ]
+          },
+          "address": {
+            "type": "string",
+            "description": "This address of the block (not its network, gateway or broadcast address); a random free one when empty."
+          }
+        },
+        "required": [
+          "block_id"
+        ]
+      },
       "Image": {
         "type": "object",
         "description": "Any image a server can be created from.",
@@ -8252,6 +9414,39 @@
             ],
             "description": "Null for platform images.",
             "format": "date-time"
+          },
+          "size_gb": {
+            "type": "number",
+            "nullable": true,
+            "description": "Custom images only."
+          },
+          "os_type": {
+            "type": "string",
+            "description": "Custom images only."
+          },
+          "boot_mode": {
+            "type": "string",
+            "description": "Custom images only."
+          },
+          "format": {
+            "type": "string",
+            "description": "Custom images only."
+          },
+          "source_url": {
+            "type": "string",
+            "description": "Custom images only."
+          },
+          "error_message": {
+            "type": "string",
+            "description": "Custom images only."
+          },
+          "media": {
+            "type": "string",
+            "enum": [
+              "disk",
+              "iso"
+            ],
+            "description": "A custom image's: iso for an installer ISO."
           }
         },
         "required": [
@@ -8689,6 +9884,14 @@
             "type": "integer",
             "format": "int64",
             "description": "Project the resource is in."
+          },
+          "customer_block_id": {
+            "type": "string",
+            "description": "The account's own IPv4 block (`GET /ip-blocks`) the public IPv4 is from, as a string; empty for one of ours. Such an address is never billed as IPv4."
+          },
+          "customer_block_prefix": {
+            "type": "string",
+            "description": "That block's prefix, e.g. `203.0.113.0/24`; empty for one of ours."
           }
         },
         "required": [
@@ -8711,7 +9914,9 @@
           "labels",
           "locked",
           "created_at",
-          "project_id"
+          "project_id",
+          "customer_block_id",
+          "customer_block_prefix"
         ]
       },
       "LoadBalancerList": {
@@ -8955,6 +10160,14 @@
             "type": "integer",
             "format": "int64",
             "description": "Project the resource is in."
+          },
+          "customer_block_id": {
+            "type": "string",
+            "description": "The account's own IPv4 block (`GET /ip-blocks`) the public IPv4 is from, as a string; empty for one of ours. Such an address is never billed as IPv4."
+          },
+          "customer_block_prefix": {
+            "type": "string",
+            "description": "That block's prefix, e.g. `203.0.113.0/24`; empty for one of ours."
           }
         },
         "required": [
@@ -8969,7 +10182,9 @@
           "labels",
           "subnets",
           "created_at",
-          "project_id"
+          "project_id",
+          "customer_block_id",
+          "customer_block_prefix"
         ]
       },
       "NATGatewayList": {
@@ -9340,6 +10555,14 @@
           },
           "availability": {
             "$ref": "#/components/schemas/Availability"
+          },
+          "tier_prices": {
+            "type": "object",
+            "description": "The plan's price on each storage tier, by tier code; absent where the datacenter has a single disk tier.",
+            "properties": {},
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TierPrice"
+            }
           }
         },
         "required": [
@@ -9408,6 +10631,14 @@
           },
           "is_active": {
             "type": "boolean"
+          },
+          "tier_prices": {
+            "type": "object",
+            "description": "`volume_gb`: the per-GB price on each storage tier, by tier code.",
+            "properties": {},
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TierPrice"
+            }
           }
         },
         "required": [
@@ -9475,6 +10706,14 @@
             "type": "integer",
             "format": "int64",
             "description": "Project the resource is in."
+          },
+          "customer_block_id": {
+            "type": "string",
+            "description": "The account's own IPv4 block (`GET /ip-blocks`) the public IPv4 is from, as a string; empty for one of ours. Such an address is never billed as IPv4."
+          },
+          "customer_block_prefix": {
+            "type": "string",
+            "description": "That block's prefix, e.g. `203.0.113.0/24`; empty for one of ours."
           }
         },
         "required": [
@@ -9487,7 +10726,9 @@
           "dns_ptr",
           "auto_delete",
           "created_at",
-          "project_id"
+          "project_id",
+          "customer_block_id",
+          "customer_block_prefix"
         ]
       },
       "PrimaryIPList": {
@@ -9892,6 +11133,22 @@
               }
             ],
             "description": "Present on `GET /servers/{id}` only."
+          },
+          "storage_tier": {
+            "type": "string",
+            "description": "Storage tier (copies of the data) of its disk, a code of the datacenter's `storage_tiers`; empty in a datacenter with a single disk tier."
+          },
+          "block_addresses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServerBlockAddress"
+            },
+            "description": "Its addresses from the account's own IPv4 blocks, primary first. Present on `GET /servers/{id}` only."
+          },
+          "iso": {
+            "type": "string",
+            "nullable": true,
+            "description": "The ISO the server is booted from (custom:<id>), or null."
           }
         },
         "required": [
@@ -9910,7 +11167,30 @@
           "labels",
           "created_at",
           "protection_rebuild",
-          "project_id"
+          "project_id",
+          "storage_tier"
+        ]
+      },
+      "ServerBlockAddress": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "block_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The account's IPv4 block it is from."
+          },
+          "primary": {
+            "type": "boolean",
+            "description": "The server's primary IPv4."
+          }
+        },
+        "required": [
+          "ip",
+          "block_id",
+          "primary"
         ]
       },
       "ServerCost": {
@@ -10043,6 +11323,14 @@
             "format": "int64",
             "description": "Project to create it in; the account's Default project when absent.",
             "minimum": 1
+          },
+          "storage_tier": {
+            "type": "string",
+            "description": "Disk tier, a code of the datacenter's `storage_tiers`; the default tier when absent. A datacenter with a single disk tier refuses one (422 `invalid_storage_tier`)."
+          },
+          "accept_storage_risk": {
+            "type": "boolean",
+            "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data)."
           }
         },
         "required": [
@@ -10369,11 +11657,19 @@
               ]
             },
             "description": "Private networks to attach it to."
+          },
+          "ipv4_block": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BlockIPsInput"
+              }
+            ],
+            "description": "Take the public IPv4 from the account's own block instead of ours (the first address is the primary one). Needs `enable_ipv4` and `count` 1."
           }
         }
       },
       "ServerOperationRequest": {
-        "description": "The body depends on `op`: `rebuild` takes `image`, `change_plan` takes `plan_id`, `change_ipv4` optionally takes `confirm_paid`; the others take no body.",
+        "description": "The body depends on `op`: `rebuild` takes `image`, `change_plan` takes `plan_id`, `change_ipv4` optionally takes `confirm_paid`, `change_storage_tier` takes `storage_tier` (and `accept_storage_risk`), `assign_block_ips` takes a `BlockIPsInput`, `unassign_block_ips` takes `ips`; the others take no body.",
         "anyOf": [
           {
             "type": "object",
@@ -10411,6 +11707,44 @@
               }
             },
             "title": "change_ipv4"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "storage_tier": {
+                "type": "string",
+                "description": "The tier to move the disk to."
+              },
+              "accept_storage_risk": {
+                "type": "boolean",
+                "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data)."
+              }
+            },
+            "required": [
+              "storage_tier"
+            ],
+            "title": "change_storage_tier"
+          },
+          {
+            "$ref": "#/components/schemas/BlockIPsInput",
+            "title": "assign_block_ips"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ips": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Own-block addresses of the server to take off it.",
+                "minItems": 1
+              }
+            },
+            "required": [
+              "ips"
+            ],
+            "title": "unassign_block_ips"
           }
         ]
       },
@@ -10424,6 +11758,9 @@
           "root_password": {
             "type": "string",
             "description": "The new root password (`rebuild`, `enable_rescue`, `reset_password`), shown once."
+          },
+          "guest_ip_config": {
+            "$ref": "#/components/schemas/GuestIPConfig"
           }
         },
         "required": [
@@ -10485,6 +11822,14 @@
             "format": "int64",
             "description": "Project the resource is in."
           },
+          "customer_block_id": {
+            "type": "string",
+            "description": "The account's own IPv4 block (`GET /ip-blocks`) the public IPv4 is from, as a string; empty for one of ours. Such an address is never billed as IPv4."
+          },
+          "customer_block_prefix": {
+            "type": "string",
+            "description": "That block's prefix, e.g. `203.0.113.0/24`; empty for one of ours."
+          },
           "cidr": {
             "type": "string"
           },
@@ -10503,6 +11848,8 @@
           "auto_delete",
           "created_at",
           "project_id",
+          "customer_block_id",
+          "customer_block_prefix",
           "cidr",
           "gateway"
         ]
@@ -10565,6 +11912,58 @@
         "required": [
           "root_disk",
           "rescue"
+        ]
+      },
+      "ServerTraffic": {
+        "type": "object",
+        "properties": {
+          "period_key": {
+            "type": "string",
+            "description": "The traffic period: a calendar month of the install's calendar, e.g. `1405-09` (Jalali)."
+          },
+          "period_start": {
+            "type": "string",
+            "description": "Start of the period (inclusive).",
+            "format": "date-time"
+          },
+          "period_end": {
+            "type": "string",
+            "description": "End of the period (exclusive).",
+            "format": "date-time"
+          },
+          "quota_gb": {
+            "type": "integer",
+            "description": "Download included in the period, in GB (2^30 bytes): the plan's, whole, whatever day the server was created."
+          },
+          "download_gb": {
+            "type": "number",
+            "description": "Downloaded (received by the server) this period so far, GB with 3 decimals. Updated about every 15 minutes."
+          },
+          "upload_gb": {
+            "type": "number",
+            "description": "Uploaded (sent by the server) this period so far, GB with 3 decimals; free."
+          },
+          "overage_gb": {
+            "type": "number",
+            "description": "Download above the quota so far, GB with 3 decimals; billed per GB at the datacenter's price."
+          },
+          "metered": {
+            "type": "string",
+            "description": "What counts against the quota.",
+            "enum": [
+              "download"
+            ]
+          }
+        },
+        "required": [
+          "period_key",
+          "period_start",
+          "period_end",
+          "quota_gb",
+          "download_gb",
+          "upload_gb",
+          "overage_gb",
+          "metered"
         ]
       },
       "ServerUpdateRequest": {
@@ -10708,6 +12107,61 @@
           "meta"
         ]
       },
+      "StorageTier": {
+        "type": "object",
+        "description": "A way a datacenter keeps disks: how many copies of the data (arianet-infra-tasks#1642).",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What `storage_tier` takes.",
+            "examples": [
+              "ssd",
+              "ssd-r2",
+              "ssd-r1"
+            ]
+          },
+          "replicas": {
+            "type": "integer",
+            "description": "Copies of the data kept."
+          },
+          "discount_percent": {
+            "type": "number",
+            "description": "Discount on the plan and volume price; every price is in `tier_prices`."
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "Taken when an order names no tier."
+          },
+          "recommended": {
+            "type": "boolean"
+          },
+          "risk_ack_required": {
+            "type": "boolean",
+            "description": "Ordering or moving to it needs `accept_storage_risk: true`, else 422 `storage_risk_not_accepted`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "name_fa": {
+            "type": "string"
+          },
+          "description_fa": {
+            "type": "string",
+            "description": "The trade-off, in Persian."
+          }
+        },
+        "required": [
+          "code",
+          "replicas",
+          "discount_percent",
+          "is_default",
+          "recommended",
+          "risk_ack_required",
+          "name",
+          "name_fa",
+          "description_fa"
+        ]
+      },
       "Subnet": {
         "type": "object",
         "properties": {
@@ -10740,6 +12194,36 @@
           "status",
           "gateway",
           "created_at"
+        ]
+      },
+      "TierGBPrice": {
+        "type": "object",
+        "properties": {
+          "gb_hourly_price": {
+            "type": "number"
+          },
+          "gb_monthly_price": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "gb_hourly_price",
+          "gb_monthly_price"
+        ]
+      },
+      "TierPrice": {
+        "type": "object",
+        "properties": {
+          "hourly_price": {
+            "type": "number"
+          },
+          "monthly_price": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "hourly_price",
+          "monthly_price"
         ]
       },
       "Volume": {
@@ -10816,6 +12300,10 @@
             "type": "integer",
             "format": "int64",
             "description": "Project the resource is in."
+          },
+          "storage_tier": {
+            "type": "string",
+            "description": "Storage tier (copies of the data) of its disk, a code of the datacenter's `storage_tiers`; empty in a datacenter with a single disk tier."
           }
         },
         "required": [
@@ -10831,7 +12319,8 @@
           "protection_delete",
           "labels",
           "filesystem",
-          "project_id"
+          "project_id",
+          "storage_tier"
         ]
       },
       "VolumeList": {
@@ -10870,6 +12359,14 @@
           },
           "is_active": {
             "type": "boolean"
+          },
+          "tier_prices": {
+            "type": "object",
+            "description": "The per-GB price on each storage tier, by tier code; absent where the datacenter has a single disk tier.",
+            "properties": {},
+            "additionalProperties": {
+              "$ref": "#/components/schemas/TierGBPrice"
+            }
           }
         },
         "required": [
@@ -10878,6 +12375,163 @@
           "currency",
           "is_active"
         ]
+      },
+      "CustomImage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unique identifier.",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "custom"
+            ]
+          },
+          "image": {
+            "type": "string",
+            "description": "What `POST /servers` and `rebuild` take: `snapshot:<id>`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "datacenter": {
+            "type": "string",
+            "description": "Datacenter code, e.g. `ovh`.",
+            "examples": [
+              "ovh"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "importing",
+              "available",
+              "error",
+              "deleting"
+            ]
+          },
+          "size_gb": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Stored size; null until available."
+          },
+          "disk_gb": {
+            "type": "integer",
+            "description": "The smallest disk a server made from it needs: the image's own disk size, 0 until the file is checked."
+          },
+          "protection_delete": {
+            "type": "boolean",
+            "description": "Delete protection: while true the resource cannot be deleted."
+          },
+          "labels": {
+            "$ref": "#/components/schemas/Labels"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "When it was created (RFC 3339).",
+            "format": "date-time"
+          },
+          "project_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Project the resource is in."
+          },
+          "os_type": {
+            "type": "string",
+            "enum": [
+              "linux",
+              "windows"
+            ]
+          },
+          "boot_mode": {
+            "type": "string",
+            "enum": [
+              "bios",
+              "uefi"
+            ]
+          },
+          "source_url": {
+            "type": "string",
+            "description": "Where it was imported from, without credentials or query string."
+          },
+          "format": {
+            "type": "string",
+            "description": "The format the file was in: qcow2, raw, vmdk, vhd or vhdx; empty until checked."
+          },
+          "error_message": {
+            "type": "string",
+            "description": "Why the import failed, when status is error."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "disk",
+              "iso"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "image",
+          "name",
+          "description",
+          "datacenter",
+          "status",
+          "size_gb",
+          "disk_gb",
+          "protection_delete",
+          "labels",
+          "created_at",
+          "project_id"
+        ],
+        "description": "A disk image the customer imported from a URL (arianet-infra-tasks#4744). Billed per GB of the stored image at the snapshot price. Create a server from it with image \"custom:<id>\"."
+      },
+      "ImageUpload": {
+        "type": "object",
+        "required": [
+          "size",
+          "received",
+          "piece_size",
+          "state"
+        ],
+        "properties": {
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "received": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bytes the datacenter holds: send the next piece from here."
+          },
+          "piece_size": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The piece size to send (up to 64 MiB is taken)."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "uploading",
+              "processing",
+              "importing",
+              "available",
+              "error",
+              "deleting"
+            ],
+            "description": "uploading: waiting for pieces; processing: the whole file is in and is being checked and stored."
+          }
+        }
       }
     }
   }

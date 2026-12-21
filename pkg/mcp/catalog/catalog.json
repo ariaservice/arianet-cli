@@ -34,7 +34,7 @@
     "cloud:servers:write"
    ],
    "spec": "specs/cloud.json",
-   "spec_sha256": "4ebccce5ab35b25ad8ab40ec198697d90aef043a948c51ade57fe983645554a7"
+   "spec_sha256": "f6eff15f9af37f29ffd5ddd55899931226af08503e1f1fb2214b8e6719dc007d"
   },
   {
    "key": "hosting",
@@ -2461,6 +2461,38 @@
         "description": "Datacenter code, e.g. `ovh`.",
         "type": "string"
        },
+       "ipv4_block": {
+        "allOf": [
+         {
+          "description": "Take the public IPv4 from the account's own block instead of ours. Refusals: 422 `block_not_found`, `block_datacenter_mismatch`, `invalid_block_ip`, `block_ip_…",
+          "properties": {
+           "address": {
+            "description": "This address of the block (not its network, gateway or broadcast address); a random free one when empty.",
+            "type": "string"
+           },
+           "block_id": {
+            "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the resource's datacenter.",
+            "oneOf": [
+             {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+             },
+             {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+             }
+            ]
+           }
+          },
+          "required": [
+           "block_id"
+          ],
+          "type": "object"
+         }
+        ],
+        "description": "Take the address from the account's own block; not billed."
+       },
        "labels": {
         "additionalProperties": {
          "maxLength": 63,
@@ -2669,6 +2701,38 @@
        "description": {
         "type": "string"
        },
+       "ipv4_block": {
+        "allOf": [
+         {
+          "description": "Take the public IPv4 from the account's own block instead of ours. Refusals: 422 `block_not_found`, `block_datacenter_mismatch`, `invalid_block_ip`, `block_ip_…",
+          "properties": {
+           "address": {
+            "description": "This address of the block (not its network, gateway or broadcast address); a random free one when empty.",
+            "type": "string"
+           },
+           "block_id": {
+            "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the resource's datacenter.",
+            "oneOf": [
+             {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+             },
+             {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+             }
+            ]
+           }
+          },
+          "required": [
+           "block_id"
+          ],
+          "type": "object"
+         }
+        ],
+        "description": "IPv4 only: take the address from the account's own block (422 `block_ipv4_only` for IPv6); not billed."
+       },
        "labels": {
         "additionalProperties": {
          "maxLength": 63,
@@ -2758,6 +2822,38 @@
        "datacenter": {
         "description": "Datacenter code, e.g. `ovh`.",
         "type": "string"
+       },
+       "ipv4_block": {
+        "allOf": [
+         {
+          "description": "Take the public IPv4 from the account's own block instead of ours. Refusals: 422 `block_not_found`, `block_datacenter_mismatch`, `invalid_block_ip`, `block_ip_…",
+          "properties": {
+           "address": {
+            "description": "This address of the block (not its network, gateway or broadcast address); a random free one when empty.",
+            "type": "string"
+           },
+           "block_id": {
+            "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the resource's datacenter.",
+            "oneOf": [
+             {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+             },
+             {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+             }
+            ]
+           }
+          },
+          "required": [
+           "block_id"
+          ],
+          "type": "object"
+         }
+        ],
+        "description": "Take the public IPv4 VIP from the account's own block (needs `public_interface`, else 422 `block_public_interface_required`)."
        },
        "labels": {
         "additionalProperties": {
@@ -2983,6 +3079,38 @@
     "properties": {
      "body": {
       "properties": {
+       "ipv4_block": {
+        "allOf": [
+         {
+          "description": "Take the public IPv4 from the account's own block instead of ours. Refusals: 422 `block_not_found`, `block_datacenter_mismatch`, `invalid_block_ip`, `block_ip_…",
+          "properties": {
+           "address": {
+            "description": "This address of the block (not its network, gateway or broadcast address); a random free one when empty.",
+            "type": "string"
+           },
+           "block_id": {
+            "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the resource's datacenter.",
+            "oneOf": [
+             {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+             },
+             {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+             }
+            ]
+           }
+          },
+          "required": [
+           "block_id"
+          ],
+          "type": "object"
+         }
+        ],
+        "description": "Take the public IPv4 from the account's own block instead of ours."
+       },
        "labels": {
         "additionalProperties": {
          "maxLength": 63,
@@ -3218,6 +3346,10 @@
     "properties": {
      "body": {
       "properties": {
+       "accept_storage_risk": {
+        "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data).",
+        "type": "boolean"
+       },
        "backups": {
         "description": "Enable daily backups.",
         "type": "boolean"
@@ -3267,6 +3399,50 @@
          "enable_ipv6": {
           "description": "Give the server a public IPv6.",
           "type": "boolean"
+         },
+         "ipv4_block": {
+          "allOf": [
+           {
+            "description": "Exactly one of `count`, `addresses` or `all` (else 422 `invalid_block_request`). An address already on a server is 409 `block_ip_in_use`; asking for more than…",
+            "properties": {
+             "addresses": {
+              "description": "These addresses of the block (not its network, gateway or broadcast address).",
+              "items": {
+               "type": "string"
+              },
+              "type": "array"
+             },
+             "all": {
+              "description": "Every free address of the block.",
+              "type": "boolean"
+             },
+             "block_id": {
+              "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the server's datacenter.",
+              "oneOf": [
+               {
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+               },
+               {
+                "pattern": "^[0-9]+$",
+                "type": "string"
+               }
+              ]
+             },
+             "count": {
+              "description": "How many free addresses to take at random.",
+              "minimum": 1,
+              "type": "integer"
+             }
+            },
+            "required": [
+             "block_id"
+            ],
+            "type": "object"
+           }
+          ],
+          "description": "Take the public IPv4 from the account's own block instead of ours (the first address is the primary one). Needs `enable_ipv4` and `count` 1."
          },
          "network_ids": {
           "description": "Private networks to attach it to.",
@@ -3325,6 +3501,10 @@
        "start_after_create": {
         "description": "Default true.",
         "type": "boolean"
+       },
+       "storage_tier": {
+        "description": "Disk tier, a code of the datacenter's `storage_tiers`; the default tier when absent. A datacenter with a single disk tier refuses one (422 `invalid_storage_tie…",
+        "type": "string"
        },
        "user_data": {
         "description": "cloud-init user data, at most 32 KiB.",
@@ -3514,6 +3694,10 @@
     "properties": {
      "body": {
       "properties": {
+       "accept_storage_risk": {
+        "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data).",
+        "type": "boolean"
+       },
        "datacenter": {
         "description": "Datacenter code, e.g. `ovh`.",
         "type": "string"
@@ -3556,6 +3740,10 @@
         "maximum": 10240,
         "minimum": 10,
         "type": "integer"
+       },
+       "storage_tier": {
+        "description": "Disk tier, a code of the datacenter's `storage_tiers`; the default tier when absent. A datacenter with a single disk tier refuses one (422 `invalid_storage_tie…",
+        "type": "string"
        }
       },
       "required": [
@@ -3588,6 +3776,55 @@
    "path": "/backups/{id}",
    "title": "Delete a backup",
    "description": "Delete a backup\n[cloud] API: DELETE /cloud/v1/backups/{id}; token scope: one of cloud:servers:read, cloud:servers:write; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_deleteCustomImage",
+   "product": "cloud",
+   "operation_id": "deleteCustomImage",
+   "method": "DELETE",
+   "path": "/images/{id}",
+   "title": "Delete a custom image",
+   "description": "Delete a custom image. Deletes it, and its billing ends this hour. An image still importing is cancelled.\n[cloud] API: DELETE /cloud/v1/images/{id}; token scope: one of cloud:servers:read, cloud:servers:write; DESTRUCTIVE: needs the user's confirmation.",
    "class": "destructive",
    "destructive": true,
    "why": "DELETE removes",
@@ -4348,6 +4585,50 @@
    }
   },
   {
+   "name": "cloud_downloadImageExport",
+   "product": "cloud",
+   "operation_id": "downloadImageExport",
+   "method": "GET",
+   "path": "/public/image-exports/{token}",
+   "title": "Download a custom image by its export link",
+   "description": "Download a custom image by its export link. The data of the image an export link names (the link is the credential; no token). Used by another region to copy the image.\n[cloud] API: GET /cloud/v1/public/image-exports/{token}; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "token",
+     "arg": "token",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "binary": true,
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "save_to": {
+      "description": "Local file path to save a file answer to (it is not printed).",
+      "type": "string"
+     },
+     "token": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "cloud_elasticIPAction",
    "product": "cloud",
    "operation_id": "elasticIPAction",
@@ -4470,6 +4751,54 @@
       },
       "type": "object"
      },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_exportCustomImage",
+   "product": "cloud",
+   "operation_id": "exportCustomImage",
+   "method": "POST",
+   "path": "/images/{id}/actions/export",
+   "title": "Sign a link to copy a custom image to another region",
+   "description": "Sign a link to copy a custom image to another region. A link, good for 24 hours, that streams an available custom image out of its region. To copy the image, import that link in the other region (POST /images with url and the same os_type and boot_mode): the other region fetches it from this one. Whoever holds the link can download the image; it stops working when the image is deleted.\n[cloud] API: POST /cloud/v1/images/{id}/actions/export; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
      "confirm_token": {
       "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
       "type": "string"
@@ -4813,6 +5142,94 @@
    "path": "/backups/{id}",
    "title": "Get a backup",
    "description": "Get a backup\n[cloud] API: GET /cloud/v1/backups/{id}; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_getCustomImage",
+   "product": "cloud",
+   "operation_id": "getCustomImage",
+   "method": "GET",
+   "path": "/images/{id}",
+   "title": "Get a custom image",
+   "description": "Get a custom image\n[cloud] API: GET /cloud/v1/images/{id}; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_getCustomImageUpload",
+   "product": "cloud",
+   "operation_id": "getCustomImageUpload",
+   "method": "GET",
+   "path": "/images/{id}/upload",
+   "title": "Where a custom image's upload stands",
+   "description": "Where a custom image's upload stands. How much of the file the datacenter holds: continue an interrupted upload from received.\n[cloud] API: GET /cloud/v1/images/{id}/upload; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -5378,6 +5795,50 @@
    }
   },
   {
+   "name": "cloud_getServerGuestIPConfig",
+   "product": "cloud",
+   "operation_id": "getServerGuestIPConfig",
+   "method": "GET",
+   "path": "/servers/{id}/guest-ip-config",
+   "title": "Get the guest configuration of a server's own-block addresses",
+   "description": "Get the guest configuration of a server's own-block addresses. The script (per OS family) that configures every address of the account's own IPv4 block the server has inside its operating system, persistently and safe to run again. `data` is null for a server without such addresses. New servers get the same at their first boot through cloud-init.\n[cloud] API: GET /cloud/v1/servers/{id}/guest-ip-config; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "cloud_getServerMetrics",
    "product": "cloud",
    "operation_id": "getServerMetrics",
@@ -5560,6 +6021,50 @@
    }
   },
   {
+   "name": "cloud_getServerTraffic",
+   "product": "cloud",
+   "operation_id": "getServerTraffic",
+   "method": "GET",
+   "path": "/servers/{id}/traffic",
+   "title": "Get a server's traffic this period",
+   "description": "Get a server's traffic this period. The download of the current traffic period against the plan's quota. `data` is null for a server whose plan has no traffic quota (unmetered). There is no network cap: download above the quota is billed per GB.\n[cloud] API: GET /cloud/v1/servers/{id}/traffic; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "cloud_getSnapshot",
    "product": "cloud",
    "operation_id": "getSnapshot",
@@ -5643,6 +6148,130 @@
     },
     "required": [
      "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_importImage",
+   "product": "cloud",
+   "operation_id": "importImage",
+   "method": "POST",
+   "path": "/images",
+   "title": "Import a custom image",
+   "description": "Import a custom image. Imports a disk image into a datacenter: from an http(s) URL on the public internet (url), or a file you send yourself (upload, then PUT /images/{id}/upload in pieces). Formats: qcow2, raw, vmdk (single file), vhd, vhdx; not compressed archives or ISO. The file is checked (no backing or external data files) and converted to the datacenter's disk format. Progress is the returned action's. Linux images need cloud-init, Windows images virtio drivers and cl…\n[cloud] API: POST /cloud/v1/images; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "description": "Give url or upload, not both.",
+      "properties": {
+       "boot_mode": {
+        "default": "bios",
+        "enum": [
+         "bios",
+         "uefi"
+        ],
+        "type": "string"
+       },
+       "datacenter": {
+        "type": "string"
+       },
+       "description": {
+        "maxLength": 255,
+        "type": "string"
+       },
+       "labels": {
+        "additionalProperties": {
+         "maxLength": 63,
+         "type": "string"
+        },
+        "description": "Key/value labels. Keys: 1-63 characters of letters, digits, `.`, `_`, `/`, `-`, starting and ending with a letter or digit; values: empty or up to 63 character…",
+        "maxProperties": 32,
+        "properties": {},
+        "type": "object"
+       },
+       "name": {
+        "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,61}[a-zA-Z0-9])?$",
+        "type": "string"
+       },
+       "os_type": {
+        "default": "linux",
+        "enum": [
+         "linux",
+         "windows"
+        ],
+        "type": "string"
+       },
+       "project_id": {
+        "description": "The project to create it in.",
+        "format": "int64",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "type": {
+        "default": "disk",
+        "description": "iso: an installer image (ISO 9660), kept as it is and attached to servers with the attach_iso action; never a server's disk.",
+        "enum": [
+         "disk",
+         "iso"
+        ],
+        "type": "string"
+       },
+       "upload": {
+        "description": "A file you upload yourself in place of url; the answer carries upload (piece_size).",
+        "properties": {
+         "file_name": {
+          "description": "Shown as the image's source.",
+          "maxLength": 200,
+          "type": "string"
+         },
+         "size": {
+          "description": "The file's length in bytes.",
+          "format": "int64",
+          "minimum": 1,
+          "type": "integer"
+         }
+        },
+        "required": [
+         "size"
+        ],
+        "type": "object"
+       },
+       "url": {
+        "description": "http or https; credentials in it are kept sealed and never shown.",
+        "format": "uri",
+        "maxLength": 2048,
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "datacenter"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
     ],
     "type": "object"
    }
@@ -6341,13 +6970,63 @@
    }
   },
   {
+   "name": "cloud_listIPBlocks",
+   "product": "cloud",
+   "operation_id": "listIPBlocks",
+   "method": "GET",
+   "path": "/ip-blocks",
+   "title": "List the account's own IPv4 blocks",
+   "description": "List the account's own IPv4 blocks. Blocks linked to the account, with every address on a server. Their addresses are not billed.\n[cloud] API: GET /cloud/v1/ip-blocks; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "page",
+     "arg": "page",
+     "in": "query"
+    },
+    {
+     "name": "per_page",
+     "arg": "per_page",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "page": {
+      "default": 1,
+      "description": "Page to return (1-based). Without `page` and `per_page` the whole list is returned.",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "per_page": {
+      "default": 25,
+      "description": "Items per page (1-100).",
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
    "name": "cloud_listImages",
    "product": "cloud",
    "operation_id": "listImages",
    "method": "GET",
    "path": "/images",
    "title": "List images",
-   "description": "List images. Every image a server can be created from: platform system and app images (one row per image, with the datacenters that have it) and the account's snapshots and backups.\n[cloud] API: GET /cloud/v1/images; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "description": "List images. Every image a server can be created from: platform system and app images (one row per image, with the datacenters that have it) and the account's snapshots, backups and custom images. Custom images also carry os_type, boot_mode, format, source_url, size_gb and error_message.\n[cloud] API: GET /cloud/v1/images; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -6426,7 +7105,8 @@
        "system",
        "app",
        "snapshot",
-       "backup"
+       "backup",
+       "custom"
       ],
       "type": "string"
      }
@@ -8343,7 +9023,7 @@
    "method": "POST",
    "path": "/servers/{id}/actions/{op}",
    "title": "Run a server action",
-   "description": "Run a server action. Power (`poweron`, `poweroff` hard, `shutdown` ACPI, `reboot`, `reset`), `rebuild` from an image (new root password), `change_plan`, `enable_rescue` / `disable_rescue`, `reset_password`, and `change_ipv4` (a paid change needs `confirm_paid: true`, else 409 `ip_change_fee_not_confirmed`). The other server actions have paths of their own.\n[cloud] API: POST /cloud/v1/servers/{id}/actions/{op}; token scope: one of cloud:servers:read, cloud:servers:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
+   "description": "Run a server action. Power (`poweron`, `poweroff` hard, `shutdown` ACPI, `reboot`, `reset`), `rebuild` from an image (new root password), `change_plan`, `enable_rescue` / `disable_rescue`, `attach_iso` (`image`: one of your ISO custom images, `custom:\u003cid\u003e`, in the server's datacenter: the server boots from it as its CD drive, its disks attached, until `detach_iso`), `reset_password`, and `change_ipv4` (a paid change needs `confirm_paid: true`, else 409 `ip_change_fee_not_con…\n[cloud] API: POST /cloud/v1/servers/{id}/actions/{op}; token scope: one of cloud:servers:read, cloud:servers:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
    "class": "billable",
    "destructive": true,
    "why": "answers 402 (insufficient balance)",
@@ -8409,9 +9089,80 @@
          }
         },
         "type": "object"
+       },
+       {
+        "properties": {
+         "accept_storage_risk": {
+          "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data).",
+          "type": "boolean"
+         },
+         "storage_tier": {
+          "description": "The tier to move the disk to.",
+          "type": "string"
+         }
+        },
+        "required": [
+         "storage_tier"
+        ],
+        "type": "object"
+       },
+       {
+        "description": "Exactly one of `count`, `addresses` or `all` (else 422 `invalid_block_request`). An address already on a server is 409 `block_ip_in_use`; asking for more than…",
+        "properties": {
+         "addresses": {
+          "description": "These addresses of the block (not its network, gateway or broadcast address).",
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "all": {
+          "description": "Every free address of the block.",
+          "type": "boolean"
+         },
+         "block_id": {
+          "description": "One of the account's IPv4 blocks (`GET /ip-blocks`), in the server's datacenter.",
+          "oneOf": [
+           {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+           },
+           {
+            "pattern": "^[0-9]+$",
+            "type": "string"
+           }
+          ]
+         },
+         "count": {
+          "description": "How many free addresses to take at random.",
+          "minimum": 1,
+          "type": "integer"
+         }
+        },
+        "required": [
+         "block_id"
+        ],
+        "type": "object"
+       },
+       {
+        "properties": {
+         "ips": {
+          "description": "Own-block addresses of the server to take off it.",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+         }
+        },
+        "required": [
+         "ips"
+        ],
+        "type": "object"
        }
       ],
-      "description": "The body depends on `op`: `rebuild` takes `image`, `change_plan` takes `plan_id`, `change_ipv4` optionally takes `confirm_paid`; the others take no body."
+      "description": "The body depends on `op`: `rebuild` takes `image`, `change_plan` takes `plan_id`, `change_ipv4` optionally takes `confirm_paid`, `change_storage_tier` takes `s…"
      },
      "confirm_token": {
       "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
@@ -8438,7 +9189,11 @@
        "enable_rescue",
        "disable_rescue",
        "reset_password",
-       "change_ipv4"
+       "change_ipv4",
+       "change_storage_tier",
+       "assign_block_ips",
+       "unassign_block_ips",
+       "assign_ipv4"
       ],
       "type": "string"
      },
@@ -8578,6 +9333,90 @@
       "required": [
        "routes"
       ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_updateCustomImage",
+   "product": "cloud",
+   "operation_id": "updateCustomImage",
+   "method": "PATCH",
+   "path": "/images/{id}",
+   "title": "Update a custom image",
+   "description": "Update a custom image. Every field is optional: what is sent is changed, the rest stays.\n[cloud] API: PATCH /cloud/v1/images/{id}; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PATCH changes state",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "properties": {
+       "description": {
+        "type": "string"
+       },
+       "labels": {
+        "additionalProperties": {
+         "maxLength": 63,
+         "type": "string"
+        },
+        "description": "Key/value labels. Keys: 1-63 characters of letters, digits, `.`, `_`, `/`, `-`, starting and ending with a letter or digit; values: empty or up to 63 character…",
+        "maxProperties": 32,
+        "properties": {},
+        "type": "object"
+       },
+       "name": {
+        "pattern": "^[a-zA-Z0-9]([a-zA-Z0-9.-]{0,61}[a-zA-Z0-9])?$",
+        "type": "string"
+       },
+       "project_id": {
+        "description": "Move it to this project of the account.",
+        "format": "int64",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "protection_delete": {
+        "type": "boolean"
+       }
+      },
       "type": "object"
      },
      "confirm_token": {
@@ -9496,13 +10335,87 @@
    }
   },
   {
+   "name": "cloud_uploadCustomImagePiece",
+   "product": "cloud",
+   "operation_id": "uploadCustomImagePiece",
+   "method": "PUT",
+   "path": "/images/{id}/upload",
+   "title": "Send a piece of a custom image's file",
+   "description": "Send a piece of a custom image's file. The next piece of the file, in order, one at a time: the bytes from offset, as the body with its Content-Length (piece_size, up to 64 MiB). Not rate limited. After the last piece the image is checked and stored like an import from a URL; follow the create's action.\n[cloud] API: PUT /cloud/v1/images/{id}/upload; token scope: one of cloud:servers:read, cloud:servers:write; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "its description mentions a charge",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "offset",
+     "arg": "offset",
+     "in": "query",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/octet-stream",
+    "required": true,
+    "binary": true
+   },
+   "price": {
+    "tool": "cloud_listPricing"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body_file": {
+      "description": "Path of a local file sent as the request body (application/octet-stream).",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "offset": {
+      "description": "The piece's first byte in the file.",
+      "format": "int64",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "offset",
+     "body_file"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "cloud_volumeAction",
    "product": "cloud",
    "operation_id": "volumeAction",
    "method": "POST",
    "path": "/volumes/{id}/actions/{op}",
    "title": "Run a volume action",
-   "description": "Run a volume action. `attach` to a server (`server_id`), `detach`, or `resize` (`size_gb`, grow only).\n[cloud] API: POST /cloud/v1/volumes/{id}/actions/{op}; token scope: one of cloud:servers:read, cloud:servers:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
+   "description": "Run a volume action. `attach` to a server (`server_id`), `detach`, `resize` (`size_gb`, grow only), or `change_storage_tier` (`storage_tier`, `accept_storage_risk`).\n[cloud] API: POST /cloud/v1/volumes/{id}/actions/{op}; token scope: one of cloud:servers:read, cloud:servers:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
    "class": "billable",
    "destructive": true,
    "why": "answers 402 (insufficient balance)",
@@ -9560,9 +10473,24 @@
          "size_gb"
         ],
         "type": "object"
+       },
+       {
+        "properties": {
+         "accept_storage_risk": {
+          "description": "Accept the risk of a tier with `risk_ack_required` (one copy of the data).",
+          "type": "boolean"
+         },
+         "storage_tier": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "storage_tier"
+        ],
+        "type": "object"
        }
       ],
-      "description": "`attach` takes `server_id`, `resize` takes `size_gb`; `detach` takes no body."
+      "description": "`attach` takes `server_id`, `resize` takes `size_gb`, `change_storage_tier` takes `storage_tier`; `detach` takes no body."
      },
      "confirm_token": {
       "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
@@ -9581,7 +10509,8 @@
       "enum": [
        "attach",
        "detach",
-       "resize"
+       "resize",
+       "change_storage_tier"
       ],
       "type": "string"
      },

@@ -59,7 +59,7 @@ func newCloudServersCmd() *cobra.Command {
 		r.opCmd("rebuild", "rebuild", "Reinstall a server from an image (erases its disk)",
 			"  arianet cloud servers rebuild 12 --image ubuntu-24.04 --wait",
 			func(cmd *cobra.Command) {
-				cmd.Flags().String("image", "", "image to install (see: arianet cloud images list)")
+				cmd.Flags().String("image", "", "image to install: a name, snapshot:<id> or custom:<id> (see: arianet cloud images list)")
 				_ = cmd.MarkFlagRequired("image")
 			}, func(cmd *cobra.Command) (any, error) {
 				image, _ := cmd.Flags().GetString("image")
@@ -202,7 +202,7 @@ func newCloudServerCreateCmd() *cobra.Command {
 			f.String("name", "", "server name (with --count: name, name-2, ...)")
 			f.String("datacenter", "", "datacenter code (see: arianet cloud datacenters)")
 			f.Int64("plan", 0, "plan ID (see: arianet cloud plans)")
-			f.String("image", "", "image (see: arianet cloud images list)")
+			f.String("image", "", "image: a name, snapshot:<id> or custom:<id> (see: arianet cloud images list)")
 			f.StringArray("ssh-key-id", nil, "saved SSH key ID (repeatable; see: arianet cloud ssh-keys list)")
 			f.StringArray("ssh-key", nil, "public key to install (repeatable)")
 			f.String("user-data-file", "", "cloud-init user data file")

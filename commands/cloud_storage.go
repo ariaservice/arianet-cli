@@ -96,7 +96,7 @@ func newCloudImagesCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "images",
 		Aliases: []string{"image"},
-		Short:   "List installable images, snapshots and backups",
+		Short:   "List installable images; import and manage custom images",
 	}
 
 	var typ, datacenter string
@@ -109,8 +109,9 @@ func newCloudImagesCmd() *cobra.Command {
 	r := cloudResource{plural: "images", singular: "image", path: "/images", cols: imageCols}
 	list := r.listCmd(`  arianet cloud images list
   arianet cloud images list --type system --datacenter eu-central-1
-  arianet cloud images list --type snapshot --label-selector env=prod`, func(cmd *cobra.Command) {
-		cmd.Flags().StringVar(&typ, "type", "", "system, app, snapshot or backup")
+  arianet cloud images list --type snapshot --label-selector env=prod
+  arianet cloud images list --type custom`, func(cmd *cobra.Command) {
+		cmd.Flags().StringVar(&typ, "type", "", "system, app, snapshot, backup or custom")
 		cmd.Flags().StringVar(&datacenter, "datacenter", "", "only images available in this datacenter")
 		cmd.Flags().StringVar(&datacenter, "location", "", "alias of --datacenter")
 	}, imageFilters)
@@ -118,10 +119,12 @@ func newCloudImagesCmd() *cobra.Command {
 	get := &cobra.Command{
 		Use:   "get <id-or-image>",
 		Short: "Show one image, by its ID or its image name",
-		Long: `Show one image. The cloud API has no single-image endpoint, so this reads the
-image list and picks the entry whose id or image field matches.`,
+		Long: `Show one image. This reads the image list and picks the entry whose id or
+image field matches. For every detail of a custom image (source URL, format,
+import error) use: arianet cloud custom-images get <id>`,
 		Example: `  arianet cloud images get ubuntu-24.04
-  arianet cloud images get 41`,
+  arianet cloud images get 41
+  arianet cloud images get custom:9`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cc := requireCloud()
@@ -151,7 +154,7 @@ image list and picks the entry whose id or image field matches.`,
 			return fmt.Errorf("no image %q (see: arianet cloud images list)", want)
 		},
 	}
-	cmd.AddCommand(list, get)
+	cmd.AddCommand(list, get, newCloudImageImportCmd(), customImageUpdateCmd(), customImageDeleteCmd())
 	return cmd
 }
 

@@ -29,7 +29,7 @@ func newCloudCmd() *cobra.Command {
 		Short:       "Manage Arianet Cloud resources (servers, volumes, networks, firewalls...)",
 		Annotations: map[string]string{docgen.AnnotationScopes: "cloud:servers:read (reads), cloud:servers:write (changes)"},
 		Long: `Manage Arianet Cloud: servers, volumes, private networks, firewalls,
-floating IPs, load balancers, images and actions.
+floating IPs, load balancers, images, custom images and actions.
 
 The commands call the cloud API at <api-url>/cloud/v1 with your API token.
 ` + cloudScopesHint + `
@@ -52,6 +52,7 @@ preview answers only for the accounts it is open to.`,
 		newCloudLoadBalancersCmd(),
 		newCloudSSHKeysCmd(),
 		newCloudImagesCmd(),
+		newCloudCustomImagesCmd(),
 		newCloudActionsCmd(),
 		newCloudPricingCmd(),
 		newCloudPlansCmd(),

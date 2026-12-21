@@ -154,7 +154,7 @@ import error) use: arianet cloud custom-images get <id>`,
 			return fmt.Errorf("no image %q (see: arianet cloud images list)", want)
 		},
 	}
-	cmd.AddCommand(list, get, newCloudImageImportCmd(), customImageUpdateCmd(), customImageDeleteCmd())
+	cmd.AddCommand(list, get, newCloudImageImportCmd(), newCloudImageUploadResumeCmd(), customImageUpdateCmd(), customImageDeleteCmd())
 	return cmd
 }
 

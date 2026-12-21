@@ -322,6 +322,9 @@ arianet cloud images list [--type system|app|snapshot|backup|custom] [--datacent
 arianet cloud images get <id|image>
 arianet cloud images import --name debian-12 --url https://example.com/debian-12.qcow2 \
     --datacenter <code> --os-type linux|windows --boot-mode bios|uefi [--description "..."] [--labels k=v] [--wait]
+arianet cloud images import --name debian-12 --file ./debian-12.qcow2 \
+    --datacenter <code> --os-type linux|windows --boot-mode bios|uefi [--wait]   # upload a local file
+arianet cloud images upload-resume <id> --file ./debian-12.qcow2   # continue a cut-off upload
 arianet cloud images update|delete <id>          # custom images only
 arianet cloud pricing [--datacenter <code>]      # Public price list, no token needed
 arianet cloud pricing --account                 # Your account's price rows
@@ -347,7 +350,7 @@ arianet cloud servers create-image <id> --name before-upgrade
 arianet cloud servers actions <id>
 arianet cloud servers costs <id>                # Hourly/monthly cost per billed piece + totals
 
-arianet cloud custom-images list|get|import|update|delete   # your own disk images (bring your own image), /cloud/v1/images
+arianet cloud custom-images list|get|import|upload-resume|update|delete   # your own disk images (bring your own image), /cloud/v1/images
 arianet cloud custom-images update <id> [--name n] [--description d] [--protection-delete=true] [--labels k=v]
 
 arianet cloud volumes list|get|create|update|delete
@@ -402,6 +405,11 @@ arianet cloud actions wait <id> [<id>...] [--timeout 30m]
   until `available` (or `error`, with the reason in `custom-images get`); deleting it
   while it imports cancels the import. Create a server from it with
   `--image custom:<id>`, like `--image snapshot:<id>`.
+- `images import --file <path>` (instead of `--url`) uploads the image from your
+  computer in pieces (16 MiB as the API advises), streamed from the file, with a
+  progress line (bytes, %, speed, time left) on stderr when it is a terminal. A
+  failed piece is retried with backoff; if the upload still stops, continue it
+  from where it stopped with `images upload-resume <id> --file <path>` (same file).
 - Reads that hit the rate limit are retried once the `Retry-After` time has passed
   (when that is at most 30 seconds); changes are never retried automatically.
 

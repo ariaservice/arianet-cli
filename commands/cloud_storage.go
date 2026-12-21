@@ -96,7 +96,7 @@ func newCloudImagesCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "images",
 		Aliases: []string{"image"},
-		Short:   "List installable images, snapshots and backups",
+		Short:   "List installable images, snapshots, backups and custom images",
 	}
 
 	var typ, datacenter string
@@ -109,8 +109,9 @@ func newCloudImagesCmd() *cobra.Command {
 	r := cloudResource{plural: "images", singular: "image", path: "/images", cols: imageCols}
 	list := r.listCmd(`  arianet cloud images list
   arianet cloud images list --type system --datacenter eu-central-1
-  arianet cloud images list --type snapshot --label-selector env=prod`, func(cmd *cobra.Command) {
-		cmd.Flags().StringVar(&typ, "type", "", "system, app, snapshot or backup")
+  arianet cloud images list --type snapshot --label-selector env=prod
+  arianet cloud images list --type custom`, func(cmd *cobra.Command) {
+		cmd.Flags().StringVar(&typ, "type", "", "system, app, snapshot, backup or custom")
 		cmd.Flags().StringVar(&datacenter, "datacenter", "", "only images available in this datacenter")
 		cmd.Flags().StringVar(&datacenter, "location", "", "alias of --datacenter")
 	}, imageFilters)
@@ -151,7 +152,7 @@ image list and picks the entry whose id or image field matches.`,
 			return fmt.Errorf("no image %q (see: arianet cloud images list)", want)
 		},
 	}
-	cmd.AddCommand(list, get)
+	cmd.AddCommand(list, get, newCloudImageImportCmd())
 	return cmd
 }
 

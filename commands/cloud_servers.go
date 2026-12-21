@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"strconv"
+	"strings"
 
 	"github.com/ariaservice/arianet-cli/internal/printer"
 	"github.com/spf13/cobra"
@@ -19,7 +21,7 @@ var cloudServer = cloudResource{
 	detail: []col{
 		{"ID", "id"}, {"Name", "name"}, {"Status", "status"}, {"Datacenter", "datacenter"},
 		{"Plan ID", "plan_id"}, {"Disk (GB)", "disk_gb"}, {"Image", "image"}, {"IPv4", "ipv4"}, {"IPv6", "ipv6"},
-		{"Rescue", "rescue_enabled"}, {"Locked", "locked"}, {"Locked reason", "locked_reason"},
+		{"Rescue", "rescue_enabled"}, {"ISO", "iso"}, {"Locked", "locked"}, {"Locked reason", "locked_reason"},
 		{"Delete protection", "protection_delete"}, {"Rebuild protection", "protection_rebuild"},
 		{"Labels", "labels"}, {"Project", "project_id"}, {"Created", "created_at"},
 	},
@@ -74,6 +76,21 @@ func newCloudServersCmd() *cobra.Command {
 				plan, _ := cmd.Flags().GetInt64("plan")
 				return map[string]any{"plan_id": plan}, nil
 			}), "resize", "change-plan"),
+		r.opCmd("attach-iso", "attach_iso", "Attach an ISO custom image as the server's CD drive and boot from it",
+			"  arianet cloud servers attach-iso 12 --image custom:9 --wait",
+			func(cmd *cobra.Command) {
+				cmd.Flags().String("image", "", "ISO custom image: custom:<id> (see: arianet cloud custom-images list)")
+				_ = cmd.MarkFlagRequired("image")
+			}, func(cmd *cobra.Command) (any, error) {
+				image, _ := cmd.Flags().GetString("image")
+				ref, err := customImageRef(image)
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"image": ref}, nil
+			}),
+		r.opCmd("detach-iso", "detach_iso", "Take the ISO out of a server and boot it from its disk again",
+			"  arianet cloud servers detach-iso 12 --wait", nil, nil),
 		r.opCmd("enable-rescue", "enable_rescue", "Boot a server into rescue mode (prints the rescue password once)", "  arianet cloud servers enable-rescue 12", nil, nil),
 		r.opCmd("disable-rescue", "disable_rescue", "Leave rescue mode", "  arianet cloud servers disable-rescue 12", nil, nil),
 		r.opCmd("reset-password", "reset_password", "Set a new root password (printed once)", "  arianet cloud servers reset-password 12", nil, nil),
@@ -438,4 +455,15 @@ func printServerCosts(p *printer.Printer, data map[string]any) {
 	if h := cell(data["hours_per_month"]); h != "-" {
 		printer.Info("Monthly prices are quoted over " + h + " hours.")
 	}
+}
+
+// customImageRef turns "custom:<id>" or a bare "<id>" into "custom:<id>".
+func customImageRef(image string) (string, error) {
+	image = strings.TrimSpace(image)
+	raw := strings.TrimPrefix(image, "custom:")
+	id, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || id <= 0 {
+		return "", fmt.Errorf("--image must be custom:<id> (an ISO custom image), got %q", image)
+	}
+	return "custom:" + strconv.FormatInt(id, 10), nil
 }

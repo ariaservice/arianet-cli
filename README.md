@@ -325,6 +325,10 @@ arianet cloud images import --name debian-12 --url https://example.com/debian-12
 arianet cloud images import --name debian-12 --file ./debian-12.qcow2 \
     --datacenter <code> --os-type linux|windows --boot-mode bios|uefi [--wait]   # upload a local file
 arianet cloud images upload-resume <id> --file ./debian-12.qcow2   # continue a cut-off upload
+arianet cloud images import --name installer --type iso --file ./installer.iso \
+    --datacenter <code> --os-type linux|windows --boot-mode bios|uefi   # an installer ISO (--type disk is the default)
+arianet cloud images copy <id> --to-datacenter <code> [--name n] [--from-region R] [--to-region R] [--wait]
+arianet cloud images export <id>                 # 24-hour download link of a custom image
 arianet cloud images update|delete <id>          # custom images only
 arianet cloud pricing [--datacenter <code>]      # Public price list, no token needed
 arianet cloud pricing --account                 # Your account's price rows
@@ -347,10 +351,12 @@ arianet cloud servers detach-network <id> --network <id>
 arianet cloud servers enable-backup <id> [--window-hour 3] | disable-backup <id>
 arianet cloud servers create-backup <id> | restore-backup <id> --backup <id>
 arianet cloud servers create-image <id> --name before-upgrade
+arianet cloud servers attach-iso <id> --image custom:<id> [--wait]   # boot from an ISO custom image (CD drive)
+arianet cloud servers detach-iso <id> [--wait]
 arianet cloud servers actions <id>
 arianet cloud servers costs <id>                # Hourly/monthly cost per billed piece + totals
 
-arianet cloud custom-images list|get|import|upload-resume|update|delete   # your own disk images (bring your own image), /cloud/v1/images
+arianet cloud custom-images list|get|import|upload-resume|copy|export|update|delete   # your own disk images (bring your own image), /cloud/v1/images
 arianet cloud custom-images update <id> [--name n] [--description d] [--protection-delete=true] [--labels k=v]
 
 arianet cloud volumes list|get|create|update|delete
@@ -410,6 +416,17 @@ arianet cloud actions wait <id> [<id>...] [--timeout 30m]
   progress line (bytes, %, speed, time left) on stderr when it is a terminal. A
   failed piece is retried with backoff; if the upload still stops, continue it
   from where it stopped with `images upload-resume <id> --file <path>` (same file).
+- `images import --type iso` imports an installer ISO (from `--url` or `--file`). It
+  is never a server's disk: `servers attach-iso <id> --image custom:<id>` boots the
+  server from it as a CD drive with its disks attached, and `servers detach-iso <id>`
+  boots it from its disk again. `servers get` shows the attached ISO; `images list`
+  shows a custom image's media (`iso`).
+- `images copy <id> --to-datacenter <code>` copies an available custom image to another
+  datacenter: the image's region signs a download link (`images export`, valid 24 h)
+  and the destination's region imports it as a new custom image with the same OS type,
+  boot mode and type. The image's region is `--from-region` (default `--region`); the
+  destination's is `--to-region`, which may be left out when the image's region also
+  has that datacenter. `--wait` follows the import in the destination region.
 - Reads that hit the rate limit are retried once the `Retry-After` time has passed
   (when that is at most 30 seconds); changes are never retried automatically.
 

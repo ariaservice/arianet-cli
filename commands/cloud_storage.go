@@ -89,7 +89,7 @@ func newCloudVolumesCmd() *cobra.Command {
 
 var imageCols = []col{
 	{"ID", "id"}, {"Image", "image"}, {"Type", "type"}, {"Name", "name"}, {"Datacenters", "datacenters"},
-	{"Min disk (GB)", "min_disk_gb"}, {"Status", "status"}, {"Labels", "labels"},
+	{"Media", "media"}, {"Min disk (GB)", "min_disk_gb"}, {"Status", "status"}, {"Labels", "labels"},
 }
 
 func newCloudImagesCmd() *cobra.Command {
@@ -154,7 +154,8 @@ import error) use: arianet cloud custom-images get <id>`,
 			return fmt.Errorf("no image %q (see: arianet cloud images list)", want)
 		},
 	}
-	cmd.AddCommand(list, get, newCloudImageImportCmd(), newCloudImageUploadResumeCmd(), customImageUpdateCmd(), customImageDeleteCmd())
+	cmd.AddCommand(list, get, newCloudImageImportCmd(), newCloudImageUploadResumeCmd(),
+		newCloudImageCopyCmd(), newCloudImageExportCmd(), customImageUpdateCmd(), customImageDeleteCmd())
 	return cmd
 }
 

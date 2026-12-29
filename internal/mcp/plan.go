@@ -129,6 +129,7 @@ func (s *Server) runPlan(ctx context.Context, args map[string]any) *ToolResult {
 	}
 
 	// What goes where.
+	ssrOn, _ := args["ssr"].(string)
 	var sites, servers, mobiles []analyze.Component
 	for _, c := range rep.Components {
 		switch {
@@ -136,9 +137,18 @@ func (s *Server) runPlan(ctx context.Context, args map[string]any) *ToolResult {
 			mobiles = append(mobiles, c)
 		case c.Kind == "static" || (c.Kind == "frontend" && (c.Rendering == "spa" || c.Rendering == "static")):
 			sites = append(sites, c)
+		case c.Kind == "frontend" && c.Rendering == "ssr" && ssrOn == "baas" && sitePresetFor(c) != "":
+			// A BaaS site with its own Node.js server (runtime node, #5796).
+			sites = append(sites, c)
+			p.Notes = append(p.Notes, fmt.Sprintf("%s (%s) renders on a server: it runs as a BaaS site server (runtime node, preset %s); "+
+				"the BaaS plan must include site servers.", c.Path, c.Framework, sitePresetFor(c)))
 		case c.Kind == "frontend" && c.Rendering == "ssr":
 			servers = append(servers, c)
-			p.Notes = append(p.Notes, fmt.Sprintf("%s (%s) renders on a server: it runs on the server below (server-side rendering on BaaS comes later).", c.Path, c.Framework))
+			note := fmt.Sprintf("%s (%s) renders on a server: it runs on the server below.", c.Path, c.Framework)
+			if sitePresetFor(c) != "" {
+				note += " On a BaaS plan with site servers it can run as a BaaS site instead: plan again with ssr baas."
+			}
+			p.Notes = append(p.Notes, note)
 		case c.Kind == "backend":
 			servers = append(servers, c)
 		}
@@ -181,6 +191,21 @@ func (s *Server) runPlan(ctx context.Context, args map[string]any) *ToolResult {
 			site := slug(p.Name+"-"+lastPart(c.Path, p.Name), 40)
 			if c.Path == "." {
 				site = slug(p.Name, 40)
+			}
+			if preset := sitePresetFor(c); c.Rendering == "ssr" && preset != "" {
+				p.Steps = append(p.Steps, Step{
+					ID: "site:" + c.Path, Kind: stepSite, Product: "baas", Class: catalog.ClassWrite, Component: c.Path, Status: "pending",
+					Title:     fmt.Sprintf("Create the site %s for %s (%s, its own Node.js server: runtime node)", site, c.Path, c.Framework),
+					PriceNote: "needs a BaaS plan with site servers (requests and compute are metered beyond the plan's limits)",
+					Params:    map[string]any{"name": site, "runtime": "node"},
+				})
+				p.Steps = append(p.Steps, Step{
+					ID: "deploy:" + c.Path, Kind: stepSiteDeploy, Product: "baas", Class: catalog.ClassWrite, Component: c.Path, Status: "pending",
+					Title: fmt.Sprintf("Upload the server build of %s (%s) with its static files and make it live (build it first: %s)",
+						c.Path, preset, firstNonEmptyStr(c.Build, "no build step")),
+					Params: map[string]any{"name": site, "output": c.Path, "build": c.Build, "server_preset": preset},
+				})
+				continue
 			}
 			p.Steps = append(p.Steps, Step{
 				ID: "site:" + c.Path, Kind: stepSite, Product: "baas", Class: catalog.ClassWrite, Component: c.Path, Status: "pending",
@@ -241,6 +266,22 @@ func (s *Server) runPlan(ctx context.Context, args map[string]any) *ToolResult {
 	s.plans.put(p)
 	return jsonResult(p, "Nothing was created. Show this plan (steps, prices, estimated monthly total) to the user. "+
 		"If they agree, call deploy with plan_id "+p.ID+"; each step that creates or costs something asks for their confirmation again.")
+}
+
+// sitePresetFor is the BaaS site server preset of a server-rendered
+// frontend (baas-service docs/ssr.md); "" when BaaS cannot run it.
+func sitePresetFor(c analyze.Component) string {
+	switch c.Framework {
+	case "next":
+		return "next-server"
+	case "nuxt":
+		return "nuxt-server"
+	case "sveltekit":
+		return "sveltekit-node"
+	case "astro":
+		return "astro-node"
+	}
+	return ""
 }
 
 func (s *Server) planBaaS(ctx context.Context, p *Plan, args map[string]any, existing *Manifest) {

@@ -30,9 +30,11 @@ type sitesFake struct {
 	entries  []string // the uploaded archive's entries, as "name typeflag size"
 	contents map[string]string
 	upload   *httptest.Server
-	limits   string // GET /sites limits
-	sites    string // GET /sites data
-	site     string // GET /sites/shop data
+	limits   string              // GET /sites limits
+	sites    string              // GET /sites data
+	site     string              // GET /sites/shop data
+	servers  string              // GET /sites servers (site servers, #5796)
+	byPath   map[string][]string // each upload's entries, by URL path
 }
 
 func (f *sitesFake) record(t *testing.T, r *http.Request, prefix string) {
@@ -51,7 +53,14 @@ func (f *sitesFake) record(t *testing.T, r *http.Request, prefix string) {
 		line += " " + fmt.Sprint(body)
 	} else if len(raw) > 0 {
 		line += " " + r.Header.Get("Content-Type")
+		before := len(f.entries)
 		f.readArchive(t, raw)
+		f.mu.Lock()
+		if f.byPath == nil {
+			f.byPath = map[string][]string{}
+		}
+		f.byPath[r.URL.Path] = append([]string(nil), f.entries[before:]...)
+		f.mu.Unlock()
 	}
 	f.mu.Lock()
 	f.got = append(f.got, line)
@@ -88,6 +97,7 @@ func newSitesFake(t *testing.T) *sitesFake {
 		site: `{"name":"shop","url":"https://shop.site.example","hostname":"shop.site.example","live_deployment":{"id":42,"status":"ready","live":true},
 			"deployments":[{"id":44,"status":"failed","live":false},{"id":43,"status":"ready","live":false},{"id":42,"status":"ready","live":true},
 			{"id":41,"status":"uploading","live":false},{"id":40,"status":"ready","live":false},{"id":39,"status":"ready","live":false}],"domains":[]}`,
+		servers: `{"enabled":true,"max_server_sites":1,"memory_mb":512,"cpu_millis":500,"max_replicas":2,"request_timeout_ms":30000,"compute_seconds_month":0}`,
 	}
 	f.upload = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "" || r.Header.Get(api.RegionHeader) != "" {
@@ -96,6 +106,10 @@ func newSitesFake(t *testing.T) *sitesFake {
 		f.record(t, r, "")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
+		if strings.HasSuffix(r.URL.Path, "/server") {
+			_, _ = io.WriteString(w, `{"deployment_id":45,"server":{"entry":"server.js","sha256":"x","bytes":1,"node":"22"}}`)
+			return
+		}
 		_, _ = io.WriteString(w, `{"deployment_id":45,"file_count":3,"bytes":30}`)
 	}))
 	t.Cleanup(f.upload.Close)
@@ -108,14 +122,26 @@ func newSitesFake(t *testing.T) *sitesFake {
 		}
 		switch {
 		case r.Method == http.MethodGet && path == "/projects/12/sites":
-			answer(200, `{"data":`+f.sites+`,"limits":`+f.limits+`,"usage":{"storage_bytes":1024,"egress_bytes_month":2048},"domain":"site.example","enabled":true}`)
+			answer(200, `{"data":`+f.sites+`,"limits":`+f.limits+`,"servers":`+f.servers+`,"usage":{"storage_bytes":1024,"egress_bytes_month":2048},"domain":"site.example","enabled":true}`)
 		case r.Method == http.MethodPost && path == "/projects/12/sites":
 			answer(201, `{"data":{"name":"docs","url":"https://docs.site.example","live_deployment":null}}`)
+		case r.Method == http.MethodGet && path == "/projects/12/sites/web/deployments/46":
+			answer(200, `{"data":{"id":46,"status":"ready","live":true,"source":"cli","file_count":2,"bytes":20,
+				"server":{"entry":"server.js","sha256":"`+strings.Repeat("ab", 32)+`","bytes":2048}}}`)
+		case r.Method == http.MethodGet && strings.HasSuffix(path, "/env"):
+			answer(200, `{"data":[{"name":"API_KEY","digest":"`+strings.Repeat("cd", 32)+`","updated_at":"2026-12-29T10:00:00Z"}]}`)
+		case r.Method == http.MethodPut && strings.HasSuffix(path, "/env"):
+			answer(200, `{"data":[{"name":"API_KEY","digest":"`+strings.Repeat("cd", 32)+`","updated_at":"2026-12-29T10:00:00Z"}]}`)
 		case r.Method == http.MethodGet && path == "/projects/12/sites/shop":
 			answer(200, `{"data":`+f.site+`}`)
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/deployments"):
+			server := ""
+			if strings.Contains(f.lastLine(), "server:true") {
+				server = `,"server":{"url":"` + f.upload.URL + `/sites/v1/upload/45/server?token=v1.abc","method":"PUT",
+					"headers":{"Content-Type":"application/gzip"},"max_bytes":1048576}`
+			}
 			answer(201, `{"data":{"deployment":{"id":45,"status":"uploading"},"upload":{"url":"`+f.upload.URL+`/sites/v1/upload/45?token=v1.abc",
-				"method":"PUT","headers":{"Content-Type":"application/gzip"},"expires_at":"2026-11-29T10:00:00Z","max_bytes":1048576,"max_files":100}}}`)
+				"method":"PUT","headers":{"Content-Type":"application/gzip"},"expires_at":"2026-11-29T10:00:00Z","max_bytes":1048576,"max_files":100`+server+`}}}`)
 		case strings.HasSuffix(path, "/finalize"):
 			answer(200, `{"data":{"id":45,"status":"ready","live":true,"file_count":3,"bytes":30}}`)
 		case strings.HasSuffix(path, "/promote"):
@@ -129,6 +155,15 @@ func newSitesFake(t *testing.T) *sitesFake {
 		}
 	})
 	return f
+}
+
+func (f *sitesFake) lastLine() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.got) == 0 {
+		return ""
+	}
+	return f.got[len(f.got)-1]
 }
 
 func (f *sitesFake) take() []string {

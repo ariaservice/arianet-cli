@@ -42,16 +42,18 @@ func (s *Server) appTools() []*engine.Tool {
 			Name:  "plan",
 			Title: "Plan the app's infrastructure with prices",
 			Description: "Map each part of the analyzed project to an Arianet product (static/SPA frontend: BaaS Sites; database, auth, files, " +
-				"SMS: a BaaS project; API, server, Docker or SSR app: a Cloud or VPS server; domain: Domains) using the real plans and " +
+				"SMS: a BaaS project; API, server, Docker or SSR app: a Cloud or VPS server, or with ssr baas a BaaS site server; domain: Domains) using the real plans and " +
 				"prices from the APIs, with an estimated monthly cost. Creates NOTHING. Show the plan to the user; deploy runs it after they agree.",
 			Schema: schema(map[string]any{
-				"path":         pathProp,
-				"name":         map[string]any{"type": "string", "description": "Name for the project and its resources (default: the app's name)."},
-				"location":     map[string]any{"type": "string", "enum": []string{"iran", "europe"}, "description": "Where servers run: iran (VPS, iran-1) or europe (Arianet Cloud). Default iran."},
-				"baas_region":  map[string]any{"type": "string", "description": "BaaS region (default: the product's default region)."},
-				"baas_plan":    map[string]any{"type": "string", "description": "BaaS plan code (default: the free plan, else the cheapest)."},
-				"server_plan":  map[string]any{"type": "integer", "description": "Server plan id (default: the cheapest that fits)."},
-				"domain":       map[string]any{"type": "string", "description": "A domain for the app (default: one found in the project, e.g. CNAME)."},
+				"path":        pathProp,
+				"name":        map[string]any{"type": "string", "description": "Name for the project and its resources (default: the app's name)."},
+				"location":    map[string]any{"type": "string", "enum": []string{"iran", "europe"}, "description": "Where servers run: iran (VPS, iran-1) or europe (Arianet Cloud). Default iran."},
+				"baas_region": map[string]any{"type": "string", "description": "BaaS region (default: the product's default region)."},
+				"baas_plan":   map[string]any{"type": "string", "description": "BaaS plan code (default: the free plan, else the cheapest)."},
+				"server_plan": map[string]any{"type": "integer", "description": "Server plan id (default: the cheapest that fits)."},
+				"domain":      map[string]any{"type": "string", "description": "A domain for the app (default: one found in the project, e.g. CNAME)."},
+				"ssr": map[string]any{"type": "string", "enum": []string{"server", "baas"}, "description": "Where a server-rendered frontend (Next.js, Nuxt, SvelteKit, Astro) runs: " +
+					"server (a Cloud or VPS server, the default) or baas (a BaaS site with its own Node.js server, runtime node; needs a BaaS plan with site servers)."},
 				"ssh_key_file": map[string]any{"type": "string", "description": "Public SSH key installed on a Cloud server (default ~/.ssh/id_ed25519.pub or id_rsa.pub when present)."},
 			}),
 			Class: catalog.ClassRead,

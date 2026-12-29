@@ -104,7 +104,7 @@
     "baas:git:manage"
    ],
    "spec": "specs/baas.json",
-   "spec_sha256": "0323bd61e38047d0a4679f49400fa8017deffbd759e14eb0e3a525b36f1005a0"
+   "spec_sha256": "4244088b441cc07b5acf17e9337c5d35bebef79f6ad5471a0f2e794df4b13453"
   },
   {
    "key": "exec",
@@ -29194,6 +29194,98 @@
       "description": "Project id.",
       "pattern": "^[0-9]+$",
       "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getSiteServerLogs",
+   "product": "baas",
+   "operation_id": "getSiteServerLogs",
+   "method": "GET",
+   "path": "/projects/{id}/sites/{site}/logs",
+   "title": "A site server's requests and console lines of the last 7 days, newest first",
+   "description": "A site server's requests and console lines of the last 7 days, newest first\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "kind",
+     "arg": "kind",
+     "in": "query"
+    },
+    {
+     "name": "before",
+     "arg": "before",
+     "in": "query"
+    },
+    {
+     "name": "limit",
+     "arg": "limit",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "before": {
+      "description": "RFC 3339 time, UTC.",
+      "format": "date-time",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "request",
+       "log"
+      ],
+      "type": "string"
+     },
+     "limit": {
+      "format": "int64",
+      "maximum": 500,
+      "minimum": 1,
+      "type": "integer"
      },
      "region": {
       "description": "Regional install, e.g. iran-1 (default: the product's default).",

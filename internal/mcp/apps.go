@@ -83,12 +83,13 @@ func (s *Server) appTools() []*engine.Tool {
 		{
 			Name:        "logs",
 			Title:       "Logs of the app",
-			Description: "Recent logs of the app from arianet.toml: the BaaS project's request logs, an edge function's logs, or a site's deployments. Read-only.",
+			Description: "Recent logs of the app from arianet.toml: the BaaS project's request logs, an edge function's logs, a site's deployments, or a site server's requests and console lines. Read-only.",
 			Schema: schema(map[string]any{
-				"path":     pathProp,
-				"source":   map[string]any{"type": "string", "enum": []string{"project", "function", "site"}, "description": "Default project."},
+				"path": pathProp,
+				"source": map[string]any{"type": "string", "enum": []string{"project", "function", "site", "site_server"},
+					"description": "Default project. site: a site's deployments; site_server: a site server's requests and console lines (runtime node)."},
 				"function": map[string]any{"type": "string", "description": "Function name (source=function)."},
-				"site":     map[string]any{"type": "string", "description": "Site name (source=site; default the first)."},
+				"site":     map[string]any{"type": "string", "description": "Site name (source=site: default the first; source=site_server: default the first with runtime node)."},
 				"level":    map[string]any{"type": "string", "description": "Project logs: only this level, e.g. error."},
 				"limit":    map[string]any{"type": "integer", "minimum": 1, "maximum": 200, "description": "Default 50."},
 			}),
@@ -349,8 +350,22 @@ func (s *Server) runLogs(ctx context.Context, args map[string]any) *ToolResult {
 		}
 		path = "/projects/" + id + "/sites/" + url.PathEscape(name) + "/deployments"
 		q = nil
+	case "site_server":
+		name, _ := args["site"].(string)
+		if name == "" {
+			for _, st := range m.BaaS.Sites {
+				if st.Runtime == "node" {
+					name = st.Name
+					break
+				}
+			}
+		}
+		if name == "" {
+			return errorResult("The app has no site server (runtime node) in " + ManifestFile + ": pass site.")
+		}
+		path = "/projects/" + id + "/sites/" + url.PathEscape(name) + "/logs"
 	default:
-		return errorResult("source must be project, function or site.")
+		return errorResult("source must be project, function, site or site_server.")
 	}
 	v, err := s.direct(ctx, "baas", m.BaaS.Region, "GET", path, q, nil)
 	if err != nil {

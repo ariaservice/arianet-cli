@@ -378,6 +378,12 @@ func TestPlanAndDeploySiteServer(t *testing.T) {
 		m.BaaS.Sites[0].Server != "next-server" || m.BaaS.Sites[0].Deployment != 7 {
 		t.Fatalf("manifest: %+v %v", m, err)
 	}
+
+	// logs of the site server.
+	f.json("GET /baas/v1/projects/12/sites/shop/logs", 200, `{"data":[{"id":1,"at":"2026-12-29T10:00:00Z","kind":"log","deployment_id":7,"level":"error","message":"boom"}]}`)
+	if r := c.call("logs", map[string]any{"source": "site_server", "limit": 5}); !strings.Contains(r.text(), "boom") {
+		t.Errorf("site server logs: %s", r.text())
+	}
 }
 
 func TestSiteServerErr(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/sitebundle"
@@ -245,5 +246,57 @@ func TestServerRuntimeUnavailableMessage(t *testing.T) {
 	msg, hints := describeError(&api.APIError{Code: "server_runtime_unavailable", Message: "Site servers are not available.", Status: 403})
 	if !strings.Contains(msg, "plan does not include them") || len(hints) == 0 {
 		t.Errorf("message %q, hints %q", msg, hints)
+	}
+}
+
+func TestBaaSSitesLogs(t *testing.T) {
+	f := newSitesFake(t)
+	f.sites = "[" + webSite + "]"
+	page := `{"data":[
+		{"id":12,"at":"2026-12-29T10:00:02Z","kind":"request","deployment_id":46,"method":"GET","path":"/products","status":200,"duration_ms":31,"cold_start":true,"request_id":"r1"},
+		{"id":11,"at":"2026-12-29T10:00:01Z","kind":"log","deployment_id":46,"level":"error","message":"boom\u001b[31m","code":"crash"}]}`
+	f.logs = []string{page}
+	out := runCaptured(t, newBaaSCmd(), "sites", "logs", "12", "--site", "web", "--kind", "request", "--limit", "2")
+	if got := f.take(); strings.Join(got, "\n") != "GET /projects/12/sites/web/logs?kind=request&limit=2" {
+		t.Errorf("requests %q", got)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) < 2 || !strings.Contains(lines[0], "ERROR boom") || !strings.Contains(lines[0], "[crash]") ||
+		!strings.Contains(lines[1], "GET /products 200 31ms cold-start id=r1") || strings.Contains(out, "\x1b") {
+		t.Errorf("output (oldest first, no control characters):\n%s", out)
+	}
+	if !strings.Contains(out, "--before 2026-12-29T10:00:01Z") {
+		t.Errorf("a full page points to older records:\n%s", out)
+	}
+
+	// --follow prints only what is new, oldest first.
+	old := siteLogPoll
+	siteLogPoll = time.Millisecond
+	reads := 0
+	siteLogFollowDone = func() bool { reads++; return reads >= 1 }
+	t.Cleanup(func() { siteLogPoll, siteLogFollowDone = old, nil })
+	f.logs = []string{page, `{"data":[{"id":13,"at":"2026-12-29T10:00:03Z","kind":"log","deployment_id":46,"level":"info","message":"ready"},` +
+		strings.TrimPrefix(strings.TrimSpace(page), `{"data":[`)}
+	f.take()
+	out = runCaptured(t, newBaaSCmd(), "sites", "logs", "12", "--site", "web", "--follow")
+	if strings.Count(out, "boom") != 1 || strings.Count(out, "ready") != 1 || strings.Index(out, "boom") > strings.Index(out, "ready") {
+		t.Errorf("follow output:\n%s", out)
+	}
+	if got := f.take(); len(got) != 2 || got[1] != "GET /projects/12/sites/web/logs?limit=500" {
+		t.Errorf("follow requests %q", got)
+	}
+
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"sites", "logs", "12", "--site", "web", "--kind", "debug"}, "--kind is request or log"},
+		{[]string{"sites", "logs", "12", "--site", "web", "--limit", "0"}, "--limit is 1 to 500"},
+		{[]string{"sites", "logs", "12", "--site", "web", "--before", "yesterday"}, "RFC 3339"},
+		{[]string{"sites", "logs", "12", "--site", "web", "--before", "2026-12-29T10:00:00Z", "--follow"}, "cannot be combined"},
+	} {
+		if err := baasRunErr(t, c.args...); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", strings.Join(c.args, " "), err, c.want)
+		}
 	}
 }

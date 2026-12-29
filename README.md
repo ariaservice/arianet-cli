@@ -634,6 +634,7 @@ arianet baas sites create <id> --name web --runtime node | update <id> <site> --
 arianet baas sites deploy [<id>] . --site web   # after the build: Next.js standalone, Nuxt .output, SvelteKit adapter-node, Astro @astrojs/node
 arianet baas sites deploy [<id>] . --site web --server node --entry server.mjs | --server-bundle server.tar.gz --entry index.mjs
 arianet baas sites env list|clear [<id>] --site web | env set [<id>] NAME=VALUE... [--from-file .env] --site web | env unset [<id>] NAME... --site web
+arianet baas sites logs [<id>] --site web [--kind request|log] [--limit 200] [--before <time>] [--follow]   # requests and console lines, 7 days
 
 # Git deploys: a push to the production branch builds the site and applies arianet/ (migrations,
 # config.toml, functions); other branches and pull/merge requests get previews

@@ -1,0 +1,438 @@
+package commands
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ariaservice/arianet-cli/internal/api"
+)
+
+// App Platform (arianet-infra-tasks#5797): every paas command against a fake
+// BaaS API, recorded as "METHOD /path?query body".
+
+const paasSvcJSON = `{"id":3,"name":"web","kind":"web","status":"running","image":null,"build":{"builder":"auto"},"cpu_millis":500,
+	"memory_mb":512,"instances_min":0,"instances_max":2,"always_on":false,"volume_gb":0,"volume_mount":null,"live_release_id":41}`
+
+const paasEstimateJSON = `{"lines":[{"service":"web","resource":"cpu","sku":"apps.cpu_hour","quantity":1,"unit":"vcpu_hour","hourly":4500,"monthly":3285000},
+	{"service":"web","resource":"memory","sku":"apps.memory_gb_hour","quantity":1,"unit":"gb_hour","hourly":2200,"monthly":1606000}],
+	"priced":true,"currency":"IRR","min_hourly":0,"max_hourly":6700,"min_monthly":0,"max_monthly":4891000,"hours_per_month":730}`
+
+type paasFake struct {
+	mu        sync.Mutex
+	got       []string
+	exists    bool              // GET /apps/shop answers the app (else 404 until created)
+	services  string            // the app's services JSON
+	archive   map[string]string // the last upload: name -> "mode size"
+	buildPoll int               // GET /builds/{id} answers building this many times first
+	logs      []string          // GET /apps/shop/logs answers in turn (the last repeats)
+}
+
+func (f *paasFake) take() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	got := f.got
+	f.got = nil
+	return got
+}
+
+func newPaaSFake(t *testing.T) *paasFake {
+	f := &paasFake{exists: true, services: "[" + paasSvcJSON + "]"}
+	oldPoll, oldLog := paasPoll, paasLogPoll
+	paasPoll, paasLogPoll = time.Millisecond, time.Millisecond
+	t.Cleanup(func() { paasPoll, paasLogPoll = oldPoll, oldLog })
+	productTestServer(t, "table", api.BaaSPrefix, func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, api.BaaSPrefix)
+		raw, _ := io.ReadAll(r.Body)
+		line := r.Method + " " + path
+		if r.URL.RawQuery != "" {
+			line += "?" + r.URL.RawQuery
+		}
+		ct := r.Header.Get("Content-Type")
+		switch {
+		case len(raw) > 0 && strings.HasPrefix(ct, "application/json"):
+			var body any
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.UseNumber()
+			if err := dec.Decode(&body); err != nil {
+				t.Errorf("%s: body %q: %v", line, raw, err)
+			}
+			line += " " + fmt.Sprint(body)
+		case ct == "application/gzip":
+			line += " gzip"
+			f.archive = readTarGz(t, raw)
+		case len(raw) > 0:
+			line += " " + ct + " " + strings.SplitN(string(raw), "\n", 2)[0]
+		}
+		f.mu.Lock()
+		f.got = append(f.got, line)
+		f.mu.Unlock()
+		answer := func(status int, body string) {
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, body)
+		}
+		app := func() string {
+			return `{"id":1,"name":"shop","region":"iran-1","status":"active","url":"https://shop.paas.arianet.app","hostname":"shop.paas.arianet.app","services":` + f.services + `}`
+		}
+		switch {
+		case r.Method == http.MethodGet && path == "/apps/shop":
+			if !f.exists {
+				answer(404, `{"error":"No such app.","code":"not_found"}`)
+				return
+			}
+			answer(200, `{"data":`+app()+`}`)
+		case r.Method == http.MethodPost && path == "/apps":
+			f.exists = true
+			f.services = "[]"
+			answer(201, `{"data":`+app()+`}`)
+		case r.Method == http.MethodPost && path == "/apps/shop/services":
+			f.services = "[" + paasSvcJSON + "]"
+			answer(201, `{"data":`+paasSvcJSON+`}`)
+		case strings.HasSuffix(path, "/upload"):
+			answer(202, `{"data":{"id":17,"service_id":3,"status":"queued","source":"upload"}}`)
+		case path == "/apps/shop/builds/17/log":
+			answer(200, `{"data":{"build_id":17,"status":"building","log":"step 1\nstep 2\n"}}`)
+		case path == "/apps/shop/builds/17":
+			st := "succeeded"
+			if f.buildPoll > 0 {
+				f.buildPoll--
+				st = "building"
+			}
+			answer(200, `{"data":{"id":17,"service_id":3,"status":"`+st+`","source":"upload"}}`)
+		case strings.HasSuffix(path, "/project/plan") || strings.HasSuffix(path, "/project"):
+			answer(200, `{"data":{"services":[`+strings.TrimSuffix(paasSvcJSON, "}")+`,"action":"created","env":[],"build_id":null,"next":"source"},
+				{"id":4,"name":"cache","kind":"worker","status":"created","build":{"builder":"auto"},"cpu_millis":250,"memory_mb":256,"instances_min":1,
+				"instances_max":1,"volume_gb":0,"action":"created","env":[],"build_id":21,"next":null}],"warnings":["depends_on is ignored"],"estimate":`+paasEstimateJSON+`}}`)
+		case path == "/app-templates/wordpress" || path == "/app-templates/wordpress/estimate":
+			answer(200, `{"data":{"slug":"wordpress","name":"WordPress","category":"cms","summary":"WordPress with MariaDB",
+				"services":[`+strings.TrimSuffix(paasSvcJSON, "}")+`,"env":["DB_HOST"],"from_source":false}],"estimate":`+paasEstimateJSON+`,"warnings":[]}}`)
+		case path == "/apps/from-template":
+			f.exists = true
+			answer(201, `{"data":{"id":1,"name":"shop","region":"iran-1","status":"active","url":"https://shop.paas.arianet.app",
+				"services":[`+strings.TrimSuffix(paasSvcJSON, "}")+`,"action":"created","env":["DB_HOST"],"build_id":22,"next":null}],"warnings":[],"estimate":`+paasEstimateJSON+`}}`)
+		case path == "/apps/estimate":
+			answer(200, `{"data":`+paasEstimateJSON+`}`)
+		case strings.HasSuffix(path, "/costs"):
+			answer(200, `{"data":{"currency":"IRR","priced":true,"current_hour":6700,"today":80400,"month_to_date":1876000,"forecast_month":4891000,
+				"from":"2026-12-01T00:00:00Z","to":"2026-12-29T12:00:00Z","lines":[{"app":"shop","service":"web","resource":"cpu","sku":"apps.cpu_hour",
+				"count":280000,"count_unit":"mvcpu_hour","quantity":280,"unit":"vcpu_hour","unit_price":4500,"amount":1260000}]}}`)
+		case path == "/apps/shop/logs":
+			f.mu.Lock()
+			body := `{"data":[]}`
+			if len(f.logs) > 0 {
+				body = f.logs[0]
+				if len(f.logs) > 1 {
+					f.logs = f.logs[1:]
+				}
+			}
+			f.mu.Unlock()
+			answer(200, body)
+		case strings.Contains(path, "/domains"):
+			if r.Method == http.MethodGet {
+				answer(200, `{"data":[]}`)
+				return
+			}
+			if r.Method == http.MethodDelete {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			answer(200, `{"data":{"hostname":"www.example.com","state":"pending","error":null,"records":[{"type":"CNAME","name":"www.example.com","value":"shop.paas.arianet.app"},
+				{"type":"TXT","name":"_arianet.www.example.com","value":"arianet-verify=abc"}]}}`)
+		case r.Method == http.MethodDelete:
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPatch:
+			answer(200, `{"data":`+paasSvcJSON+`}`)
+		case r.Method == http.MethodGet:
+			answer(200, `{"data":[]}`)
+		default:
+			answer(200, `{"data":`+paasSvcJSON+`}`)
+		}
+	})
+	return f
+}
+
+func readTarGz(t *testing.T, raw []byte) map[string]string {
+	zr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		t.Errorf("upload is not gzip: %v", err)
+		return nil
+	}
+	out := map[string]string{}
+	tr := tar.NewReader(zr)
+	for {
+		h, err := tr.Next()
+		if err == io.EOF {
+			return out
+		}
+		if err != nil {
+			t.Errorf("upload is not a tar: %v", err)
+			return out
+		}
+		out[h.Name] = fmt.Sprintf("%o %d", h.Mode, h.Size)
+	}
+}
+
+// appDir is a small Node.js project with things deploy must leave out.
+func appDir(t *testing.T, extra map[string]string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "Shop")
+	files := map[string]string{
+		"package.json":           `{"scripts":{"start":"node server.js"}}`,
+		"server.js":              "require('http')",
+		"bin/run.sh":             "#!/bin/sh",
+		".gitignore":             "dist/\n*.log\n!keep.log\n",
+		".arianetignore":         "/fixtures\n",
+		"dist/app.js":            "built",
+		"debug.log":              "x",
+		"node_modules/x/i.js":    "dep",
+		".env":                   "SECRET=1",
+		".env.local":             "SECRET=2",
+		".git/HEAD":              "ref",
+		"fixtures/big.bin":       "data",
+		"src/fixtures/keep.json": "{}",
+	}
+	for k, v := range extra {
+		files[k] = v
+	}
+	for name, content := range files {
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		mode := os.FileMode(0o644)
+		if strings.HasSuffix(name, ".sh") {
+			mode = 0o755
+		}
+		if err := os.WriteFile(p, []byte(content), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestPaaSRequests(t *testing.T) {
+	f := newPaaSFake(t)
+	cases := []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"apps", "list"}, []string{"GET /apps"}},
+		{[]string{"apps", "create", "shop", "--project", "12"}, []string{"POST /apps map[name:shop project_id:12]"}},
+		{[]string{"apps", "delete", "shop", "--yes"}, []string{"DELETE /apps/shop"}},
+		{[]string{"status", "shop"}, []string{"GET /apps/shop"}},
+		{[]string{"status", "--app", "shop"}, []string{"GET /apps/shop"}},
+		{[]string{"env", "list", "--app", "shop"}, []string{"GET /apps/shop/env"}},
+		{[]string{"env", "list", "--app", "shop", "--service", "web"}, []string{"GET /apps/shop/services/web/env"}},
+		{[]string{"env", "set", "--app", "shop", "A=1", "B=x=y"}, []string{"PUT /apps/shop/env map[env:map[A:1 B:x=y]]"}},
+		{[]string{"env", "unset", "--app", "shop", "A", "B"}, []string{"DELETE /apps/shop/env/A", "DELETE /apps/shop/env/B"}},
+		{[]string{"env", "unset", "--app", "shop", "--all", "--yes", "--service", "web"}, []string{"DELETE /apps/shop/services/web/env"}},
+		{[]string{"scale", "--app", "shop", "--cpu", "1000", "--memory", "1024", "--max", "3", "--always-on"}, []string{
+			"PATCH /apps/shop/services/web map[always_on:true cpu_millis:1000 instances_max:3 memory_mb:1024]",
+			"POST /apps/estimate map[services:[map[always_on:false cpu_millis:500 instances_max:2 instances_min:0 kind:web memory_mb:512 name:web volume_gb:0]]]"}},
+		{[]string{"scale", "--app", "shop", "--service", "db", "--scale-to-zero"}, []string{
+			"PATCH /apps/shop/services/db map[always_on:false instances_min:0]",
+			"POST /apps/estimate map[services:[map[always_on:false cpu_millis:500 instances_max:2 instances_min:0 kind:web memory_mb:512 name:web volume_gb:0]]]"}},
+		{[]string{"domains", "list", "--app", "shop"}, []string{"GET /apps/shop/domains"}},
+		{[]string{"domains", "add", "www.example.com", "--app", "shop"}, []string{"POST /apps/shop/domains map[hostname:www.example.com]"}},
+		{[]string{"domains", "verify", "WWW.example.com", "--app", "shop"}, []string{"POST /apps/shop/domains/www.example.com/verify"}},
+		{[]string{"domains", "remove", "www.example.com", "--app", "shop", "--yes"}, []string{"DELETE /apps/shop/domains/www.example.com"}},
+		{[]string{"templates", "list"}, []string{"GET /app-templates"}},
+		{[]string{"templates", "show", "wordpress"}, []string{"GET /app-templates/wordpress"}},
+		{[]string{"costs", "--app", "shop"}, []string{"GET /apps/shop/costs"}},
+		{[]string{"costs", "--all"}, []string{"GET /apps/costs"}},
+		{[]string{"releases", "--app", "shop"}, []string{"GET /apps/shop/services/web/releases"}},
+		{[]string{"rollback", "40", "--app", "shop", "--yes"}, []string{"POST /apps/shop/services/web/releases/40/rollback"}},
+		{[]string{"builds", "list", "--app", "shop", "--service", "web"}, []string{"GET /apps/shop/builds?service=web"}},
+		{[]string{"builds", "log", "17", "--app", "shop"}, []string{"GET /apps/shop/builds/17/log"}},
+		{[]string{"builds", "cancel", "17", "--app", "shop"}, []string{"POST /apps/shop/builds/17/cancel"}},
+		{[]string{"pause", "--app", "shop", "--service", "worker"}, []string{"POST /apps/shop/services/worker/pause"}},
+		{[]string{"resume", "--app", "shop"}, []string{"POST /apps/shop/services/web/resume"}},
+		{[]string{"redeploy", "--app", "shop"}, []string{"POST /apps/shop/services/web/redeploy"}},
+	}
+	for _, c := range cases {
+		f.take()
+		runCaptured(t, newPaaSCmd(), c.args...)
+		if got := f.take(); strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+			t.Errorf("%s\n got: %q\nwant: %q", strings.Join(c.args, " "), got, c.want)
+		}
+	}
+}
+
+func TestPaaSPrintsCostsAndDomainRecords(t *testing.T) {
+	newPaaSFake(t)
+	out := runCaptured(t, newPaaSCmd(), "costs", "--app", "shop")
+	for _, want := range []string{"Month to date: 1,876,000", "Forecast for the month: 4,891,000", "280 vcpu_hour", "4,500", "1,260,000", "rial"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("costs lack %q:\n%s", want, out)
+		}
+	}
+	out = runCaptured(t, newPaaSCmd(), "domains", "add", "www.example.com", "--app", "shop")
+	for _, want := range []string{"CNAME", "shop.paas.arianet.app", "TXT", "_arianet.www.example.com", "arianet-verify=abc"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("domains add lacks %q:\n%s", want, out)
+		}
+	}
+	out = runCaptured(t, newPaaSCmd(), "templates", "show", "wordpress")
+	for _, want := range []string{"WordPress", "0.5 vCPU", "512 MB", "4,891,000", "Total: 0 to 4,891,000 rial a month"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("templates show lacks %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestPaaSDeployCreatesTheAppAndUploadsTheSource(t *testing.T) {
+	f := newPaaSFake(t)
+	f.exists = false
+	f.buildPoll = 2
+	dir := appDir(t, nil)
+	// The folder is "Shop": the app is "shop".
+	out := runCaptured(t, newPaaSCmd(), "deploy", "--dir", dir)
+	got := f.take()
+	want := []string{
+		"GET /apps/shop",
+		"POST /apps map[name:shop]",
+		"POST /apps/shop/services map[build:map[builder:auto] kind:web name:web]",
+		"POST /apps/shop/services/web/upload gzip",
+		"GET /apps/shop/builds/17/log", "GET /apps/shop/builds/17",
+		"GET /apps/shop/builds/17/log", "GET /apps/shop/builds/17",
+		"GET /apps/shop/builds/17/log", "GET /apps/shop/builds/17",
+		"GET /apps/shop",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("deploy requests\n got: %q\nwant: %q", got, want)
+	}
+	names := make([]string, 0, len(f.archive))
+	for n := range f.archive {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	wantNames := []string{".arianetignore", ".gitignore", "bin/run.sh", "package.json", "server.js", "src/fixtures/keep.json"}
+	if strings.Join(names, " ") != strings.Join(wantNames, " ") {
+		t.Errorf("archive\n got: %q\nwant: %q", names, wantNames)
+	}
+	if f.archive["bin/run.sh"] != "755 9" || f.archive["server.js"] != "644 15" {
+		t.Errorf("modes: %v", f.archive)
+	}
+	if strings.Count(out, "step 1") != 1 || !strings.Contains(out, "Live at https://shop.paas.arianet.app") {
+		t.Errorf("deploy output (build log once, URL):\n%s", out)
+	}
+	l, err := readPaaSLink(dir)
+	if err != nil || l == nil || l.App != "shop" || l.URL != "https://shop.paas.arianet.app" {
+		t.Errorf("link = %+v, %v", l, err)
+	}
+	// Linked: a later deploy needs no --app and keeps the existing service.
+	f.take()
+	runCaptured(t, newPaaSCmd(), "deploy", "--dir", dir, "--no-wait")
+	if got := f.take(); strings.Join(got, "\n") != "GET /apps/shop\nPOST /apps/shop/services/web/upload gzip" {
+		t.Errorf("linked deploy: %q", got)
+	}
+}
+
+func TestPaaSDeployProjectFile(t *testing.T) {
+	f := newPaaSFake(t)
+	dir := appDir(t, map[string]string{"arianet.yaml": "services:\n  web:\n    build: .\n"})
+	out := runCaptured(t, newPaaSCmd(), "deploy", "--dir", dir, "--app", "shop", "--dry-run")
+	if got := f.take(); strings.Join(got, "\n") != "GET /apps/shop\nPOST /apps/shop/project/plan application/yaml services:" {
+		t.Errorf("dry run: %q", got)
+	}
+	if !strings.Contains(out, "would be created") || !strings.Contains(out, "depends_on is ignored") {
+		t.Errorf("plan output:\n%s", out)
+	}
+	if l, _ := readPaaSLink(dir); l != nil {
+		t.Errorf("a dry run links the folder: %+v", l)
+	}
+	runCaptured(t, newPaaSCmd(), "deploy", "--dir", dir, "--app", "shop", "--no-wait")
+	want := []string{"GET /apps/shop", "POST /apps/shop/project application/yaml services:", "POST /apps/shop/services/web/upload gzip"}
+	if got := f.take(); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("project deploy\n got: %q\nwant: %q", got, want)
+	}
+	if _, ok := f.archive["arianet.yaml"]; !ok {
+		t.Errorf("the project file is part of the source: %v", f.archive)
+	}
+}
+
+func TestPaaSDeployTemplate(t *testing.T) {
+	f := newPaaSFake(t)
+	f.exists = false
+	dir := t.TempDir()
+	out := runCaptured(t, newPaaSCmd(), "deploy", "--template", "wordpress", "--app", "shop", "--dir", dir,
+		"--set", "web.cpu=1000,web.always-on=true", "--set", "db.volume=10", "--yes")
+	want := []string{
+		"POST /app-templates/wordpress/estimate map[services:map[db:map[volume_gb:10] web:map[always_on:true cpu_millis:1000]]]",
+		"POST /apps/from-template map[name:shop services:map[db:map[volume_gb:10] web:map[always_on:true cpu_millis:1000]] template:wordpress]",
+		"GET /apps/shop",
+	}
+	if got := f.take(); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("template deploy\n got: %q\nwant: %q", got, want)
+	}
+	if !strings.Contains(out, "Live at https://shop.paas.arianet.app") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
+func TestPaaSLogsFollow(t *testing.T) {
+	f := newPaaSFake(t)
+	t1 := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+	t2 := t1.Add(time.Second)
+	f.logs = []string{
+		`{"data":[{"time":"` + t1.Format(time.RFC3339) + `","service":"web","instance":"web-1","line":"hello"}]}`,
+		`{"data":[{"time":"` + t1.Format(time.RFC3339) + `","service":"web","instance":"web-1","line":"hello"},{"time":"` + t2.Format(time.RFC3339) + `","service":"web","instance":"web-1","line":"again"}]}`,
+	}
+	n := 0
+	paasLogFollowDone = func() bool { n++; return n >= 2 }
+	t.Cleanup(func() { paasLogFollowDone = nil })
+	out := runCaptured(t, newPaaSCmd(), "logs", "--app", "shop", "--service", "web", "--contains", "h", "--follow")
+	if strings.Count(out, "hello") != 1 || strings.Count(out, "again") != 1 || !strings.Contains(out, t2.Format("2006-01-02 15:04:05")+" web-1 again") {
+		t.Errorf("follow prints each line once:\n%s", out)
+	}
+	got := f.take()
+	if len(got) < 2 || !strings.Contains(got[0], "service=web") || !strings.Contains(got[0], "contains=h") || !strings.Contains(got[1], "since="+strings.ReplaceAll(t1.Format(time.RFC3339), ":", "%3A")) {
+		t.Errorf("logs requests: %q", got)
+	}
+}
+
+func TestPaaSHelpers(t *testing.T) {
+	for in, want := range map[string]string{"My Shop_2": "my-shop-2", "123abc": "abc", "x": "x-app", "--Hello--World--": "hello-world", "": "app",
+		strings.Repeat("a", 50): strings.Repeat("a", 40)} {
+		if got := slugAppName(in); got != want {
+			t.Errorf("slugAppName(%q) = %q, want %q", in, got, want)
+		}
+		if got := slugAppName(in); !paasAppName.MatchString(got) || len(got) < 3 {
+			t.Errorf("slugAppName(%q) = %q is not an app name", in, got)
+		}
+	}
+	for v, want := range map[float64]string{0: "0", 999: "999", 1000: "1,000", 4891000: "4,891,000", 1234.5: "1,234.50", -2500: "-2,500"} {
+		if got := paasMoney(&v); got != want {
+			t.Errorf("paasMoney(%v) = %q, want %q", v, got, want)
+		}
+	}
+	if paasMoney(nil) != "-" {
+		t.Error("an unpriced amount is -")
+	}
+	if _, err := parseTemplateSets([]string{"web.disk=3"}); err == nil {
+		t.Error("an unknown field is refused")
+	}
+	if _, err := parseTemplateSets([]string{"cpu=3"}); err == nil {
+		t.Error("a field without a service is refused")
+	}
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	for in, want := range map[string]time.Time{"1h": now.Add(-time.Hour), "2d": now.Add(-48 * time.Hour), "2026-12-29T10:00:00Z": now.Add(-2 * time.Hour)} {
+		if got, err := paasTime(in, now); err != nil || !got.Equal(want) {
+			t.Errorf("paasTime(%q) = %v, %v", in, got, err)
+		}
+	}
+	if _, err := paasTime("yesterday", now); err == nil {
+		t.Error("paasTime accepts nonsense")
+	}
+}

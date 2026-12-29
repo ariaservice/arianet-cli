@@ -125,6 +125,7 @@ func init() {
 		newBaremetalCmd(),
 		newSMSCmd(),
 		newBaaSCmd(),
+		newPaaSCmd(),
 		newMCPCmd(),
 		newVersionCmd(),
 		newUpgradeCmd(),

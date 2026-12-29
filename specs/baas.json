@@ -210,6 +210,1345 @@
         ],
         "type": "object"
       },
+      "App": {
+        "properties": {
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "deleting_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "has_env": {
+            "type": "boolean"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "description": "A linked BaaS project of the account.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "region": {
+            "type": "string"
+          },
+          "services": {
+            "description": "In a single app's answer.",
+            "items": {
+              "$ref": "#/components/schemas/AppService"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "deleting"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where the web service answers: https://\u003cname\u003e.\u003capps domain\u003e.",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "region",
+          "status",
+          "url",
+          "hostname",
+          "project_id",
+          "has_env",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AppBuild": {
+        "properties": {
+          "builder": {
+            "description": "What built it: dockerfile, node, python, php, go, static or image.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cause": {
+            "description": "api: started by a call; push: a push to the repository's branch.",
+            "enum": [
+              "api",
+              "push"
+            ],
+            "type": "string"
+          },
+          "commit": {
+            "description": "The commit built (git).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "digest": {
+            "description": "The image's digest (succeeded).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_code": {
+            "description": "fetch_failed, build_failed, build_timeout, push_failed, builder_unavailable, build_lost, ...",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "image": {
+            "description": "The image imported (image).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "image_ref": {
+            "description": "The image the service runs, by digest (succeeded).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ref": {
+            "description": "The branch (git).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source": {
+            "description": "upload: an uploaded source; git: the service's repository; image: an image imported into the platform registry.",
+            "enum": [
+              "upload",
+              "git",
+              "image"
+            ],
+            "type": "string"
+          },
+          "source_bytes": {
+            "description": "The uploaded archive's size.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "building",
+              "succeeded",
+              "failed",
+              "canceled"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "service_id",
+          "status",
+          "source",
+          "cause",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "AppCosts": {
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current_hour": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "forecast_month": {
+            "description": "The month to date plus the last hour's rate for every hour left.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The month to date per service and resource.",
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "app": {
+                  "type": "string"
+                },
+                "count": {
+                  "description": "Whole count units charged in the month (rounded down per hour), as on the invoice lines.",
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "count_unit": {
+                  "enum": [
+                    "mvcpu_hour",
+                    "mb_hour",
+                    "mb"
+                  ],
+                  "type": "string"
+                },
+                "quantity": {
+                  "description": "count in unit (the invoice line's quantity).",
+                  "type": "number"
+                },
+                "resource": {
+                  "enum": [
+                    "cpu",
+                    "memory",
+                    "volume",
+                    "egress"
+                  ],
+                  "type": "string"
+                },
+                "service": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "unit": {
+                  "enum": [
+                    "vcpu_hour",
+                    "gb_hour",
+                    "gb"
+                  ],
+                  "type": "string"
+                },
+                "unit_price": {
+                  "description": "Core's price per unit; null while not priced.",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "app",
+                "service",
+                "resource",
+                "sku",
+                "count",
+                "count_unit",
+                "quantity",
+                "unit"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "month_to_date": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "priced": {
+            "description": "false: a SKU has no price yet, its amounts are left out.",
+            "type": "boolean"
+          },
+          "to": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "today": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "priced",
+          "from",
+          "to",
+          "lines"
+        ],
+        "type": "object"
+      },
+      "AppDomain": {
+        "properties": {
+          "checked_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "description": "What is missing (pending) or went wrong (failed).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "records": {
+            "description": "Add both at the domain's DNS: the CNAME routes it to the app, the TXT proves it is yours.",
+            "items": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "CNAME",
+                    "TXT"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "pending: waiting for the records; issuing: the certificate is being issued; active: served; failed.",
+            "enum": [
+              "pending",
+              "issuing",
+              "active",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "verified_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "hostname",
+          "state",
+          "records",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "AppEnvVar": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "sha256": {
+            "description": "SHA-256 of the value (hex); the value is never shown.",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sha256",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AppInstances": {
+        "properties": {
+          "desired": {
+            "description": "Instances wanted now (a scaled-to-zero web service: 0, idle).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "instances": {
+            "items": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "ready": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "restarts": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "started_at": {
+                  "description": "RFC 3339 time, UTC.",
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "ready",
+                "restarts"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ready": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Why an instance does not run: CrashLoopBackOff, ImagePullBackOff, OOMKilled, ...",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "status",
+          "desired",
+          "ready",
+          "instances"
+        ],
+        "type": "object"
+      },
+      "AppLogLine": {
+        "properties": {
+          "build_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "container": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instance": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "type": "string"
+          },
+          "service": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stream": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "line"
+        ],
+        "type": "object"
+      },
+      "AppMetrics": {
+        "properties": {
+          "live": {
+            "description": "Each running instance's use now.",
+            "items": {
+              "properties": {
+                "cpu_millis": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "instance": {
+                  "type": "string"
+                },
+                "memory_mb": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "service": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "instance",
+                "service",
+                "cpu_millis",
+                "memory_mb"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "series": {
+            "description": "Per service and hour (UTC): traffic (the web service's) and what ran.",
+            "items": {
+              "properties": {
+                "cpu_millis_avg": {
+                  "type": "number"
+                },
+                "egress_bytes": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "errors": {
+                  "description": "Answers 500 and above.",
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "hour": {
+                  "description": "RFC 3339 time, UTC.",
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "instances_avg": {
+                  "type": "number"
+                },
+                "latency_ms_avg": {
+                  "type": "number"
+                },
+                "memory_mb_avg": {
+                  "type": "number"
+                },
+                "requests": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "service": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "hour",
+                "service",
+                "requests",
+                "errors",
+                "latency_ms_avg",
+                "egress_bytes"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "live",
+          "series"
+        ],
+        "type": "object"
+      },
+      "AppProjectResult": {
+        "properties": {
+          "estimate": {
+            "$ref": "#/components/schemas/AppsEstimate"
+          },
+          "services": {
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/AppService"
+                },
+                {
+                  "properties": {
+                    "action": {
+                      "description": "created or updated (a plan: would be).",
+                      "enum": [
+                        "created",
+                        "updated"
+                      ],
+                      "type": "string"
+                    },
+                    "build_id": {
+                      "description": "The image import queued for it.",
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "env": {
+                      "description": "The variables the file sets (their values are secret).",
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "next": {
+                      "description": "What it waits for: source (upload your code or connect a repository) or import (builds are not running in this region).",
+                      "enum": [
+                        "source",
+                        "import"
+                      ],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "action",
+                    "env"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "description": "A key of the file that was not applied.",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "services",
+          "warnings",
+          "estimate"
+        ],
+        "type": "object"
+      },
+      "AppRelease": {
+        "properties": {
+          "build_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "image_ref": {
+            "type": "string"
+          },
+          "live": {
+            "description": "The release the service runs.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "build_id",
+          "image_ref",
+          "live",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "AppRepository": {
+        "properties": {
+          "auto_deploy": {
+            "type": "boolean"
+          },
+          "branch": {
+            "description": "Built on every push (auto_deploy) and by default.",
+            "type": "string"
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "private": {
+            "description": "A token reads it.",
+            "type": "boolean"
+          },
+          "repo_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "token_hint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "webhook": {
+            "properties": {
+              "secret": {
+                "description": "GitHub: the webhook's secret (HMAC); GitLab: its secret token.",
+                "type": "string"
+              },
+              "url": {
+                "description": "Add it to the repository as a push webhook.",
+                "format": "uri",
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "secret"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "repo_url",
+          "branch",
+          "auto_deploy",
+          "private",
+          "webhook",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AppService": {
+        "properties": {
+          "always_on": {
+            "description": "false: a web service scales to zero when idle and is billed only while running.",
+            "type": "boolean"
+          },
+          "build": {
+            "additionalProperties": false,
+            "properties": {
+              "build_command": {
+                "description": "Overrides the detected build command.",
+                "type": "string"
+              },
+              "builder": {
+                "description": "auto detects it from the source (an own Dockerfile wins); or dockerfile, node, python, php, go, static. The repository's arianet.toml ([build], [services.\u003cname\u003e.build]) overrides these settings.",
+                "enum": [
+                  "auto",
+                  "dockerfile",
+                  "node",
+                  "python",
+                  "php",
+                  "go",
+                  "static"
+                ],
+                "type": "string"
+              },
+              "dockerfile": {
+                "description": "The Dockerfile's path, relative to root_dir (dockerfile builder; default Dockerfile).",
+                "type": "string"
+              },
+              "root_dir": {
+                "description": "The app's directory in the source (empty: the root).",
+                "type": "string"
+              },
+              "start_command": {
+                "description": "Overrides the detected start command.",
+                "type": "string"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "command": {
+            "description": "The command the service starts with (overrides the image's).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cpu_millis": {
+            "description": "One instance's CPU (millicores).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "has_env": {
+            "type": "boolean"
+          },
+          "health_path": {
+            "description": "web: an HTTP path answering 2xx/3xx when ready (empty: a TCP check).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "image": {
+            "description": "A container image the service runs instead of a build.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instances_max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "instances_min": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "web: HTTP on port behind the app's hosts; worker: always running, no inbound; cron: command on schedule.",
+            "enum": [
+              "web",
+              "worker",
+              "cron"
+            ],
+            "type": "string"
+          },
+          "live_release_id": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "memory_mb": {
+            "description": "One instance's memory.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "description": "web: the port the app listens on (PORT is set to it); worker: a port the app's other services reach it on (a database's), never from outside.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reserved": {
+            "description": "The most it reserves: instances_max x the instance's size, and its volume.",
+            "properties": {
+              "cpu_millis": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "memory_mb": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "volume_gb": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "schedule": {
+            "description": "cron: five-field cron syntax, UTC.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "created: no release yet; building: its first build runs; released: an image, not running yet; deploying: being applied; running; failed: an instance cannot run (see instances); paused.",
+            "enum": [
+              "created",
+              "building",
+              "released",
+              "deploying",
+              "running",
+              "failed",
+              "paused"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "volume_gb": {
+            "description": "A persistent volume (one instance, always on; grows, never shrinks).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "volume_mount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "status",
+          "cpu_millis",
+          "memory_mb",
+          "instances_min",
+          "instances_max",
+          "always_on",
+          "volume_gb",
+          "reserved",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AppTemplate": {
+        "properties": {
+          "category": {
+            "enum": [
+              "app",
+              "cms",
+              "tool",
+              "database"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "category",
+          "summary",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "AppTemplateDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AppTemplate"
+          },
+          {
+            "properties": {
+              "estimate": {
+                "$ref": "#/components/schemas/AppsEstimate"
+              },
+              "services": {
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/AppService"
+                    },
+                    {
+                      "properties": {
+                        "env": {
+                          "description": "The variables it gets (random passwords and the other services' hosts are made on create).",
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "from_source": {
+                          "description": "It is built from your code: upload it or connect a repository after create.",
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "env",
+                        "from_source"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              "warnings": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "services",
+              "estimate",
+              "warnings"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AppsAccess": {
+        "properties": {
+          "available": {
+            "description": "The account has the App Platform: show the product.",
+            "type": "boolean"
+          },
+          "domain": {
+            "description": "The parent of every app's hostname (when available).",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AppsLimits"
+          },
+          "region": {
+            "description": "This region runs the App Platform at all.",
+            "type": "boolean"
+          },
+          "usage": {
+            "description": "What the account's apps hold and reserve now.",
+            "properties": {
+              "apps": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "cpu_millis": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "memory_mb": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "services": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "volume_gb": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "available",
+          "region"
+        ],
+        "type": "object"
+      },
+      "AppsEstimate": {
+        "properties": {
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hours_per_month": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "properties": {
+                "hourly": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "monthly": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "description": "At instances_max: vCPU, GB of memory, or the volume's GB.",
+                  "type": "number"
+                },
+                "resource": {
+                  "enum": [
+                    "cpu",
+                    "memory",
+                    "volume"
+                  ],
+                  "type": "string"
+                },
+                "service": {
+                  "type": "string"
+                },
+                "sku": {
+                  "type": "string"
+                },
+                "unit": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "max_hourly": {
+            "description": "instances_max running.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_monthly": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_hourly": {
+            "description": "instances_min running (a scale-to-zero service idle).",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "min_monthly": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "priced": {
+            "description": "Every SKU has a price; false: prices are not set yet (nothing is billed for an unpriced SKU).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "lines",
+          "priced",
+          "currency",
+          "min_hourly",
+          "max_hourly",
+          "min_monthly",
+          "max_monthly",
+          "hours_per_month"
+        ],
+        "type": "object"
+      },
+      "AppsLimits": {
+        "properties": {
+          "build_timeout_seconds": {
+            "description": "A build's wall clock.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "log_retention_days": {
+            "description": "How long logs are kept.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_apps": {
+            "description": "Apps the account may have (0: the App Platform is closed to it).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_instances": {
+            "description": "A service's instances at most.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_service_cpu_millis": {
+            "description": "One instance's CPU (millicores).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_service_memory_mb": {
+            "description": "One instance's memory (MB).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_service_volume_gb": {
+            "description": "One service's volume (GB).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "max_services_per_app": {
+            "description": "Services of one app.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_cpu_millis": {
+            "description": "Everything the account's services reserve (instances x CPU).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_memory_mb": {
+            "description": "Everything the account's services reserve (instances x memory).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total_volume_gb": {
+            "description": "Every volume of the account.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_apps",
+          "max_services_per_app",
+          "max_service_cpu_millis",
+          "max_service_memory_mb",
+          "max_instances",
+          "max_service_volume_gb",
+          "total_cpu_millis",
+          "total_memory_mb",
+          "total_volume_gb",
+          "build_timeout_seconds",
+          "log_retention_days"
+        ],
+        "type": "object"
+      },
       "AuthSettings": {
         "properties": {
           "anonymous_enabled": {
@@ -1923,6 +3262,11 @@
               "action_failed",
               "action_in_progress",
               "amount_changed",
+              "app_deleting",
+              "app_limit",
+              "app_name_taken",
+              "apps_resource_limit",
+              "apps_unavailable",
               "auto_dns_unavailable",
               "backup_corrupt",
               "backup_missing",
@@ -1930,6 +3274,8 @@
               "backups_unavailable",
               "blocked_address",
               "branch_not_found",
+              "build_finished",
+              "builds_unavailable",
               "code_already_arianet",
               "code_busy",
               "code_empty",
@@ -1962,8 +3308,10 @@
               "deployment_too_large",
               "deployment_uploaded",
               "dns_cleanup_unavailable",
+              "domain_active",
               "domain_limit",
               "domain_taken",
+              "domains_unavailable",
               "downloads_unavailable",
               "duplicate_batch",
               "extension_managed",
@@ -1991,16 +3339,28 @@
               "insufficient_balance",
               "internal_error",
               "interval_too_short",
+              "invalid_app_name",
+              "invalid_branch",
+              "invalid_env_name",
               "invalid_function_name",
+              "invalid_hostname",
               "invalid_input",
+              "invalid_project",
+              "invalid_repository",
               "invalid_secret_name",
+              "invalid_service_name",
               "invalid_site_name",
               "key_unavailable",
+              "kind_change",
+              "logs_unavailable",
               "method_not_allowed",
               "migration_changed",
               "name_taken",
               "no_address",
+              "no_image",
               "no_primary_key",
+              "no_release",
+              "no_repository",
               "not_a_preview",
               "not_for_sale",
               "not_found",
@@ -2013,6 +3373,7 @@
               "path_not_found",
               "pause_failed",
               "payment_hold",
+              "payment_required",
               "pitr_unavailable",
               "plan_feature",
               "plan_has_no_pitr",
@@ -2054,12 +3415,18 @@
               "restore_by_support",
               "resume_failed",
               "row_not_found",
+              "runtime_failed",
+              "runtime_unavailable",
               "same_account",
               "same_plan",
               "same_workspace",
               "secret_limit",
               "secret_too_large",
               "server_runtime_unavailable",
+              "service_limit",
+              "service_name_taken",
+              "service_not_paused",
+              "service_paused",
               "site_disabled",
               "site_limit",
               "site_name_taken",
@@ -2069,12 +3436,14 @@
               "sites_unavailable",
               "snippet_limit",
               "sold_out",
+              "source_too_large",
               "sql_error",
               "suspend_failed",
               "table_not_found",
               "team_member_limit",
               "template_conflict",
               "template_invalid",
+              "template_not_found",
               "token_not_found",
               "token_read_only",
               "too_large",
@@ -2087,8 +3456,11 @@
               "undelete_failed",
               "unknown_command",
               "unsuspend_failed",
+              "uploads_unavailable",
               "upstream_refused",
-              "version_not_found"
+              "version_not_found",
+              "volume_shrink",
+              "web_service_exists"
             ],
             "type": "string"
           },
@@ -5684,6 +7056,4649 @@
         ],
         "summary": "One operation; poll it until state is success or error",
         "x-permission": "baas:view"
+      }
+    },
+    "/app-templates": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppTemplate"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The one-click templates: CMSs, tools, frameworks and databases",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/app-templates/{template}": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppTemplate",
+        "parameters": [
+          {
+            "description": "The template's slug.",
+            "in": "path",
+            "name": "template",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppTemplateDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A template's services with their default resources and price",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "template_not_found"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/app-templates/{template}/estimate": {
+      "post": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "estimateAppTemplate",
+        "parameters": [
+          {
+            "description": "The template's slug.",
+            "in": "path",
+            "name": "template",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "services": {
+                    "additionalProperties": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "always_on": {
+                          "type": "boolean"
+                        },
+                        "cpu_millis": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "instances_max": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "instances_min": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "memory_mb": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "volume_gb": {
+                          "format": "int64",
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "description": "Per service name: the resources to change.",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppTemplateDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A template's services with your resources, checked against your limits and priced",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "template_not_found",
+          "invalid_input",
+          "apps_resource_limit"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listApps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/App"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Your apps",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "createApp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "3-40 lowercase letters, digits and single dashes, starting with a letter.",
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "description": "Link a BaaS project of yours: its URL and anon key reach the services.",
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/App"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create an app (its name is its hostname label, unique in the region)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_app_name",
+          "reserved_name",
+          "app_name_taken",
+          "app_limit",
+          "invalid_project"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/access": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppsAccess",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppsAccess"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Whether your account has the App Platform (show the product only then), its limits and what it holds",
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/costs": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppsCosts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppCosts"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What your apps cost (UTC): this hour so far, today, the month to date and its forecast, per service and resource",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/estimate": {
+      "post": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "estimateApps",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "services": {
+                    "description": "1-50 services.",
+                    "items": {
+                      "properties": {
+                        "always_on": {
+                          "type": "boolean"
+                        },
+                        "cpu_millis": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "instances_max": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "instances_min": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "kind": {
+                          "enum": [
+                            "web",
+                            "worker",
+                            "cron"
+                          ],
+                          "type": "string"
+                        },
+                        "memory_mb": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "volume_gb": {
+                          "format": "int64",
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "cpu_millis",
+                        "memory_mb"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "services"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppsEstimate"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Price services before creating them (or as they are): each resource of each service per hour and month, and the total's range",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/from-template": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "createAppFromTemplate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "maxLength": 40,
+                    "type": "string"
+                  },
+                  "project_id": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "services": {
+                    "additionalProperties": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "always_on": {
+                          "type": "boolean"
+                        },
+                        "cpu_millis": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "instances_max": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "instances_min": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "memory_mb": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "volume_gb": {
+                          "format": "int64",
+                          "type": "integer"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "description": "Per service name: the resources to change.",
+                    "properties": {},
+                    "type": "object"
+                  },
+                  "template": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "template"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/App"
+                        },
+                        {
+                          "$ref": "#/components/schemas/AppProjectResult"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create an app from a template: its services, volumes and connection details (random passwords, hosts) as secret env; images are imported and run",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_input",
+          "kind_change",
+          "web_service_exists",
+          "service_limit",
+          "apps_resource_limit",
+          "app_deleting",
+          "template_not_found",
+          "invalid_app_name",
+          "reserved_name",
+          "app_name_taken",
+          "app_limit"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteApp",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/App"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Delete the app with its services, volumes and domains; it stops serving and being billed at once",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getApp",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/App"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One app with its services",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "patch": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "updateApp",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "project_id": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/App"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Link (or with 0 unlink) a BaaS project",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_project",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/builds": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppBuilds",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this service's.",
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppBuild"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The app's builds (newest 50)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/builds/{build}": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppBuild",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The build's id.",
+            "in": "path",
+            "name": "build",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppBuild"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One build",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/builds/{build}/cancel": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "cancelAppBuild",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The build's id.",
+            "in": "path",
+            "name": "build",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppBuild"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Stop a build that has not ended",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "build_finished"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/builds/{build}/log": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppBuildLog",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The build's id.",
+            "in": "path",
+            "name": "build",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "build_id": {
+                          "format": "int64",
+                          "type": "integer"
+                        },
+                        "log": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "build_id",
+                        "status",
+                        "log"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A build's output (fetch, build, push): live while it runs",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/costs": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppCosts",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppCosts"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What one app costs: this hour so far, today, the month to date and its forecast",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/domains": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppDomains",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppDomain"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The app's custom domains",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "domains_unavailable (503)"
+        ],
+        "x-permission": "baas:view"
+      },
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "addAppDomain",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "hostname": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "hostname"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppDomain"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Connect a custom domain: add the answer's CNAME and TXT records, then it is verified, gets a certificate and is served",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "domains_unavailable (503)",
+          "invalid_hostname",
+          "domain_taken",
+          "domain_limit"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/domains/{hostname}": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteAppDomain",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The custom domain.",
+            "in": "path",
+            "name": "hostname",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Disconnect a custom domain",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "domains_unavailable (503)",
+          "not_found"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/domains/{hostname}/verify": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "verifyAppDomain",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The custom domain.",
+            "in": "path",
+            "name": "hostname",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppDomain"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Check the domain's records now (they are checked every few minutes anyway)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "domains_unavailable (503)",
+          "domain_active",
+          "not_found"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/env": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteAppEnv",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove every variable of the app",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppEnv",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppEnvVar"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The app's variables (every service gets them): names and digests only",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "put": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "setAppEnv",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "env": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Name to value; 1-200 at once, 64 KiB a value.",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "env"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppEnvVar"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set variables of the app (the others are kept); services get them at their next release",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_env_name",
+          "invalid_input",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/env/{name}": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteAppEnvVar",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The variable's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove one variable of the app",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/logs": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppLogHistory",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this service's.",
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this build's.",
+            "in": "query",
+            "name": "build",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Default an hour before until.",
+            "in": "query",
+            "name": "since",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Default now; at most 7 days after since.",
+            "in": "query",
+            "name": "until",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Lines (default 500, at most 5000): the latest.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only lines containing this text.",
+            "in": "query",
+            "name": "contains",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppLogLine"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The app's log history (a service's or a build's), oldest first",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "logs_unavailable (503: no log history in this region; 502: it could not be read now)",
+          "invalid_input",
+          "not_found"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/metrics": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppMetrics",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Hours back (default 24, at most 744).",
+            "in": "query",
+            "name": "hours",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppMetrics"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The app's instances' CPU and memory now, and per hour its requests, errors, latency, egress and what ran",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/project": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "applyAppProject",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/yaml": {
+              "schema": {
+                "description": "arianet.yaml or a docker-compose file: services with image or build, command, port(s), env/environment, volume(s), deploy.resources, schedule; ${secret}, ${secret.NAME}, ${services.NAME.host|port}, ${app.url} in values. See docs/apps.md.",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppProjectResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Create or change the app's services from one file (arianet.yaml or docker-compose); services it does not name are kept, passwords it made are kept when applied again",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_input",
+          "kind_change",
+          "web_service_exists",
+          "service_limit",
+          "apps_resource_limit",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/project/plan": {
+      "post": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "planAppProject",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/yaml": {
+              "schema": {
+                "description": "arianet.yaml or a docker-compose file: services with image or build, command, port(s), env/environment, volume(s), deploy.resources, schedule; ${secret}, ${secret.NAME}, ${services.NAME.host|port}, ${app.url} in values. See docs/apps.md.",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppProjectResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What a project file would do and cost, changing nothing",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_input",
+          "kind_change",
+          "web_service_exists",
+          "service_limit",
+          "apps_resource_limit",
+          "app_deleting"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/services": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppServices",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppService"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The app's services",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "createAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "always_on": {
+                    "type": "boolean"
+                  },
+                  "build": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "build_command": {
+                        "description": "Overrides the detected build command.",
+                        "type": "string"
+                      },
+                      "builder": {
+                        "description": "auto detects it from the source (an own Dockerfile wins); or dockerfile, node, python, php, go, static. The repository's arianet.toml ([build], [services.\u003cname\u003e.build]) overrides these settings.",
+                        "enum": [
+                          "auto",
+                          "dockerfile",
+                          "node",
+                          "python",
+                          "php",
+                          "go",
+                          "static"
+                        ],
+                        "type": "string"
+                      },
+                      "dockerfile": {
+                        "description": "The Dockerfile's path, relative to root_dir (dockerfile builder; default Dockerfile).",
+                        "type": "string"
+                      },
+                      "root_dir": {
+                        "description": "The app's directory in the source (empty: the root).",
+                        "type": "string"
+                      },
+                      "start_command": {
+                        "description": "Overrides the detected start command.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "command": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "cpu_millis": {
+                    "description": "100 or more, in steps of 50.",
+                    "format": "int64",
+                    "minimum": 100,
+                    "type": "integer"
+                  },
+                  "health_path": {
+                    "type": "string"
+                  },
+                  "image": {
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "instances_max": {
+                    "format": "int64",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "instances_min": {
+                    "format": "int64",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "enum": [
+                      "web",
+                      "worker",
+                      "cron"
+                    ],
+                    "type": "string"
+                  },
+                  "memory_mb": {
+                    "format": "int64",
+                    "minimum": 128,
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "format": "int64",
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "schedule": {
+                    "type": "string"
+                  },
+                  "volume_gb": {
+                    "format": "int64",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "volume_mount": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name",
+                  "kind"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppService"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Add a service: web (one at most), worker or cron; from an image or built from source",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_service_name",
+          "service_name_taken",
+          "service_limit",
+          "web_service_exists",
+          "apps_resource_limit (409, with cpu_millis, memory_mb, volume_gb and their limit_*)",
+          "invalid_input",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove a service (and its volume)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppService"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "One service",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "patch": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "updateAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "always_on": {
+                    "type": "boolean"
+                  },
+                  "build": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "build_command": {
+                        "description": "Overrides the detected build command.",
+                        "type": "string"
+                      },
+                      "builder": {
+                        "description": "auto detects it from the source (an own Dockerfile wins); or dockerfile, node, python, php, go, static. The repository's arianet.toml ([build], [services.\u003cname\u003e.build]) overrides these settings.",
+                        "enum": [
+                          "auto",
+                          "dockerfile",
+                          "node",
+                          "python",
+                          "php",
+                          "go",
+                          "static"
+                        ],
+                        "type": "string"
+                      },
+                      "dockerfile": {
+                        "description": "The Dockerfile's path, relative to root_dir (dockerfile builder; default Dockerfile).",
+                        "type": "string"
+                      },
+                      "root_dir": {
+                        "description": "The app's directory in the source (empty: the root).",
+                        "type": "string"
+                      },
+                      "start_command": {
+                        "description": "Overrides the detected start command.",
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "command": {
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
+                  "cpu_millis": {
+                    "description": "100 or more, in steps of 50.",
+                    "format": "int64",
+                    "minimum": 100,
+                    "type": "integer"
+                  },
+                  "health_path": {
+                    "type": "string"
+                  },
+                  "image": {
+                    "maxLength": 512,
+                    "type": "string"
+                  },
+                  "instances_max": {
+                    "format": "int64",
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "instances_min": {
+                    "format": "int64",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "memory_mb": {
+                    "format": "int64",
+                    "minimum": 128,
+                    "type": "integer"
+                  },
+                  "port": {
+                    "format": "int64",
+                    "maximum": 65535,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "schedule": {
+                    "type": "string"
+                  },
+                  "volume_gb": {
+                    "format": "int64",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "volume_mount": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppService"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Change a service's settings (the fields sent; name and kind never change)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "apps_resource_limit",
+          "volume_shrink",
+          "invalid_input",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/builds": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "startAppBuild",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ref": {
+                    "description": "A branch (git; default the repository's).",
+                    "type": "string"
+                  },
+                  "source": {
+                    "enum": [
+                      "git",
+                      "image"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppBuild"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Build from the service's repository (its branch, or ref) or import its image into the platform registry",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "builds_unavailable (503: builds are not running in this region)",
+          "app_deleting",
+          "no_repository",
+          "no_image",
+          "invalid_branch",
+          "invalid_input"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/env": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteAppServiceEnv",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove every variable of the service",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppServiceEnv",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppEnvVar"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The service's own variables (they win over the app's): names and digests only",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "put": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "setAppServiceEnv",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "env": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Name to value; 1-200 at once, 64 KiB a value.",
+                    "properties": {},
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "env"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppEnvVar"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set variables of the service (the others are kept)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_env_name",
+          "invalid_input",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/env/{name}": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteAppServiceEnvVar",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The variable's name.",
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove one variable of the service",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "app_deleting"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/instances": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppInstances",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppInstances"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The service's instances now and why one does not run",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "runtime_unavailable (503: services do not run in this region yet)",
+          "app_deleting",
+          "runtime_failed",
+          "payment_required (402: the account has an unpaid balance; its services are paused until it is settled)"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/services/{service}/logs": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppServiceLogs",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Lines per instance (default 500, at most 5000).",
+            "in": "query",
+            "name": "tail",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "properties": {
+                          "instance": {
+                            "type": "string"
+                          },
+                          "log": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "instance",
+                          "log"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The last lines of each running instance",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "runtime_unavailable (503: services do not run in this region yet)",
+          "app_deleting",
+          "runtime_failed",
+          "payment_required (402: the account has an unpaid balance; its services are paused until it is settled)"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/services/{service}/pause": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "pauseAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppService"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Stop the service (no instances, its cron suspended); its volume and releases are kept; only its volume is billed while paused",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "runtime_unavailable (503: services do not run in this region yet)",
+          "app_deleting",
+          "runtime_failed",
+          "payment_required (402: the account has an unpaid balance; its services are paused until it is settled)",
+          "service_paused"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/redeploy": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "redeployAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppService"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Apply the service again with its live release (a restart)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "runtime_unavailable (503: services do not run in this region yet)",
+          "app_deleting",
+          "runtime_failed",
+          "payment_required (402: the account has an unpaid balance; its services are paused until it is settled)",
+          "no_release",
+          "service_paused"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/releases": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppReleases",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppRelease"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The service's releases (newest first): the built images it ran or runs",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/apps/{app}/services/{service}/releases/{release}/rollback": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "rollbackAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The release's id.",
+            "in": "path",
+            "name": "release",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppService"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Run one of the service's earlier releases again",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "runtime_unavailable (503: services do not run in this region yet)",
+          "app_deleting",
+          "runtime_failed",
+          "payment_required (402: the account has an unpaid balance; its services are paused until it is settled)",
+          "not_found"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/repository": {
+      "delete": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deleteAppRepository",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Disconnect the service's repository",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "no_repository"
+        ],
+        "x-permission": "baas:apps:manage"
+      },
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getAppRepository",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/AppRepository"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The service's git repository and its webhook (null: none)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      },
+      "put": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "putAppRepository",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "auto_deploy": {
+                    "description": "Build on every push to the branch (default true).",
+                    "type": "boolean"
+                  },
+                  "branch": {
+                    "description": "Default main.",
+                    "type": "string"
+                  },
+                  "repo_url": {
+                    "description": "An https clone URL.",
+                    "format": "uri",
+                    "type": "string"
+                  },
+                  "token": {
+                    "description": "A token that reads a private repository (empty removes it).",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppRepository"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Connect (or change) the service's git repository; add the answer's webhook to it to deploy on every push",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_repository",
+          "invalid_branch",
+          "invalid_input"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/repository/rotate-hook": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "rotateAppRepositoryHook",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppRepository"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A new webhook URL and secret (the old ones stop working)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "no_repository"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/resume": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "resumeAppService",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppService"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Start a paused service again",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "runtime_unavailable (503: services do not run in this region yet)",
+          "app_deleting",
+          "runtime_failed",
+          "payment_required (402: the account has an unpaid balance; its services are paused until it is settled)",
+          "service_not_paused"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/services/{service}/upload": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "uploadAppSource",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/gzip": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppBuild"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Deploy from source: the directory as a gzip tar (what `arianet paas deploy` sends). No Dockerfile is needed: the language is detected on the server, an own Dockerfile wins, arianet.toml overrides. Answers the queued build",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "builds_unavailable (503: builds are not running in this region)",
+          "app_deleting",
+          "source_too_large (413)",
+          "uploads_unavailable",
+          "invalid_input"
+        ],
+        "x-permission": "baas:apps:manage"
       }
     },
     "/openapi.json": {

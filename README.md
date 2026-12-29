@@ -700,6 +700,42 @@ the site's URL. `--no-promote` leaves the deployment ready but not live; `rollba
 single number given to `rollback` is the deployment ID. Token scope: `baas:sites:manage` for
 every change but `sites domains add` (`baas:projects:manage`, like `domains add`).
 
+### App Platform (PaaS)
+
+`arianet paas` (also `arianet apps`) runs your application on the Arianet App Platform through
+`<api-url>/baas/v1/apps`: web, worker and cron services built from your source (no Dockerfile
+needed: the language is detected on the platform; your own Dockerfile wins, `arianet.toml`
+overrides), from a GitHub/GitLab repository or from an image, at `https://<app>.paas.arianet.app`
+and your own domains. Services are billed per hour for the CPU, memory and volume they reserve
+(a scale-to-zero web service only while it runs) plus egress, from the wallet; `costs` prints the
+invoice's lines. Token scopes: `baas:view` (reads) and `baas:apps:manage` (every change).
+
+```bash
+cd myApp && arianet paas deploy               # create the app (named after the folder) and deploy
+arianet paas deploy [--app shop] [--dir .] [--service web] [--dry-run] [--no-wait]
+arianet paas deploy --template wordpress --app blog [--set wordpress.memory=1024 --set db.volume=10] [--yes]
+arianet paas apps list | create <name> [--project <id>] | delete <name> [--yes]
+arianet paas status [app]
+arianet paas logs [--service web] [--build 17] [--since 6h] [--until 1h] [--contains error] [--limit 500] [--follow]
+arianet paas env list | set NAME=value... | unset NAME... | unset --all  [--service <name>]
+arianet paas scale [--service web] [--cpu 1000] [--memory 2048] [--min 0] [--max 3] [--always-on|--scale-to-zero] [--volume 20]
+arianet paas domains list | add <host> | verify <host> | remove <host>
+arianet paas templates list | show <slug>
+arianet paas costs [--all]
+arianet paas releases [--service web] | rollback <release-id> [--service web]
+arianet paas builds list [--service web] | log <build-id> | cancel <build-id>
+arianet paas pause | resume | redeploy [--service web]
+```
+
+`deploy` takes the app from `.arianet/app.json` (written by the first deploy: `{"app": "<name>",
+"region": "...", "url": "..."}`, no secret), else `--app`, else the folder's name. It packs the
+folder as a tar.gz honouring `.gitignore` and `.arianetignore` at the root (never `.git`,
+`node_modules`, `vendor`, `.env*`, `.arianet`), uploads it, prints the build's output as it runs,
+waits until the services run and prints the URL. With `arianet.yaml` (or `docker-compose.yml`)
+at the root, the file's services are created or changed first and the source goes to each service
+built from it; `--dry-run` prints the plan with each service's resources and price. Every other
+command works on the linked app or `--app <name>`.
+
 ### Balance & Invoices
 
 ```bash

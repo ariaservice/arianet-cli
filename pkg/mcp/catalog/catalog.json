@@ -104,7 +104,7 @@
     "baas:git:manage"
    ],
    "spec": "specs/baas.json",
-   "spec_sha256": "4244088b441cc07b5acf17e9337c5d35bebef79f6ad5471a0f2e794df4b13453"
+   "spec_sha256": "0d52dd9f630bbfb0911d86cf644a8249aecbacfaa3561e56ef310378ab1d783a"
   },
   {
    "key": "exec",
@@ -19955,6 +19955,65 @@
    }
   },
   {
+   "name": "baas_addAppDomain",
+   "product": "baas",
+   "operation_id": "addAppDomain",
+   "method": "POST",
+   "path": "/apps/{app}/domains",
+   "title": "Connect a custom domain: add the answer's CNAME and TXT records, then it is verified, gets a certificate and is served",
+   "description": "Connect a custom domain: add the answer's CNAME and TXT records, then it is verified, gets a certificate and is served\n[baas] API: POST /baas/v1/apps/{app}/domains; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "hostname": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "hostname"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_addColumn",
    "product": "baas",
    "operation_id": "addColumn",
@@ -20565,6 +20624,58 @@
    }
   },
   {
+   "name": "baas_applyAppProject",
+   "product": "baas",
+   "operation_id": "applyAppProject",
+   "method": "POST",
+   "path": "/apps/{app}/project",
+   "title": "Create or change the app's services from one file (arianet.yaml or docker-compose); services it does not name are kept,…",
+   "description": "Create or change the app's services from one file (arianet.yaml or docker-compose); services it does not name are kept, passwords it made are kept when applied again\n[baas] API: POST /baas/v1/apps/{app}/project; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/yaml",
+    "required": true,
+    "binary": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body_file": {
+      "description": "Path of a local file sent as the request body (application/yaml).",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "body_file"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_applyConnectedGitTemplate",
    "product": "baas",
    "operation_id": "applyConnectedGitTemplate",
@@ -20743,6 +20854,61 @@
     "required": [
      "id",
      "domain"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_cancelAppBuild",
+   "product": "baas",
+   "operation_id": "cancelAppBuild",
+   "method": "POST",
+   "path": "/apps/{app}/builds/{build}/cancel",
+   "title": "Stop a build that has not ended",
+   "description": "Stop a build that has not ended\n[baas] API: POST /baas/v1/apps/{app}/builds/{build}/cancel; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "build",
+     "arg": "build",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "build": {
+      "description": "The build's id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "build"
     ],
     "type": "object"
    }
@@ -21438,6 +21604,301 @@
     "required": [
      "id",
      "bucket",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_createApp",
+   "product": "baas",
+   "operation_id": "createApp",
+   "method": "POST",
+   "path": "/apps",
+   "title": "Create an app (its name is its hostname label, unique in the region)",
+   "description": "Create an app (its name is its hostname label, unique in the region)\n[baas] API: POST /baas/v1/apps; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "description": "3-40 lowercase letters, digits and single dashes, starting with a letter.",
+        "maxLength": 40,
+        "type": "string"
+       },
+       "project_id": {
+        "description": "Link a BaaS project of yours: its URL and anon key reach the services.",
+        "format": "int64",
+        "type": "integer"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_createAppFromTemplate",
+   "product": "baas",
+   "operation_id": "createAppFromTemplate",
+   "method": "POST",
+   "path": "/apps/from-template",
+   "title": "Create an app from a template: its services, volumes and connection details (random passwords, hosts) as secret env; im…",
+   "description": "Create an app from a template: its services, volumes and connection details (random passwords, hosts) as secret env; images are imported and run\n[baas] API: POST /baas/v1/apps/from-template; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "maxLength": 40,
+        "type": "string"
+       },
+       "project_id": {
+        "format": "int64",
+        "type": "integer"
+       },
+       "services": {
+        "additionalProperties": {
+         "additionalProperties": false,
+         "properties": {
+          "always_on": {
+           "type": "boolean"
+          },
+          "cpu_millis": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "instances_max": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "instances_min": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "memory_mb": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "volume_gb": {
+           "format": "int64",
+           "type": "integer"
+          }
+         },
+         "type": "object"
+        },
+        "description": "Per service name: the resources to change.",
+        "properties": {},
+        "type": "object"
+       },
+       "template": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "template"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_createAppService",
+   "product": "baas",
+   "operation_id": "createAppService",
+   "method": "POST",
+   "path": "/apps/{app}/services",
+   "title": "Add a service: web (one at most), worker or cron; from an image or built from source",
+   "description": "Add a service: web (one at most), worker or cron; from an image or built from source\n[baas] API: POST /baas/v1/apps/{app}/services; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "always_on": {
+        "type": "boolean"
+       },
+       "build": {
+        "additionalProperties": false,
+        "properties": {
+         "build_command": {
+          "description": "Overrides the detected build command.",
+          "type": "string"
+         },
+         "builder": {
+          "description": "auto detects it from the source (an own Dockerfile wins); or dockerfile, node, python, php, go, static. The repository's arianet.toml ([build], [services.\u003cname…",
+          "enum": [
+           "auto",
+           "dockerfile",
+           "node",
+           "python",
+           "php",
+           "go",
+           "static"
+          ],
+          "type": "string"
+         },
+         "dockerfile": {
+          "description": "The Dockerfile's path, relative to root_dir (dockerfile builder; default Dockerfile).",
+          "type": "string"
+         },
+         "root_dir": {
+          "description": "The app's directory in the source (empty: the root).",
+          "type": "string"
+         },
+         "start_command": {
+          "description": "Overrides the detected start command.",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       },
+       "command": {
+        "maxLength": 2048,
+        "type": "string"
+       },
+       "cpu_millis": {
+        "description": "100 or more, in steps of 50.",
+        "format": "int64",
+        "minimum": 100,
+        "type": "integer"
+       },
+       "health_path": {
+        "type": "string"
+       },
+       "image": {
+        "maxLength": 512,
+        "type": "string"
+       },
+       "instances_max": {
+        "format": "int64",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "instances_min": {
+        "format": "int64",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "kind": {
+        "enum": [
+         "web",
+         "worker",
+         "cron"
+        ],
+        "type": "string"
+       },
+       "memory_mb": {
+        "format": "int64",
+        "minimum": 128,
+        "type": "integer"
+       },
+       "name": {
+        "type": "string"
+       },
+       "port": {
+        "format": "int64",
+        "maximum": 65535,
+        "minimum": 1,
+        "type": "integer"
+       },
+       "schedule": {
+        "type": "string"
+       },
+       "volume_gb": {
+        "format": "int64",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "volume_mount": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "kind"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
      "body"
     ],
     "type": "object"
@@ -23821,6 +24282,433 @@
     },
     "required": [
      "transfer"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteApp",
+   "product": "baas",
+   "operation_id": "deleteApp",
+   "method": "DELETE",
+   "path": "/apps/{app}",
+   "title": "Delete the app with its services, volumes and domains; it stops serving and being billed at once",
+   "description": "Delete the app with its services, volumes and domains; it stops serving and being billed at once\n[baas] API: DELETE /baas/v1/apps/{app}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteAppDomain",
+   "product": "baas",
+   "operation_id": "deleteAppDomain",
+   "method": "DELETE",
+   "path": "/apps/{app}/domains/{hostname}",
+   "title": "Disconnect a custom domain",
+   "description": "Disconnect a custom domain\n[baas] API: DELETE /baas/v1/apps/{app}/domains/{hostname}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "hostname",
+     "arg": "hostname",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "hostname": {
+      "description": "The custom domain.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "hostname"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteAppEnv",
+   "product": "baas",
+   "operation_id": "deleteAppEnv",
+   "method": "DELETE",
+   "path": "/apps/{app}/env",
+   "title": "Remove every variable of the app",
+   "description": "Remove every variable of the app\n[baas] API: DELETE /baas/v1/apps/{app}/env; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteAppEnvVar",
+   "product": "baas",
+   "operation_id": "deleteAppEnvVar",
+   "method": "DELETE",
+   "path": "/apps/{app}/env/{name}",
+   "title": "Remove one variable of the app",
+   "description": "Remove one variable of the app\n[baas] API: DELETE /baas/v1/apps/{app}/env/{name}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "name",
+     "arg": "name",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "name": {
+      "description": "The variable's name.",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteAppRepository",
+   "product": "baas",
+   "operation_id": "deleteAppRepository",
+   "method": "DELETE",
+   "path": "/apps/{app}/services/{service}/repository",
+   "title": "Disconnect the service's repository",
+   "description": "Disconnect the service's repository\n[baas] API: DELETE /baas/v1/apps/{app}/services/{service}/repository; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteAppService",
+   "product": "baas",
+   "operation_id": "deleteAppService",
+   "method": "DELETE",
+   "path": "/apps/{app}/services/{service}",
+   "title": "Remove a service (and its volume)",
+   "description": "Remove a service (and its volume)\n[baas] API: DELETE /baas/v1/apps/{app}/services/{service}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteAppServiceEnv",
+   "product": "baas",
+   "operation_id": "deleteAppServiceEnv",
+   "method": "DELETE",
+   "path": "/apps/{app}/services/{service}/env",
+   "title": "Remove every variable of the service",
+   "description": "Remove every variable of the service\n[baas] API: DELETE /baas/v1/apps/{app}/services/{service}/env; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteAppServiceEnvVar",
+   "product": "baas",
+   "operation_id": "deleteAppServiceEnvVar",
+   "method": "DELETE",
+   "path": "/apps/{app}/services/{service}/env/{name}",
+   "title": "Remove one variable of the service",
+   "description": "Remove one variable of the service\n[baas] API: DELETE /baas/v1/apps/{app}/services/{service}/env/{name}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "name",
+     "arg": "name",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "name": {
+      "description": "The variable's name.",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service",
+     "name"
     ],
     "type": "object"
    }
@@ -26654,6 +27542,193 @@
    }
   },
   {
+   "name": "baas_estimateAppTemplate",
+   "product": "baas",
+   "operation_id": "estimateAppTemplate",
+   "method": "POST",
+   "path": "/app-templates/{template}/estimate",
+   "title": "A template's services with your resources, checked against your limits and priced",
+   "description": "A template's services with your resources, checked against your limits and priced\n[baas] API: POST /baas/v1/app-templates/{template}/estimate; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "POST that prices without holding anything (estimate)",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "template",
+     "arg": "template",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "services": {
+        "additionalProperties": {
+         "additionalProperties": false,
+         "properties": {
+          "always_on": {
+           "type": "boolean"
+          },
+          "cpu_millis": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "instances_max": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "instances_min": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "memory_mb": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "volume_gb": {
+           "format": "int64",
+           "type": "integer"
+          }
+         },
+         "type": "object"
+        },
+        "description": "Per service name: the resources to change.",
+        "properties": {},
+        "type": "object"
+       }
+      },
+      "type": "object"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "template": {
+      "description": "The template's slug.",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "template",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_estimateApps",
+   "product": "baas",
+   "operation_id": "estimateApps",
+   "method": "POST",
+   "path": "/apps/estimate",
+   "title": "Price services before creating them (or as they are): each resource of each service per hour and month, and the total's…",
+   "description": "Price services before creating them (or as they are): each resource of each service per hour and month, and the total's range\n[baas] API: POST /baas/v1/apps/estimate; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "POST that prices without holding anything (estimate)",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "services": {
+        "description": "1-50 services.",
+        "items": {
+         "properties": {
+          "always_on": {
+           "type": "boolean"
+          },
+          "cpu_millis": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "instances_max": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "instances_min": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "kind": {
+           "enum": [
+            "web",
+            "worker",
+            "cron"
+           ],
+           "type": "string"
+          },
+          "memory_mb": {
+           "format": "int64",
+           "type": "integer"
+          },
+          "name": {
+           "type": "string"
+          },
+          "volume_gb": {
+           "format": "int64",
+           "type": "integer"
+          }
+         },
+         "required": [
+          "kind",
+          "cpu_millis",
+          "memory_mb"
+         ],
+         "type": "object"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "services"
+      ],
+      "type": "object"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_exportCode",
    "product": "baas",
    "operation_id": "exportCode",
@@ -27070,6 +28145,782 @@
     "required": [
      "id"
     ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getApp",
+   "product": "baas",
+   "operation_id": "getApp",
+   "method": "GET",
+   "path": "/apps/{app}",
+   "title": "One app with its services",
+   "description": "One app with its services\n[baas] API: GET /baas/v1/apps/{app}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppBuild",
+   "product": "baas",
+   "operation_id": "getAppBuild",
+   "method": "GET",
+   "path": "/apps/{app}/builds/{build}",
+   "title": "One build",
+   "description": "One build\n[baas] API: GET /baas/v1/apps/{app}/builds/{build}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "build",
+     "arg": "build",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "build": {
+      "description": "The build's id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "build"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppBuildLog",
+   "product": "baas",
+   "operation_id": "getAppBuildLog",
+   "method": "GET",
+   "path": "/apps/{app}/builds/{build}/log",
+   "title": "A build's output (fetch, build, push): live while it runs",
+   "description": "A build's output (fetch, build, push): live while it runs\n[baas] API: GET /baas/v1/apps/{app}/builds/{build}/log; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "build",
+     "arg": "build",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "build": {
+      "description": "The build's id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "build"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppCosts",
+   "product": "baas",
+   "operation_id": "getAppCosts",
+   "method": "GET",
+   "path": "/apps/{app}/costs",
+   "title": "What one app costs: this hour so far, today, the month to date and its forecast",
+   "description": "What one app costs: this hour so far, today, the month to date and its forecast\n[baas] API: GET /baas/v1/apps/{app}/costs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppEnv",
+   "product": "baas",
+   "operation_id": "getAppEnv",
+   "method": "GET",
+   "path": "/apps/{app}/env",
+   "title": "The app's variables (every service gets them): names and digests only",
+   "description": "The app's variables (every service gets them): names and digests only\n[baas] API: GET /baas/v1/apps/{app}/env; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppLogHistory",
+   "product": "baas",
+   "operation_id": "getAppLogHistory",
+   "method": "GET",
+   "path": "/apps/{app}/logs",
+   "title": "The app's log history (a service's or a build's), oldest first",
+   "description": "The app's log history (a service's or a build's), oldest first\n[baas] API: GET /baas/v1/apps/{app}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "query"
+    },
+    {
+     "name": "build",
+     "arg": "build",
+     "in": "query"
+    },
+    {
+     "name": "since",
+     "arg": "since",
+     "in": "query"
+    },
+    {
+     "name": "until",
+     "arg": "until",
+     "in": "query"
+    },
+    {
+     "name": "limit",
+     "arg": "limit",
+     "in": "query"
+    },
+    {
+     "name": "contains",
+     "arg": "contains",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "build": {
+      "description": "Only this build's.",
+      "format": "int64",
+      "type": "integer"
+     },
+     "contains": {
+      "description": "Only lines containing this text.",
+      "type": "string"
+     },
+     "limit": {
+      "description": "Lines (default 500, at most 5000): the latest.",
+      "format": "int64",
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "Only this service's.",
+      "type": "string"
+     },
+     "since": {
+      "description": "Default an hour before until.",
+      "format": "date-time",
+      "type": "string"
+     },
+     "until": {
+      "description": "Default now; at most 7 days after since.",
+      "format": "date-time",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppMetrics",
+   "product": "baas",
+   "operation_id": "getAppMetrics",
+   "method": "GET",
+   "path": "/apps/{app}/metrics",
+   "title": "The app's instances' CPU and memory now, and per hour its requests, errors, latency, egress and what ran",
+   "description": "The app's instances' CPU and memory now, and per hour its requests, errors, latency, egress and what ran\n[baas] API: GET /baas/v1/apps/{app}/metrics; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "hours",
+     "arg": "hours",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "hours": {
+      "description": "Hours back (default 24, at most 744).",
+      "format": "int64",
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppRepository",
+   "product": "baas",
+   "operation_id": "getAppRepository",
+   "method": "GET",
+   "path": "/apps/{app}/services/{service}/repository",
+   "title": "The service's git repository and its webhook (null: none)",
+   "description": "The service's git repository and its webhook (null: none)\n[baas] API: GET /baas/v1/apps/{app}/services/{service}/repository; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppService",
+   "product": "baas",
+   "operation_id": "getAppService",
+   "method": "GET",
+   "path": "/apps/{app}/services/{service}",
+   "title": "One service",
+   "description": "One service\n[baas] API: GET /baas/v1/apps/{app}/services/{service}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppServiceEnv",
+   "product": "baas",
+   "operation_id": "getAppServiceEnv",
+   "method": "GET",
+   "path": "/apps/{app}/services/{service}/env",
+   "title": "The service's own variables (they win over the app's): names and digests only",
+   "description": "The service's own variables (they win over the app's): names and digests only\n[baas] API: GET /baas/v1/apps/{app}/services/{service}/env; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppServiceLogs",
+   "product": "baas",
+   "operation_id": "getAppServiceLogs",
+   "method": "GET",
+   "path": "/apps/{app}/services/{service}/logs",
+   "title": "The last lines of each running instance",
+   "description": "The last lines of each running instance\n[baas] API: GET /baas/v1/apps/{app}/services/{service}/logs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "tail",
+     "arg": "tail",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     },
+     "tail": {
+      "description": "Lines per instance (default 500, at most 5000).",
+      "format": "int64",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppTemplate",
+   "product": "baas",
+   "operation_id": "getAppTemplate",
+   "method": "GET",
+   "path": "/app-templates/{template}",
+   "title": "A template's services with their default resources and price",
+   "description": "A template's services with their default resources and price\n[baas] API: GET /baas/v1/app-templates/{template}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "template",
+     "arg": "template",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "template": {
+      "description": "The template's slug.",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "template"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppsAccess",
+   "product": "baas",
+   "operation_id": "getAppsAccess",
+   "method": "GET",
+   "path": "/apps/access",
+   "title": "Whether your account has the App Platform (show the product only then), its limits and what it holds",
+   "description": "Whether your account has the App Platform (show the product only then), its limits and what it holds\n[baas] API: GET /baas/v1/apps/access; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getAppsCosts",
+   "product": "baas",
+   "operation_id": "getAppsCosts",
+   "method": "GET",
+   "path": "/apps/costs",
+   "title": "What your apps cost (UTC): this hour so far, today, the month to date and its forecast, per service and resource",
+   "description": "What your apps cost (UTC): this hour so far, today, the month to date and its forecast, per service and resource\n[baas] API: GET /baas/v1/apps/costs; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
     "type": "object"
    }
   },
@@ -29761,6 +31612,336 @@
       "minimum": 1,
       "type": "integer"
      },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppBuilds",
+   "product": "baas",
+   "operation_id": "listAppBuilds",
+   "method": "GET",
+   "path": "/apps/{app}/builds",
+   "title": "The app's builds (newest 50)",
+   "description": "The app's builds (newest 50)\n[baas] API: GET /baas/v1/apps/{app}/builds; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "Only this service's.",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppDomains",
+   "product": "baas",
+   "operation_id": "listAppDomains",
+   "method": "GET",
+   "path": "/apps/{app}/domains",
+   "title": "The app's custom domains",
+   "description": "The app's custom domains\n[baas] API: GET /baas/v1/apps/{app}/domains; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppInstances",
+   "product": "baas",
+   "operation_id": "listAppInstances",
+   "method": "GET",
+   "path": "/apps/{app}/services/{service}/instances",
+   "title": "The service's instances now and why one does not run",
+   "description": "The service's instances now and why one does not run\n[baas] API: GET /baas/v1/apps/{app}/services/{service}/instances; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppReleases",
+   "product": "baas",
+   "operation_id": "listAppReleases",
+   "method": "GET",
+   "path": "/apps/{app}/services/{service}/releases",
+   "title": "The service's releases (newest first): the built images it ran or runs",
+   "description": "The service's releases (newest first): the built images it ran or runs\n[baas] API: GET /baas/v1/apps/{app}/services/{service}/releases; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppServices",
+   "product": "baas",
+   "operation_id": "listAppServices",
+   "method": "GET",
+   "path": "/apps/{app}/services",
+   "title": "The app's services",
+   "description": "The app's services\n[baas] API: GET /baas/v1/apps/{app}/services; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppTemplates",
+   "product": "baas",
+   "operation_id": "listAppTemplates",
+   "method": "GET",
+   "path": "/app-templates",
+   "title": "The one-click templates: CMSs, tools, frameworks and databases",
+   "description": "The one-click templates: CMSs, tools, frameworks and databases\n[baas] API: GET /baas/v1/app-templates; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listApps",
+   "product": "baas",
+   "operation_id": "listApps",
+   "method": "GET",
+   "path": "/apps",
+   "title": "Your apps",
+   "description": "Your apps\n[baas] API: GET /baas/v1/apps; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
      "region": {
       "description": "Regional install, e.g. iran-1 (default: the product's default).",
       "type": "string"
@@ -33027,6 +35208,64 @@
    }
   },
   {
+   "name": "baas_pauseAppService",
+   "product": "baas",
+   "operation_id": "pauseAppService",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/pause",
+   "title": "Stop the service (no instances, its cron suspended); its volume and releases are kept; only its volume is billed while…",
+   "description": "Stop the service (no instances, its cron suspended); its volume and releases are kept; only its volume is billed while paused\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/pause; needs an unrestricted token; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
+   "class": "billable",
+   "destructive": true,
+   "why": "its description mentions a charge",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "price": {
+    "tool": "baas_listPlans"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_pauseProject",
    "product": "baas",
    "operation_id": "pauseProject",
@@ -33067,6 +35306,70 @@
     },
     "required": [
      "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_planAppProject",
+   "product": "baas",
+   "operation_id": "planAppProject",
+   "method": "POST",
+   "path": "/apps/{app}/project/plan",
+   "title": "What a project file would do and cost, changing nothing",
+   "description": "What a project file would do and cost, changing nothing\n[baas] API: POST /baas/v1/apps/{app}/project/plan; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "changes a plan",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/yaml",
+    "required": true,
+    "binary": true
+   },
+   "price": {
+    "tool": "baas_listPlans"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body_file": {
+      "description": "Path of a local file sent as the request body (application/yaml).",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "body_file"
     ],
     "type": "object"
    }
@@ -33892,6 +36195,88 @@
    }
   },
   {
+   "name": "baas_putAppRepository",
+   "product": "baas",
+   "operation_id": "putAppRepository",
+   "method": "PUT",
+   "path": "/apps/{app}/services/{service}/repository",
+   "title": "Connect (or change) the service's git repository; add the answer's webhook to it to deploy on every push",
+   "description": "Connect (or change) the service's git repository; add the answer's webhook to it to deploy on every push\n[baas] API: PUT /baas/v1/apps/{app}/services/{service}/repository; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "auto_deploy": {
+        "description": "Build on every push to the branch (default true).",
+        "type": "boolean"
+       },
+       "branch": {
+        "description": "Default main.",
+        "type": "string"
+       },
+       "repo_url": {
+        "description": "An https clone URL.",
+        "format": "uri",
+        "type": "string"
+       },
+       "token": {
+        "description": "A token that reads a private repository (empty removes it).",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_putProjectAPISettings",
    "product": "baas",
    "operation_id": "putProjectAPISettings",
@@ -34036,6 +36421,60 @@
      "id",
      "site",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_redeployAppService",
+   "product": "baas",
+   "operation_id": "redeployAppService",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/redeploy",
+   "title": "Apply the service again with its live release (a restart)",
+   "description": "Apply the service again with its live release (a restart)\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/redeploy; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
     ],
     "type": "object"
    }
@@ -34878,6 +37317,60 @@
    }
   },
   {
+   "name": "baas_resumeAppService",
+   "product": "baas",
+   "operation_id": "resumeAppService",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/resume",
+   "title": "Start a paused service again",
+   "description": "Start a paused service again\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/resume; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_resumeProject",
    "product": "baas",
    "operation_id": "resumeProject",
@@ -35296,6 +37789,128 @@
    }
   },
   {
+   "name": "baas_rollbackAppService",
+   "product": "baas",
+   "operation_id": "rollbackAppService",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/releases/{release}/rollback",
+   "title": "Run one of the service's earlier releases again",
+   "description": "Run one of the service's earlier releases again\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/releases/{release}/rollback; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "release",
+     "arg": "release",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "release": {
+      "description": "The release's id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service",
+     "release"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_rotateAppRepositoryHook",
+   "product": "baas",
+   "operation_id": "rotateAppRepositoryHook",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/repository/rotate-hook",
+   "title": "A new webhook URL and secret (the old ones stop working)",
+   "description": "A new webhook URL and secret (the old ones stop working)\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/repository/rotate-hook; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_rotateProjectKeys",
    "product": "baas",
    "operation_id": "rotateProjectKeys",
@@ -35682,6 +38297,146 @@
     "required": [
      "id",
      "queue",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_setAppEnv",
+   "product": "baas",
+   "operation_id": "setAppEnv",
+   "method": "PUT",
+   "path": "/apps/{app}/env",
+   "title": "Set variables of the app (the others are kept); services get them at their next release",
+   "description": "Set variables of the app (the others are kept); services get them at their next release\n[baas] API: PUT /baas/v1/apps/{app}/env; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "env": {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "description": "Name to value; 1-200 at once, 64 KiB a value.",
+        "properties": {},
+        "type": "object"
+       }
+      },
+      "required": [
+       "env"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_setAppServiceEnv",
+   "product": "baas",
+   "operation_id": "setAppServiceEnv",
+   "method": "PUT",
+   "path": "/apps/{app}/services/{service}/env",
+   "title": "Set variables of the service (the others are kept)",
+   "description": "Set variables of the service (the others are kept)\n[baas] API: PUT /baas/v1/apps/{app}/services/{service}/env; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "env": {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "description": "Name to value; 1-200 at once, 64 KiB a value.",
+        "properties": {},
+        "type": "object"
+       }
+      },
+      "required": [
+       "env"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service",
      "body"
     ],
     "type": "object"
@@ -36661,6 +39416,85 @@
    }
   },
   {
+   "name": "baas_startAppBuild",
+   "product": "baas",
+   "operation_id": "startAppBuild",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/builds",
+   "title": "Build from the service's repository (its branch, or ref) or import its image into the platform registry",
+   "description": "Build from the service's repository (its branch, or ref) or import its image into the platform registry\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/builds; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "ref": {
+        "description": "A branch (git; default the repository's).",
+        "type": "string"
+       },
+       "source": {
+        "enum": [
+         "git",
+         "image"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "source"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_startGitOAuth",
    "product": "baas",
    "operation_id": "startGitOAuth",
@@ -37033,6 +39867,215 @@
     "required": [
      "id",
      "account"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_updateApp",
+   "product": "baas",
+   "operation_id": "updateApp",
+   "method": "PATCH",
+   "path": "/apps/{app}",
+   "title": "Link (or with 0 unlink) a BaaS project",
+   "description": "Link (or with 0 unlink) a BaaS project\n[baas] API: PATCH /baas/v1/apps/{app}; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PATCH changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "project_id": {
+        "format": "int64",
+        "type": "integer"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_updateAppService",
+   "product": "baas",
+   "operation_id": "updateAppService",
+   "method": "PATCH",
+   "path": "/apps/{app}/services/{service}",
+   "title": "Change a service's settings (the fields sent; name and kind never change)",
+   "description": "Change a service's settings (the fields sent; name and kind never change)\n[baas] API: PATCH /baas/v1/apps/{app}/services/{service}; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PATCH changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "always_on": {
+        "type": "boolean"
+       },
+       "build": {
+        "additionalProperties": false,
+        "properties": {
+         "build_command": {
+          "description": "Overrides the detected build command.",
+          "type": "string"
+         },
+         "builder": {
+          "description": "auto detects it from the source (an own Dockerfile wins); or dockerfile, node, python, php, go, static. The repository's arianet.toml ([build], [services.\u003cname…",
+          "enum": [
+           "auto",
+           "dockerfile",
+           "node",
+           "python",
+           "php",
+           "go",
+           "static"
+          ],
+          "type": "string"
+         },
+         "dockerfile": {
+          "description": "The Dockerfile's path, relative to root_dir (dockerfile builder; default Dockerfile).",
+          "type": "string"
+         },
+         "root_dir": {
+          "description": "The app's directory in the source (empty: the root).",
+          "type": "string"
+         },
+         "start_command": {
+          "description": "Overrides the detected start command.",
+          "type": "string"
+         }
+        },
+        "type": "object"
+       },
+       "command": {
+        "maxLength": 2048,
+        "type": "string"
+       },
+       "cpu_millis": {
+        "description": "100 or more, in steps of 50.",
+        "format": "int64",
+        "minimum": 100,
+        "type": "integer"
+       },
+       "health_path": {
+        "type": "string"
+       },
+       "image": {
+        "maxLength": 512,
+        "type": "string"
+       },
+       "instances_max": {
+        "format": "int64",
+        "minimum": 1,
+        "type": "integer"
+       },
+       "instances_min": {
+        "format": "int64",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "memory_mb": {
+        "format": "int64",
+        "minimum": 128,
+        "type": "integer"
+       },
+       "port": {
+        "format": "int64",
+        "maximum": 65535,
+        "minimum": 1,
+        "type": "integer"
+       },
+       "schedule": {
+        "type": "string"
+       },
+       "volume_gb": {
+        "format": "int64",
+        "minimum": 0,
+        "type": "integer"
+       },
+       "volume_mount": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service",
+     "body"
     ],
     "type": "object"
    }
@@ -38359,6 +41402,70 @@
    }
   },
   {
+   "name": "baas_uploadAppSource",
+   "product": "baas",
+   "operation_id": "uploadAppSource",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/upload",
+   "title": "Deploy from source: the directory as a gzip tar (what `arianet paas deploy` sends). No Dockerfile is needed: the langua…",
+   "description": "Deploy from source: the directory as a gzip tar (what `arianet paas deploy` sends). No Dockerfile is needed: the language is detected on the server, an own Dockerfile wins, arianet.toml overrides. Answers the queued build\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/upload; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/gzip",
+    "required": true,
+    "binary": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body_file": {
+      "description": "Path of a local file sent as the request body (application/gzip).",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service",
+     "body_file"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_uploadChunk",
    "product": "baas",
    "operation_id": "uploadChunk",
@@ -38607,6 +41714,59 @@
      "site",
      "deployment",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_verifyAppDomain",
+   "product": "baas",
+   "operation_id": "verifyAppDomain",
+   "method": "POST",
+   "path": "/apps/{app}/domains/{hostname}/verify",
+   "title": "Check the domain's records now (they are checked every few minutes anyway)",
+   "description": "Check the domain's records now (they are checked every few minutes anyway)\n[baas] API: POST /baas/v1/apps/{app}/domains/{hostname}/verify; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "hostname",
+     "arg": "hostname",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "hostname": {
+      "description": "The custom domain.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "hostname"
     ],
     "type": "object"
    }

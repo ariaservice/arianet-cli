@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -255,5 +256,136 @@ func TestMergeDotenv(t *testing.T) {
 	}
 	if got := string(b); !strings.HasPrefix(got, "# mine\nFOO=1\nVITE_BAAS_URL=new\n") || !strings.HasSuffix(got, "VITE_BAAS_ANON_KEY=k\n") {
 		t.Errorf("merged:\n%s", got)
+	}
+}
+
+// TestPlanAndDeploySiteServer runs a Next.js app with ssr baas: a BaaS site
+// with runtime node whose deployment carries the standalone server bundle
+// (arianet-infra-tasks#5796).
+func TestPlanAndDeploySiteServer(t *testing.T) {
+	old := pollEvery
+	pollEvery = 10 * time.Millisecond
+	t.Cleanup(func() { pollEvery = old })
+
+	dir := t.TempDir()
+	write := func(rel, content string) {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("package.json", `{"name":"shop","scripts":{"build":"next build"},"dependencies":{"next":"15.1.0","react":"19.0.0"}}`)
+	write("app/page.tsx", "export default function Page() { return null }")
+
+	f := newFakeAPI(t)
+	f.json("GET /baas/v1/plans", 200, `{"data":[{"code":"pro","price_monthly":2500000,"currency":"IRR","free":false}]}`)
+	f.routes["POST /baas/v1/projects"] = func(w http.ResponseWriter, r *http.Request, body string) {
+		w.WriteHeader(202)
+		_, _ = w.Write([]byte(`{"data":{"id":12,"ref":"abc","state":"active","endpoint":"https://abc.baas.test"},"action":{"id":1}}`))
+	}
+	f.json("GET /baas/v1/projects/12", 200, `{"data":{"id":12,"state":"active","endpoint":"https://abc.baas.test"}}`)
+	f.json("POST /baas/v1/projects/12/keys/anon/reveal", 200, `{"data":{"kind":"anon","kid":"k","key":"anon-123"}}`)
+	var siteBody string
+	f.routes["POST /baas/v1/projects/12/sites"] = func(w http.ResponseWriter, r *http.Request, body string) {
+		siteBody = body
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"data":{"name":"shop","url":"https://shop.sites.test","runtime":"node"}}`))
+	}
+	var openBody string
+	f.routes["POST /baas/v1/projects/12/sites/shop/deployments"] = func(w http.ResponseWriter, r *http.Request, body string) {
+		openBody = body
+		w.WriteHeader(201)
+		_, _ = w.Write([]byte(`{"data":{"deployment":{"id":7,"status":"uploading"},"upload":{"url":"` + f.srv.URL + `/upload/7","method":"PUT",
+			"headers":{},"max_bytes":1000000,"max_files":100,
+			"server":{"url":"` + f.srv.URL + `/upload/7/server?token=t","method":"PUT","headers":{},"max_bytes":1000000}}}}`))
+	}
+	var order []string
+	var bundle, files []byte
+	var serverQuery string
+	f.routes["PUT /upload/7/server"] = func(w http.ResponseWriter, r *http.Request, body string) {
+		order = append(order, "server")
+		bundle, serverQuery = []byte(body), r.URL.RawQuery
+		w.WriteHeader(201)
+	}
+	f.routes["PUT /upload/7"] = func(w http.ResponseWriter, r *http.Request, body string) {
+		order = append(order, "files")
+		files = []byte(body)
+		w.WriteHeader(201)
+	}
+	f.json("POST /baas/v1/projects/12/sites/shop/deployments/7/finalize", 200, `{"data":{"id":7,"status":"ready","live":true}}`)
+
+	c, _ := startServer(t, f, Options{Dir: dir}, nil)
+	r := c.call("plan", nil)
+	if !strings.Contains(r.text(), "renders on a server") || !strings.Contains(r.text(), "ssr baas") {
+		t.Fatalf("default plan: %s", r.text())
+	}
+	r = c.call("plan", map[string]any{"ssr": "baas"})
+	planID, _ := r.Structured["plan_id"].(string)
+	if planID == "" || !strings.Contains(r.text(), "runtime node") || strings.Contains(r.text(), "vps server") {
+		t.Fatalf("plan with ssr baas: %s", r.text())
+	}
+
+	advance := func() callResult {
+		t.Helper()
+		r := c.call("deploy", map[string]any{"plan_id": planID})
+		if tok, _ := r.Structured["confirm_token"].(string); tok != "" {
+			r = c.call("deploy", map[string]any{"plan_id": planID, "confirm_token": tok})
+		}
+		if r.IsError {
+			t.Fatalf("deploy: %s", r.text())
+		}
+		return r
+	}
+	for i := 0; i < 4 && !strings.Contains(r.text(), "standalone"); i++ {
+		r = advance()
+	}
+	if !strings.Contains(r.text(), `output: \"standalone\"`) && !strings.Contains(r.text(), `output: "standalone"`) {
+		t.Fatalf("waiting for the standalone build: %s", r.text())
+	}
+	if !strings.Contains(siteBody, `"runtime":"node"`) {
+		t.Errorf("site created as %s", siteBody)
+	}
+
+	// "next build" with output: "standalone".
+	write(".next/standalone/server.js", "require('next')")
+	write(".next/standalone/node_modules/next/index.js", "x")
+	write(".next/static/chunks/main.js", "chunk")
+	write("public/favicon.ico", "ico")
+	advance()
+	if !strings.Contains(openBody, `"server":true`) || strings.Join(order, ",") != "server,files" {
+		t.Fatalf("open %s, uploads %v", openBody, order)
+	}
+	if !strings.Contains(serverQuery, "entry=server.js") || !strings.Contains(serverQuery, "sha256=") {
+		t.Errorf("server query %q", serverQuery)
+	}
+	if names := strings.Join(tarNames(t, bundle), ","); !strings.Contains(names, "server.js") || !strings.Contains(names, ".next/static/chunks/main.js") {
+		t.Errorf("bundle %s", names)
+	}
+	if names := strings.Join(tarNames(t, files), ","); names != "_next/static/chunks/main.js,favicon.ico" {
+		t.Errorf("static files %s", names)
+	}
+	for i := 0; i < 3; i++ {
+		if r = c.call("deploy", map[string]any{"plan_id": planID}); strings.Contains(r.text(), "Deploy finished") {
+			break
+		}
+		if tok, _ := r.Structured["confirm_token"].(string); tok != "" {
+			c.call("deploy", map[string]any{"plan_id": planID, "confirm_token": tok})
+		}
+	}
+	m, err := ReadManifest(dir)
+	if err != nil || m == nil || m.BaaS == nil || len(m.BaaS.Sites) != 1 || m.BaaS.Sites[0].Runtime != "node" ||
+		m.BaaS.Sites[0].Server != "next-server" || m.BaaS.Sites[0].Deployment != 7 {
+		t.Fatalf("manifest: %+v %v", m, err)
+	}
+}
+
+func TestSiteServerErr(t *testing.T) {
+	err := siteServerErr(errors.New("HTTP 403 server_runtime_unavailable: Site servers are not available."))
+	if !strings.Contains(err.Error(), "does not include site servers") {
+		t.Errorf("%v", err)
+	}
+	if siteServerErr(nil) != nil {
+		t.Error("nil stays nil")
 	}
 }

@@ -104,7 +104,7 @@
     "baas:git:manage"
    ],
    "spec": "specs/baas.json",
-   "spec_sha256": "624e57c42e336d27d66a24c2a3994f59ac24c2ca083bd8eaa943c86133611932"
+   "spec_sha256": "0323bd61e38047d0a4679f49400fa8017deffbd759e14eb0e3a525b36f1005a0"
   },
   {
    "key": "exec",
@@ -15129,10 +15129,10 @@
    "method": "DELETE",
    "path": "/accounts/{id}",
    "title": "Terminate the account and delete its data (a reseller: with every account it created; also needs hosting:reseller:manag…",
-   "description": "Terminate the account and delete its data (a reseller: with every account it created; also needs hosting:reseller:manage). Nothing already charged is refunded or prorated: the rest of the paid term is forfeited\n[hosting] API: DELETE /hosting/v1/accounts/{id}; token scope: hosting:accounts:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
-   "class": "billable",
+   "description": "Terminate the account and delete its data (a reseller: with every account it created; also needs hosting:reseller:manage). Nothing already charged is refunded or prorated: the rest of the paid term is forfeited\n[hosting] API: DELETE /hosting/v1/accounts/{id}; token scope: hosting:accounts:write; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
    "destructive": true,
-   "why": "its description mentions a charge",
+   "why": "DELETE removes",
    "scopes": [
     "hosting:accounts:write"
    ],
@@ -15145,9 +15145,6 @@
      "required": true
     }
    ],
-   "price": {
-    "tool": "hosting_listPlans"
-   },
    "input_schema": {
     "additionalProperties": false,
     "properties": {
@@ -20568,6 +20565,189 @@
    }
   },
   {
+   "name": "baas_applyConnectedGitTemplate",
+   "product": "baas",
+   "operation_id": "applyConnectedGitTemplate",
+   "method": "POST",
+   "path": "/projects/{id}/git/template",
+   "title": "Commit the template's missing files onto the connected repository's production branch (the push deploys it); existing f…",
+   "description": "Commit the template's missing files onto the connected repository's production branch (the push deploys it); existing files are never touched. Only after the user agrees\n[baas] API: POST /baas/v1/projects/{id}/git/template; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_applyGitTemplate",
+   "product": "baas",
+   "operation_id": "applyGitTemplate",
+   "method": "POST",
+   "path": "/projects/{id}/git/accounts/{account}/template",
+   "title": "Commit the Arianet template's missing files (arianet/config.toml, arianet/migrations/ with an example, arianet/function…",
+   "description": "Commit the Arianet template's missing files (arianet/config.toml, arianet/migrations/ with an example, arianet/functions/hello, arianet/README.md, index.html when the app has no site) straight onto the branch, in one commit; existing files are never touched (listed in keep). A write to the user's repository: only after they agree\n[baas] API: POST /baas/v1/projects/{id}/git/accounts/{account}/template; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "account",
+     "arg": "account",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "description": "Linked git account id (the caller's own).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "branch": {
+        "description": "Empty: the default branch (main in an empty repository).",
+        "type": "string"
+       },
+       "repo": {
+        "type": "string"
+       },
+       "root_dir": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "repo"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "account",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_autoProjectDomainDNS",
+   "product": "baas",
+   "operation_id": "autoProjectDomainDNS",
+   "method": "POST",
+   "path": "/projects/{id}/domains/{domain}/dns/auto",
+   "title": "Ask Arianet to write a custom domain's DNS records now (its zone on Arianet DNS or a connected Cloudflare account)",
+   "description": "Ask Arianet to write a custom domain's DNS records now (its zone on Arianet DNS or a connected Cloudflare account)\n[baas] API: POST /baas/v1/projects/{id}/domains/{domain}/dns/auto; token scope: baas:projects:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:projects:manage"
+   ],
+   "permission": "baas:projects:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "domain",
+     "arg": "domain",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "domain": {
+      "description": "Custom domain id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "domain"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_cancelGitDeployment",
    "product": "baas",
    "operation_id": "cancelGitDeployment",
@@ -20856,6 +21036,162 @@
    }
   },
   {
+   "name": "baas_commitGitFiles",
+   "product": "baas",
+   "operation_id": "commitGitFiles",
+   "method": "POST",
+   "path": "/projects/{id}/git/commits",
+   "title": "Write files (created or replaced) to the connected repository's production branch in one commit, and start its deploy (…",
+   "description": "Write files (created or replaced) to the connected repository's production branch in one commit, and start its deploy (the push webhook of the same commit is not queued twice). At most 200 files and 900 KB\n[baas] API: POST /baas/v1/projects/{id}/git/commits; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "delete": {
+        "description": "Paths to remove in the same commit (the Arianet repository).",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "files": {
+        "additionalProperties": true,
+        "description": "path (under the connection's root directory) -\u003e text, or {\"base64\": \"...\"}.",
+        "properties": {},
+        "type": "object"
+       },
+       "message": {
+        "description": "The commit message.",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_completeGitOAuth",
+   "product": "baas",
+   "operation_id": "completeGitOAuth",
+   "method": "POST",
+   "path": "/projects/{id}/git/oauth/complete",
+   "title": "Finish linking with what the host sent the callback page: the account is linked (or refreshed) and is yours alone insid…",
+   "description": "Finish linking with what the host sent the callback page: the account is linked (or refreshed) and is yours alone inside this account\n[baas] API: POST /baas/v1/projects/{id}/git/oauth/complete; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "error": {
+        "description": "The host's refusal (access_denied).",
+        "type": "string"
+       },
+       "error_description": {
+        "type": "string"
+       },
+       "installation_id": {
+        "type": "string"
+       },
+       "setup_action": {
+        "enum": [
+         "install",
+         "update",
+         "request"
+        ],
+        "type": "string"
+       },
+       "state": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "state"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_connectGit",
    "product": "baas",
    "operation_id": "connectGit",
@@ -20897,11 +21233,16 @@
        "functions_dir": {
         "type": "string"
        },
+       "git_account_id": {
+        "description": "One of your linked git accounts (one-click connect) instead of a token.",
+        "format": "int64",
+        "type": "integer"
+       },
        "migrations_dir": {
         "type": "string"
        },
        "no_site": {
-        "description": "Build no site (the backend only).",
+        "description": "Build no site (the backend only). A new connection without site and without no_site gets one when the repository is empty or has web content (index.html, packa…",
         "type": "boolean"
        },
        "previews": {
@@ -20960,6 +21301,30 @@
            "yarn"
           ],
           "type": "string"
+         },
+         "server_preset": {
+          "description": "The server bundle the builds pack (server-side rendering, docs/ssr.md); empty or static: a static site. Refused while site servers are not available.",
+          "enum": [
+           "static",
+           "next-server",
+           "nuxt-server",
+           "sveltekit-node",
+           "astro-node",
+           "node",
+           null
+          ],
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "start_entry": {
+          "description": "The file node starts (server_preset node), relative to root_dir.",
+          "maxLength": 1024,
+          "type": [
+           "string",
+           "null"
+          ]
          }
         },
         "required": [
@@ -20968,7 +21333,7 @@
         "type": "object"
        },
        "token": {
-        "description": "GitHub fine-grained token (Contents read, Webhooks and Commit statuses read and write) or GitLab project access token (api, read_repository; Maintainer). Requi…",
+        "description": "GitHub fine-grained token (Contents read, Webhooks and Commit statuses read and write) or GitLab project access token (api, read_repository; Maintainer). Seale…",
         "type": "string"
        }
       },
@@ -21261,6 +21626,76 @@
         "type": "boolean"
        }
       },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_createCodeToken",
+   "product": "baas",
+   "operation_id": "createCodeToken",
+   "method": "POST",
+   "path": "/projects/{id}/code/tokens",
+   "title": "A git token for developers (plan feature code_git_access): git clone https://\u003cany user\u003e:\u003csecret\u003e@\u003chost\u003e/git/v1/repos/\u003cr…",
+   "description": "A git token for developers (plan feature code_git_access): git clone https://\u003cany user\u003e:\u003csecret\u003e@\u003chost\u003e/git/v1/repos/\u003cref\u003e.git; a write token pushes main (fast-forward only), which deploys. The secret is answered only once\n[baas] API: POST /baas/v1/projects/{id}/code/tokens; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "access": {
+        "enum": [
+         "read",
+         "write"
+        ],
+        "type": "string"
+       },
+       "name": {
+        "maxLength": 100,
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
       "type": "object"
      },
      "confirm_token": {
@@ -21674,6 +22109,160 @@
     },
     "required": [
      "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_createGitRepository",
+   "product": "baas",
+   "operation_id": "createGitRepository",
+   "method": "POST",
+   "path": "/projects/{id}/git/accounts/{account}/repositories",
+   "title": "Create a new empty repository in your linked git account (private by default), commit the Arianet template onto main, c…",
+   "description": "Create a new empty repository in your linked git account (private by default), commit the Arianet template onto main, connect it to this project with its site and start the first deploy. For a member without a repository; only after they agree. GitHub needs the Arianet app's Administration and Contents write permissions\n[baas] API: POST /baas/v1/projects/{id}/git/accounts/{account}/repositories; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "account",
+     "arg": "account",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "description": "Linked git account id (the caller's own).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "description": "The repository's name (letters, digits, . _ -).",
+        "type": "string"
+       },
+       "private": {
+        "description": "Default true.",
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "account",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_createGitRepositoryWithLinkedAccount",
+   "product": "baas",
+   "operation_id": "createGitRepositoryWithLinkedAccount",
+   "method": "POST",
+   "path": "/projects/{id}/git/repositories",
+   "title": "Create a new repository with your own linked identity of provider (github by default), as createGitRepository does, wit…",
+   "description": "Create a new repository with your own linked identity of provider (github by default), as createGitRepository does, without naming the identity. When none is linked (or it must be approved again) the answer is 409 git_account_required with link_url, the one-click panel page that links it (and install_url on GitHub): show it, then call again\n[baas] API: POST /baas/v1/projects/{id}/git/repositories; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "description": "The repository's name (letters, digits, . _ -).",
+        "type": "string"
+       },
+       "private": {
+        "description": "Default true.",
+        "type": "boolean"
+       },
+       "provider": {
+        "description": "Default github.",
+        "enum": [
+         "github",
+         "gitlab"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
     ],
     "type": "object"
    }
@@ -22395,6 +22984,14 @@
         },
         "type": "array"
        },
+       "runtime": {
+        "description": "static (the default) or node (a site server, docs/ssr.md); back to static removes the server.",
+        "enum": [
+         "static",
+         "node"
+        ],
+        "type": "string"
+       },
        "spa_fallback": {
         "type": "boolean"
        }
@@ -22462,6 +23059,10 @@
      "body": {
       "additionalProperties": false,
       "properties": {
+       "server": {
+        "description": "The deployment carries a server bundle (server-side rendering); refused while site servers are not available.",
+        "type": "boolean"
+       },
        "source": {
         "enum": [
          "cli",
@@ -23852,8 +24453,8 @@
    "operation_id": "deleteProject",
    "method": "DELETE",
    "path": "/projects/{id}",
-   "title": "Delete the project and its data. What it cost so far is settled by accounting",
-   "description": "Delete the project and its data. What it cost so far is settled by accounting\n[baas] API: DELETE /baas/v1/projects/{id}; token scope: baas:projects:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "title": "Delete the project. It stops serving and being billed at once and can be restored for 7 days (see listDeletedProjects);…",
+   "description": "Delete the project. It stops serving and being billed at once and can be restored for 7 days (see listDeletedProjects); then it is purged with its data. What it cost so far is settled by accounting\n[baas] API: DELETE /baas/v1/projects/{id}; token scope: baas:projects:manage; DESTRUCTIVE: needs the user's confirmation.",
    "class": "destructive",
    "destructive": true,
    "why": "DELETE removes",
@@ -24350,6 +24951,133 @@
    }
   },
   {
+   "name": "baas_deleteSiteEnv",
+   "product": "baas",
+   "operation_id": "deleteSiteEnv",
+   "method": "DELETE",
+   "path": "/projects/{id}/sites/{site}/env",
+   "title": "Remove every environment variable of the site's server",
+   "description": "Remove every environment variable of the site's server\n[baas] API: DELETE /baas/v1/projects/{id}/sites/{site}/env; token scope: baas:sites:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteSiteEnvVar",
+   "product": "baas",
+   "operation_id": "deleteSiteEnvVar",
+   "method": "DELETE",
+   "path": "/projects/{id}/sites/{site}/env/{name}",
+   "title": "Remove one environment variable of the site's server",
+   "description": "Remove one environment variable of the site's server\n[baas] API: DELETE /baas/v1/projects/{id}/sites/{site}/env/{name}; token scope: baas:sites:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "name",
+     "arg": "name",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "name": {
+      "description": "The variable's name.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
+     "name"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_deleteVaultSecret",
    "product": "baas",
    "operation_id": "deleteVaultSecret",
@@ -24642,6 +25370,83 @@
    }
   },
   {
+   "name": "baas_detectGitSettings",
+   "product": "baas",
+   "operation_id": "detectGitSettings",
+   "method": "GET",
+   "path": "/projects/{id}/git/accounts/{account}/detect",
+   "title": "The settings proposed for a repository from its package.json, lock files and arianet/ directory, with a site name free…",
+   "description": "The settings proposed for a repository from its package.json, lock files and arianet/ directory, with a site name free in this region\n[baas] API: GET /baas/v1/projects/{id}/git/accounts/{account}/detect; token scope: baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "account",
+     "arg": "account",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "repo",
+     "arg": "repo",
+     "in": "query"
+    },
+    {
+     "name": "branch",
+     "arg": "branch",
+     "in": "query"
+    },
+    {
+     "name": "root_dir",
+     "arg": "root_dir",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "description": "Linked git account id (the caller's own).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "root_dir": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "account"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_disableExtension",
    "product": "baas",
    "operation_id": "disableExtension",
@@ -24759,8 +25564,8 @@
    "operation_id": "downloadBackup",
    "method": "GET",
    "path": "/projects/{id}/backups/{backup}/download",
-   "title": "Download a ready backup (a custom-format dump pg_restore reads); also needs baas:sql:execute",
-   "description": "Download a ready backup (a custom-format dump pg_restore reads); also needs baas:sql:execute\n[baas] API: GET /baas/v1/projects/{id}/backups/{backup}/download; token scope: baas:projects:manage; read-only.",
+   "title": "Download a ready backup: as kept (format=dump, a custom-format dump pg_restore reads) or as a plain SQL script (format=…",
+   "description": "Download a ready backup: as kept (format=dump, a custom-format dump pg_restore reads) or as a plain SQL script (format=sql, pg_restore of the same file, without owners and grants); also needs baas:sql:execute\n[baas] API: GET /baas/v1/projects/{id}/backups/{backup}/download; token scope: baas:projects:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -24779,6 +25584,11 @@
      "arg": "backup",
      "in": "path",
      "required": true
+    },
+    {
+     "name": "format",
+     "arg": "format",
+     "in": "query"
     }
    ],
    "binary": true,
@@ -24788,6 +25598,15 @@
      "backup": {
       "description": "Backup id.",
       "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "format": {
+      "default": "dump",
+      "description": "dump (default): the file as kept; sql: a plain SQL script of it.",
+      "enum": [
+       "dump",
+       "sql"
+      ],
       "type": "string"
      },
      "id": {
@@ -25835,6 +26654,69 @@
    }
   },
   {
+   "name": "baas_exportCode",
+   "product": "baas",
+   "operation_id": "exportCode",
+   "method": "POST",
+   "path": "/projects/{id}/code/export",
+   "title": "A zip of a version's files (the newest when ref is empty) at a one-hour URL on the project endpoint",
+   "description": "A zip of a version's files (the newest when ref is empty) at a one-hour URL on the project endpoint\n[baas] API: POST /baas/v1/projects/{id}/code/export; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "ref": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_exportQueryCSV",
    "product": "baas",
    "operation_id": "exportQueryCSV",
@@ -26351,6 +27233,307 @@
     "required": [
      "id",
      "bucket"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getCode",
+   "product": "baas",
+   "operation_id": "getCode",
+   "method": "GET",
+   "path": "/projects/{id}/code",
+   "title": "The project's code source and its built-in Arianet repository (made, with the Arianet template as its first version, wh…",
+   "description": "The project's code source and its built-in Arianet repository (made, with the Arianet template as its first version, when the project has no source yet; nothing is deployed), with the plan's repository limits\n[baas] API: GET /baas/v1/projects/{id}/code; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getCodeDiff",
+   "product": "baas",
+   "operation_id": "getCodeDiff",
+   "method": "GET",
+   "path": "/projects/{id}/code/diff",
+   "title": "The difference between two versions (from: to's parent when empty; to: the newest when empty), a unified diff per text…",
+   "description": "The difference between two versions (from: to's parent when empty; to: the newest when empty), a unified diff per text file (at most 300 files and 1 MB of diff)\n[baas] API: GET /baas/v1/projects/{id}/code/diff; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "from",
+     "arg": "from",
+     "in": "query"
+    },
+    {
+     "name": "to",
+     "arg": "to",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getCodeFile",
+   "product": "baas",
+   "operation_id": "getCodeFile",
+   "method": "GET",
+   "path": "/projects/{id}/code/file",
+   "title": "One file at a version (at most 1 MB): its text, or base64 when binary",
+   "description": "One file at a version (at most 1 MB): its text, or base64 when binary\n[baas] API: GET /baas/v1/projects/{id}/code/file; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "ref",
+     "arg": "ref",
+     "in": "query"
+    },
+    {
+     "name": "path",
+     "arg": "path",
+     "in": "query",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "path": {
+      "description": "The file's path.",
+      "type": "string"
+     },
+     "ref": {
+      "description": "A version (empty: the newest).",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "path"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getCodeTree",
+   "product": "baas",
+   "operation_id": "getCodeTree",
+   "method": "GET",
+   "path": "/projects/{id}/code/tree",
+   "title": "The files under a directory at a version (recursive; at most 5000)",
+   "description": "The files under a directory at a version (recursive; at most 5000)\n[baas] API: GET /baas/v1/projects/{id}/code/tree; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "ref",
+     "arg": "ref",
+     "in": "query"
+    },
+    {
+     "name": "path",
+     "arg": "path",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "path": {
+      "description": "A directory (empty: the root).",
+      "type": "string"
+     },
+     "ref": {
+      "description": "A version (empty: the newest).",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getCodeVersion",
+   "product": "baas",
+   "operation_id": "getCodeVersion",
+   "method": "GET",
+   "path": "/projects/{id}/code/versions/{sha}",
+   "title": "One version with the files it changed",
+   "description": "One version with the files it changed\n[baas] API: GET /baas/v1/projects/{id}/code/versions/{sha}; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "sha",
+     "arg": "sha",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "sha": {
+      "description": "A version's commit id (or at least 7 of its first characters).",
+      "pattern": "^[0-9a-f]{7,40}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "sha"
     ],
     "type": "object"
    }
@@ -27532,6 +28715,53 @@
    }
   },
   {
+   "name": "baas_getProjectSMSSummary",
+   "product": "baas",
+   "operation_id": "getProjectSMSSummary",
+   "method": "GET",
+   "path": "/projects/{id}/sms/summary",
+   "title": "This month's SMS of the project by source (platform, account) and kind (sms, api, test, notify_signup, ...)",
+   "description": "This month's SMS of the project by source (platform, account) and kind (sms, api, test, notify_signup, ...)\n[baas] API: GET /baas/v1/projects/{id}/sms/summary; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_getProjectSchema",
    "product": "baas",
    "operation_id": "getProjectSchema",
@@ -27919,6 +29149,65 @@
      "id",
      "site",
      "deployment"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_getSiteEnv",
+   "product": "baas",
+   "operation_id": "getSiteEnv",
+   "method": "GET",
+   "path": "/projects/{id}/sites/{site}/env",
+   "title": "A site server's environment variables: names and digests, never values",
+   "description": "A site server's environment variables: names and digests, never values\n[baas] API: GET /baas/v1/projects/{id}/sites/{site}/env; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site"
     ],
     "type": "object"
    }
@@ -28922,6 +30211,114 @@
    }
   },
   {
+   "name": "baas_listCodeTokens",
+   "product": "baas",
+   "operation_id": "listCodeTokens",
+   "method": "GET",
+   "path": "/projects/{id}/code/tokens",
+   "title": "The project's git tokens (developers' clone and push access to the Arianet repository; never their secrets)",
+   "description": "The project's git tokens (developers' clone and push access to the Arianet repository; never their secrets)\n[baas] API: GET /baas/v1/projects/{id}/code/tokens; token scope: baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listCodeVersions",
+   "product": "baas",
+   "operation_id": "listCodeVersions",
+   "method": "GET",
+   "path": "/projects/{id}/code/versions",
+   "title": "The Arianet repository's versions, newest first: message, author (a member or an AI connection), time, the deployment o…",
+   "description": "The Arianet repository's versions, newest first: message, author (a member or an AI connection), time, the deployment of each and the live one\n[baas] API: GET /baas/v1/projects/{id}/code/versions; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "limit",
+     "arg": "limit",
+     "in": "query"
+    },
+    {
+     "name": "before",
+     "arg": "before",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "before": {
+      "description": "The next page: next_before of the previous one.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "limit": {
+      "format": "int64",
+      "maximum": 100,
+      "minimum": 1,
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_listColumnTypes",
    "product": "baas",
    "operation_id": "listColumnTypes",
@@ -29245,6 +30642,37 @@
    }
   },
   {
+   "name": "baas_listDeletedProjects",
+   "product": "baas",
+   "operation_id": "listDeletedProjects",
+   "method": "GET",
+   "path": "/projects/deleted",
+   "title": "Your deleted projects still in their 7-day recovery window",
+   "description": "Your deleted projects still in their 7-day recovery window\n[baas] API: GET /baas/v1/projects/deleted; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_listEnums",
    "product": "baas",
    "operation_id": "listEnums",
@@ -29447,6 +30875,180 @@
    }
   },
   {
+   "name": "baas_listGitAccountBranches",
+   "product": "baas",
+   "operation_id": "listGitAccountBranches",
+   "method": "GET",
+   "path": "/projects/{id}/git/accounts/{account}/branches",
+   "title": "A repository's branches, the default one marked",
+   "description": "A repository's branches, the default one marked\n[baas] API: GET /baas/v1/projects/{id}/git/accounts/{account}/branches; token scope: baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "account",
+     "arg": "account",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "repo",
+     "arg": "repo",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "description": "Linked git account id (the caller's own).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "account"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitAccountRepos",
+   "product": "baas",
+   "operation_id": "listGitAccountRepos",
+   "method": "GET",
+   "path": "/projects/{id}/git/accounts/{account}/repos",
+   "title": "Repositories your linked account may connect, most recently active first (30 a page)",
+   "description": "Repositories your linked account may connect, most recently active first (30 a page)\n[baas] API: GET /baas/v1/projects/{id}/git/accounts/{account}/repos; token scope: baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "account",
+     "arg": "account",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "q",
+     "arg": "q",
+     "in": "query"
+    },
+    {
+     "name": "page",
+     "arg": "page",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "description": "Linked git account id (the caller's own).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "page": {
+      "format": "int64",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "q": {
+      "maxLength": 100,
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "account"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitAccounts",
+   "product": "baas",
+   "operation_id": "listGitAccounts",
+   "method": "GET",
+   "path": "/projects/{id}/git/accounts",
+   "title": "Your linked git accounts in this account",
+   "description": "Your linked git accounts in this account\n[baas] API: GET /baas/v1/projects/{id}/git/accounts; token scope: baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_listGitDeployments",
    "product": "baas",
    "operation_id": "listGitDeployments",
@@ -29559,6 +31161,53 @@
    "path": "/projects/{id}/git/previews",
    "title": "The previews of the project's sites: \u003calias\u003e--\u003csite\u003e hostnames, each serving a branch's latest build",
    "description": "The previews of the project's sites: \u003calias\u003e--\u003csite\u003e hostnames, each serving a branch's latest build\n[baas] API: GET /baas/v1/projects/{id}/git/previews; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitProviders",
+   "product": "baas",
+   "operation_id": "listGitProviders",
+   "method": "GET",
+   "path": "/projects/{id}/git/providers",
+   "title": "The git hosts and whether each connects with one click in this region (oauth false: the token form only)",
+   "description": "The git hosts and whether each connects with one click in this region (oauth false: the token form only)\n[baas] API: GET /baas/v1/projects/{id}/git/providers; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -31018,6 +32667,128 @@
    }
   },
   {
+   "name": "baas_moveCodeToArianet",
+   "product": "baas",
+   "operation_id": "moveCodeToArianet",
+   "method": "POST",
+   "path": "/projects/{id}/code/arianet",
+   "title": "Deploy from the Arianet repository again: the connected repository's production branch is imported with its history, an…",
+   "description": "Deploy from the Arianet repository again: the connected repository's production branch is imported with its history, and its webhook removed\n[baas] API: POST /baas/v1/projects/{id}/code/arianet; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_moveCodeToGitHost",
+   "product": "baas",
+   "operation_id": "moveCodeToGitHost",
+   "method": "POST",
+   "path": "/projects/{id}/code/github",
+   "title": "Move the code to GitHub/GitLab: push the Arianet repository's history to a repository of your linked git account (a new…",
+   "description": "Move the code to GitHub/GitLab: push the Arianet repository's history to a repository of your linked git account (a new empty one when create) and deploy from it from now on (its webhook made). Only after the user agrees\n[baas] API: POST /baas/v1/projects/{id}/code/github; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "create": {
+        "description": "Create the repository (empty, private by default).",
+        "type": "boolean"
+       },
+       "git_account_id": {
+        "description": "Your linked git account.",
+        "format": "int64",
+        "type": "integer"
+       },
+       "private": {
+        "description": "Default true.",
+        "type": "boolean"
+       },
+       "repo": {
+        "description": "create: the new repository's name; else owner/name of an empty repository.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "git_account_id",
+       "repo"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_moveObject",
    "product": "baas",
    "operation_id": "moveObject",
@@ -31204,6 +32975,130 @@
     },
     "required": [
      "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_planConnectedGitTemplate",
+   "product": "baas",
+   "operation_id": "planConnectedGitTemplate",
+   "method": "GET",
+   "path": "/projects/{id}/git/template",
+   "title": "What the Arianet template would add to the connected repository's production branch",
+   "description": "What the Arianet template would add to the connected repository's production branch\n[baas] API: GET /baas/v1/projects/{id}/git/template; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_planGitTemplate",
+   "product": "baas",
+   "operation_id": "planGitTemplate",
+   "method": "GET",
+   "path": "/projects/{id}/git/accounts/{account}/template",
+   "title": "What the Arianet template would add to a repository (before connecting): needed when it is empty or has no arianet/ dir…",
+   "description": "What the Arianet template would add to a repository (before connecting): needed when it is empty or has no arianet/ directory. Show the files to the user and apply only after they agree\n[baas] API: GET /baas/v1/projects/{id}/git/accounts/{account}/template; token scope: baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "account",
+     "arg": "account",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "repo",
+     "arg": "repo",
+     "in": "query"
+    },
+    {
+     "name": "branch",
+     "arg": "branch",
+     "in": "query"
+    },
+    {
+     "name": "root_dir",
+     "arg": "root_dir",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "description": "Linked git account id (the caller's own).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "root_dir": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "account"
     ],
     "type": "object"
    }
@@ -31973,6 +33868,87 @@
    }
   },
   {
+   "name": "baas_putSiteEnv",
+   "product": "baas",
+   "operation_id": "putSiteEnv",
+   "method": "PUT",
+   "path": "/projects/{id}/sites/{site}/env",
+   "title": "Create or replace environment variables of the site's server (the others are kept; sealed at rest). At most 200, 64 KiB…",
+   "description": "Create or replace environment variables of the site's server (the others are kept; sealed at rest). At most 200, 64 KiB each, 512 KiB together; never ARIANET_*, BAAS_*, NPM_*, PORT, NODE_OPTIONS and the like. The server restarts with them\n[baas] API: PUT /baas/v1/projects/{id}/sites/{site}/env; token scope: baas:sites:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "env": {
+        "additionalProperties": {
+         "maxLength": 65536,
+         "type": "string"
+        },
+        "description": "Name to value.",
+        "properties": {},
+        "type": "object"
+       }
+      },
+      "required": [
+       "env"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_redeployGit",
    "product": "baas",
    "operation_id": "redeployGit",
@@ -32577,6 +34553,64 @@
    }
   },
   {
+   "name": "baas_restoreCodeVersion",
+   "product": "baas",
+   "operation_id": "restoreCodeVersion",
+   "method": "POST",
+   "path": "/projects/{id}/code/versions/{sha}/restore",
+   "title": "Restore a version: a new version with its files, deployed like a push (the code and the site go back; the database is n…",
+   "description": "Restore a version: a new version with its files, deployed like a push (the code and the site go back; the database is not rolled back). Only when the code source is the Arianet repository; only after the user agrees\n[baas] API: POST /baas/v1/projects/{id}/code/versions/{sha}/restore; token scope: baas:git:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "sha",
+     "arg": "sha",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "sha": {
+      "description": "A version's commit id (or at least 7 of its first characters).",
+      "pattern": "^[0-9a-f]{7,40}$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "sha"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_restorePointInTime",
    "product": "baas",
    "operation_id": "restorePointInTime",
@@ -32645,6 +34679,55 @@
     "required": [
      "id",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_restoreProject",
+   "product": "baas",
+   "operation_id": "restoreProject",
+   "method": "POST",
+   "path": "/projects/{id}/restore",
+   "title": "Restore a project you deleted, within its recovery window: its plan is ordered again (the plan's project limit and your…",
+   "description": "Restore a project you deleted, within its recovery window: its plan is ordered again (the plan's project limit and your quota count it, and it is billed from now), its endpoint, keys, files and sites come back\n[baas] API: POST /baas/v1/projects/{id}/restore; token scope: baas:projects:manage; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
+   "class": "billable",
+   "destructive": true,
+   "why": "may answer insufficient_balance",
+   "scopes": [
+    "baas:projects:manage"
+   ],
+   "permission": "baas:projects:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "price": {
+    "tool": "baas_listPlans"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
     ],
     "type": "object"
    }
@@ -33000,6 +35083,64 @@
     "required": [
      "id",
      "user"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_revokeCodeToken",
+   "product": "baas",
+   "operation_id": "revokeCodeToken",
+   "method": "DELETE",
+   "path": "/projects/{id}/code/tokens/{token}",
+   "title": "Revoke a git token",
+   "description": "Revoke a git token\n[baas] API: DELETE /baas/v1/projects/{id}/code/tokens/{token}; token scope: baas:git:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "token",
+     "arg": "token",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "token": {
+      "description": "Git token id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "token"
     ],
     "type": "object"
    }
@@ -33895,6 +36036,71 @@
    }
   },
   {
+   "name": "baas_setProjectOverage",
+   "product": "baas",
+   "operation_id": "setProjectOverage",
+   "method": "PUT",
+   "path": "/projects/{id}/overage",
+   "title": "Turn a paid project's pay-as-you-go on or off: on, nothing stops at a plan quota and the overage is billed hourly; off,…",
+   "description": "Turn a paid project's pay-as-you-go on or off: on, nothing stops at a plan quota and the overage is billed hourly; off, every quota is hard as on the free plan\n[baas] API: PUT /baas/v1/projects/{id}/overage; token scope: baas:projects:manage; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "its name says it spends money",
+   "scopes": [
+    "baas:projects:manage"
+   ],
+   "permission": "baas:projects:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "price": {
+    "tool": "baas_listPlans"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "enabled": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "enabled"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_setTableRLS",
    "product": "baas",
    "operation_id": "setTableRLS",
@@ -34363,6 +36569,80 @@
    }
   },
   {
+   "name": "baas_startGitOAuth",
+   "product": "baas",
+   "operation_id": "startGitOAuth",
+   "method": "POST",
+   "path": "/projects/{id}/git/oauth/start",
+   "title": "Start linking your GitHub or GitLab account: send the browser to authorize_url; the host comes back to the panel's call…",
+   "description": "Start linking your GitHub or GitLab account: send the browser to authorize_url; the host comes back to the panel's callback page with code and state (one-time, 10 minutes, bound to you and this project)\n[baas] API: POST /baas/v1/projects/{id}/git/oauth/start; token scope: baas:git:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "intent": {
+        "description": "install: GitHub's app installation page (then authorization); authorize: sign in only.",
+        "enum": [
+         "authorize",
+         "install"
+        ],
+        "type": "string"
+       },
+       "provider": {
+        "enum": [
+         "github",
+         "gitlab"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "provider"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_startResumableUpload",
    "product": "baas",
    "operation_id": "startResumableUpload",
@@ -34528,6 +36808,139 @@
     "required": [
      "id",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_testProjectSMS",
+   "product": "baas",
+   "operation_id": "testProjectSMS",
+   "method": "POST",
+   "path": "/projects/{id}/sms/test",
+   "title": "Send one test SMS from the account's SMS product, as the project's code would (10 an hour)",
+   "description": "Send one test SMS from the account's SMS product, as the project's code would (10 an hour)\n[baas] API: POST /baas/v1/projects/{id}/sms/test; token scope: baas:projects:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "baas:projects:manage"
+   ],
+   "permission": "baas:projects:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "params": {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "properties": {},
+        "type": "object"
+       },
+       "template": {
+        "description": "A ready template code (ready.signup, ...) or the name of an approved template of the account.",
+        "type": "string"
+       },
+       "to": {
+        "description": "An Iranian mobile number, e.g. 09121234567.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "to",
+       "template"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_unlinkGitAccount",
+   "product": "baas",
+   "operation_id": "unlinkGitAccount",
+   "method": "DELETE",
+   "path": "/projects/{id}/git/accounts/{account}",
+   "title": "Unlink one of your git accounts (its token is revoked at the host)",
+   "description": "Unlink one of your git accounts (its token is revoked at the host)\n[baas] API: DELETE /baas/v1/projects/{id}/git/accounts/{account}; token scope: baas:git:manage; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "scopes": [
+    "baas:git:manage"
+   ],
+   "permission": "baas:git:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "account",
+     "arg": "account",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "account": {
+      "description": "Linked git account id (the caller's own).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "account"
     ],
     "type": "object"
    }
@@ -34799,9 +37212,56 @@
         "format": "uri",
         "type": "string"
        },
+       "sms_api_enabled": {
+        "description": "POST /sms/v1/send on the project endpoint, with the service key only.",
+        "type": "boolean"
+       },
        "sms_enabled": {
         "description": "Phone sign-in and codes by SMS (plans with SMS).",
         "type": "boolean"
+       },
+       "sms_notify": {
+        "description": "Notices to users from the account's SMS product (token app).",
+        "properties": {
+         "password_changed": {
+          "properties": {
+           "enabled": {
+            "type": "boolean"
+           },
+           "template": {
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "type": "object"
+         },
+         "signup": {
+          "properties": {
+           "enabled": {
+            "type": "boolean"
+           },
+           "template": {
+            "maxLength": 64,
+            "type": "string"
+           }
+          },
+          "type": "object"
+         }
+        },
+        "type": "object"
+       },
+       "sms_source": {
+        "description": "platform: Arianet's free OTP line within the plan's allowance; account: the owner account's SMS product (its line, its wallet) with sms_template (#1518).",
+        "enum": [
+         "platform",
+         "account"
+        ],
+        "type": "string"
+       },
+       "sms_template": {
+        "description": "With sms_source=account: a ready template code (default ready.otp) or the name of one of the account's approved templates; it must contain {code}.",
+        "maxLength": 64,
+        "type": "string"
        },
        "smtp": {
         "description": "The project's own mail server; its password is the secret smtp.",
@@ -35561,6 +38021,14 @@
         },
         "type": "array"
        },
+       "runtime": {
+        "description": "static (the default) or node (a site server, docs/ssr.md); back to static removes the server.",
+        "enum": [
+         "static",
+         "node"
+        ],
+        "type": "string"
+       },
        "spa_fallback": {
         "type": "boolean"
        }
@@ -35960,6 +38428,93 @@
      "bucket",
      "path",
      "body_file"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_uploadSiteDeploymentArchive",
+   "product": "baas",
+   "operation_id": "uploadSiteDeploymentArchive",
+   "method": "PUT",
+   "path": "/projects/{id}/sites/{site}/deployments/{deployment}/archive",
+   "title": "Store an uploading deployment's .tar.gz through the API instead of its upload URL (for a client that cannot reach the p…",
+   "description": "Store an uploading deployment's .tar.gz through the API instead of its upload URL (for a client that cannot reach the project's endpoint); the same limits. Then finalize\n[baas] API: PUT /baas/v1/projects/{id}/sites/{site}/deployments/{deployment}/archive; token scope: baas:sites:manage; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "scopes": [
+    "baas:sites:manage"
+   ],
+   "permission": "baas:sites:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "site",
+     "arg": "site",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "deployment",
+     "arg": "deployment",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "archive_base64": {
+        "description": "The .tar.gz, base64 (through a relay that carries JSON only; at most about 700 KB packed there).",
+        "type": "string"
+       }
+      },
+      "required": [
+       "archive_base64"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "deployment": {
+      "description": "Deployment id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "id": {
+      "description": "Project id.",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "site": {
+      "description": "The site's name (its hostname label).",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "site",
+     "deployment",
+     "body"
     ],
     "type": "object"
    }

@@ -44,6 +44,9 @@ type ManifestSite struct {
 	URL        string `toml:"url,omitempty"`
 	Deployment int64  `toml:"deployment,omitempty"`
 	EnvFile    string `toml:"env_file,omitempty"`
+	// Runtime is node for a site with its own server (Server: its preset).
+	Runtime string `toml:"runtime,omitempty"`
+	Server  string `toml:"server,omitempty"`
 }
 
 // ManifestServer is a Cloud or VPS server running the app's backend.

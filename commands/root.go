@@ -240,6 +240,15 @@ func describeError(err error) (string, []string) {
 		return apiErr.Message, []string{"Check your wallets with: arianet balance"}
 	case "NO_DEFAULT_WALLET":
 		return apiErr.Message, []string{"Pass --currency <id> (see: arianet balance)"}
+	case "SERVER_RUNTIME_UNAVAILABLE":
+		// BaaS site servers (server-side rendering, #5796): off in the region,
+		// not in the project's plan, or the plan's node sites all used.
+		return "Site servers (server-side rendering) are not available for this project: its plan does not include them, " +
+				"they are not offered in this region, or the project already runs as many site servers as its plan allows.",
+			[]string{
+				"See the plan's site servers with: arianet baas sites list",
+				"Deploy the site as static files instead (a static export or SPA build), or move the project to a plan with site servers.",
+			}
 	case "UPSTREAM_ERROR", "UPSTREAM_UNAVAILABLE", "WRITES_UNAVAILABLE", "INTERNAL_ERROR", "BAD_GATEWAY_RESPONSE":
 		return "Service temporarily unavailable. Please try again later or contact support at https://ariaservice.net", nil
 	}

@@ -22,6 +22,7 @@ import (
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/printer"
+	"github.com/ariaservice/arianet-cli/internal/sitebundle"
 	"github.com/ariaservice/arianet-cli/internal/update"
 	"github.com/spf13/cobra"
 )
@@ -31,11 +32,17 @@ import (
 // deploy packs a directory (a build output) into a tar.gz, opens a
 // deployment, sends the archive straight to its upload URL and finalizes it.
 
-var baasSiteCols = cols("Name", "name", "URL", "url", "Live", "live_deployment.id", "SPA fallback", "spa_fallback",
+var baasSiteCols = cols("Name", "name", "URL", "url", "Runtime", "runtime", "Live", "live_deployment.id", "SPA fallback", "spa_fallback",
 	"Clean URLs", "clean_urls", "Updated", "updated_at")
 
 var baasDeploymentCols = cols("ID", "id", "Status", "status", "Live", "live", "Source", "source", "Files", "file_count",
-	"Bytes", "bytes", "Created", "created_at", "Ready", "ready_at", "Error", "error")
+	"Bytes", "bytes", "Server", "server.entry", "Created", "created_at", "Ready", "ready_at", "Error", "error")
+
+// baasDeploymentDetailCols is one deployment, with its server bundle
+// (docs/ssr.md; "-" for a static deployment).
+var baasDeploymentDetailCols = cols("ID", "id", "Status", "status", "Live", "live", "Source", "source", "Files", "file_count",
+	"Bytes", "bytes", "Server entry", "server.entry", "Server bundle SHA-256", "server.sha256", "Server bundle bytes", "server.bytes",
+	"Created", "created_at", "Ready", "ready_at", "Error", "error")
 
 // siteIgnoreFile lists paths deploy leaves out (one glob a line, # comments,
 // a trailing / for directories only, a leading / for a path from the root).
@@ -84,6 +91,9 @@ type sitePack struct {
 	Bytes   int64
 	Skipped []string // links and other non-regular entries, left out
 	Ignored int      // left out by .arianetignore or by default
+	// AllowEmpty: a server deployment's static part may be empty (the
+	// server answers everything).
+	AllowEmpty bool
 }
 
 type siteIgnoreRule struct {
@@ -174,59 +184,83 @@ func checkSitePath(rel string) error {
 // files are skipped (named in Skipped); .arianetignore, .git and .DS_Store
 // are left out.
 func scanSite(dir string) (*sitePack, error) {
-	root, err := filepath.EvalSymlinks(dir)
-	if err != nil {
-		return nil, err
-	}
-	if st, err := os.Stat(root); err != nil {
-		return nil, err
-	} else if !st.IsDir() {
-		return nil, fmt.Errorf("%s is not a directory", dir)
-	}
-	rules, err := readSiteIgnore(root)
-	if err != nil {
-		return nil, err
+	return scanSiteSources(dir, []sitebundle.Source{{Local: dir}})
+}
+
+// scanSiteSources lists the regular files of several directories, each at
+// its path in the archive (a server deployment's static part gathers
+// .next/static as _next/static and public/ at the root, docs/ssr.md).
+// .arianetignore is read from ignoreDir and matched against archive paths;
+// an optional source that does not exist is no error.
+func scanSiteSources(ignoreDir string, srcs []sitebundle.Source) (*sitePack, error) {
+	var rules []siteIgnoreRule
+	if root, err := filepath.EvalSymlinks(ignoreDir); err == nil {
+		if rules, err = readSiteIgnore(root); err != nil {
+			return nil, err
+		}
 	}
 	pk := &sitePack{}
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	seen := map[string]string{}
+	for _, src := range srcs {
+		root, err := filepath.EvalSymlinks(src.Local)
+		if src.Optional && errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if p == root {
-			return nil
+		if st, err := os.Stat(root); err != nil {
+			return nil, err
+		} else if !st.IsDir() {
+			return nil, fmt.Errorf("%s is not a directory", src.Local)
 		}
-		relOS, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		rel := filepath.ToSlash(relOS)
-		if siteIgnored(rules, rel, d.IsDir()) {
-			pk.Ignored++
-			if d.IsDir() {
-				return filepath.SkipDir
+		err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
 			}
+			if p == root {
+				return nil
+			}
+			relOS, err := filepath.Rel(root, p)
+			if err != nil {
+				return err
+			}
+			rel := filepath.ToSlash(relOS)
+			if src.Archive != "" {
+				rel = src.Archive + "/" + rel
+			}
+			if siteIgnored(rules, rel, d.IsDir()) {
+				pk.Ignored++
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if d.IsDir() {
+				return nil
+			}
+			if !d.Type().IsRegular() {
+				pk.Skipped = append(pk.Skipped, rel)
+				return nil
+			}
+			if err := checkSitePath(rel); err != nil {
+				return err
+			}
+			if other, dup := seen[rel]; dup {
+				return fmt.Errorf("%q would be deployed twice: from %s and %s", rel, other, p)
+			}
+			seen[rel] = p
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			pk.Files = append(pk.Files, siteFile{Path: rel, Local: p, Size: info.Size()})
+			pk.Bytes += info.Size()
 			return nil
-		}
-		if d.IsDir() {
-			return nil
-		}
-		if !d.Type().IsRegular() {
-			pk.Skipped = append(pk.Skipped, rel)
-			return nil
-		}
-		if err := checkSitePath(rel); err != nil {
-			return err
-		}
-		info, err := d.Info()
+		})
 		if err != nil {
-			return err
+			return nil, err
 		}
-		pk.Files = append(pk.Files, siteFile{Path: rel, Local: p, Size: info.Size()})
-		pk.Bytes += info.Size()
-		return nil
-	})
-	if err != nil {
-		return nil, err
 	}
 	sort.Slice(pk.Files, func(i, j int) bool { return pk.Files[i].Path < pk.Files[j].Path })
 	return pk, nil
@@ -234,7 +268,7 @@ func scanSite(dir string) (*sitePack, error) {
 
 // check refuses a pack past the plan's files or bytes (0: not checked).
 func (pk *sitePack) check(maxBytes, maxFiles int64) error {
-	if len(pk.Files) == 0 {
+	if len(pk.Files) == 0 && !pk.AllowEmpty {
 		return fmt.Errorf("nothing to deploy: the directory has no files")
 	}
 	if maxFiles > 0 && int64(len(pk.Files)) > maxFiles {
@@ -314,6 +348,13 @@ func (pr *progressReader) Read(b []byte) (int, error) {
 // <to> [status]' (body "headers" / "redirects" as texts) into the API's
 // objects, and --clear-headers / --clear-redirects into empty lists.
 func siteRules(_ []string, body map[string]any) (map[string]any, error) {
+	if rt, ok := body["runtime"].(string); ok {
+		rt = strings.ToLower(strings.TrimSpace(rt))
+		if rt != "static" && rt != "node" {
+			return nil, fmt.Errorf("--runtime is static or node, not %q", rt)
+		}
+		body["runtime"] = rt
+	}
 	if raw, ok := body["headers"].([]string); ok {
 		list := []map[string]string{}
 		for _, h := range raw {
@@ -364,6 +405,7 @@ var siteSettingFlags = []bodyFlag{
 	{"clean-urls", "clean_urls", "bool", "serve /about from /about.html (and redirect /about.html to /about)", false},
 	{"header", "headers", "texts", "a header rule '<path> <Name>: <value>' (path exact or a prefix ending in *); replaces the site's header rules", false},
 	{"redirect", "redirects", "texts", "a redirect rule '<from> <to> [301|302|307|308]'; replaces the site's redirect rules", false},
+	{"runtime", "runtime", "string", "static (files only) or node (the deployment's server bundle runs as the site's server: server-side rendering; needs a plan with site servers)", false},
 }
 
 // ─── rendering ───────────────────────────────────────────────────────────────
@@ -401,6 +443,24 @@ func renderSites(p *printer.Printer, obj map[string]any) {
 		len(items), n(limits, "max_sites"), siteBytes(n(limits, "deployment_bytes")), n(limits, "deployment_files"),
 		siteBytes(n(usage, "storage_bytes")), siteBytes(n(limits, "storage_bytes")),
 		siteBytes(n(usage, "egress_bytes_month")), siteBytes(n(limits, "egress_bytes_month"))))
+	servers, _ := obj["servers"].(map[string]any)
+	switch {
+	case servers == nil:
+	case servers["enabled"] != true:
+		printer.Info("Site servers (server-side rendering) are not available in this region.")
+	case n(servers, "max_server_sites") == 0:
+		printer.Info("Site servers (server-side rendering): not included in the project's plan.")
+	default:
+		nodes := 0
+		for _, it := range items {
+			if it["runtime"] == "node" {
+				nodes++
+			}
+		}
+		printer.Info(fmt.Sprintf("Site servers %d of %d; each up to %d replicas of %d MB memory and %d mCPU; a request up to %d s",
+			nodes, n(servers, "max_server_sites"), n(servers, "max_replicas"), n(servers, "memory_mb"), n(servers, "cpu_millis"),
+			n(servers, "request_timeout_ms")/1000))
+	}
 }
 
 func renderSite(p *printer.Printer, obj map[string]any) {
@@ -408,7 +468,8 @@ func renderSite(p *printer.Printer, obj map[string]any) {
 	if data == nil {
 		data = obj
 	}
-	printFields(p, data, cols("Name", "name", "URL", "url", "Hostname", "hostname", "Live deployment", "live_deployment.id",
+	printFields(p, data, cols("Name", "name", "URL", "url", "Hostname", "hostname", "Runtime", "runtime", "Environment variables", "has_env",
+		"Live deployment", "live_deployment.id", "Server entry", "live_deployment.server.entry",
 		"SPA fallback", "spa_fallback", "Clean URLs", "clean_urls", "Created", "created_at", "Updated", "updated_at"))
 	for _, h := range siteObjects(data["headers"]) {
 		printer.Info(fmt.Sprintf("Header   %s  %s: %s", str(h["path"]), str(h["name"]), str(h["value"])))
@@ -434,19 +495,21 @@ func renderSite(p *printer.Printer, obj map[string]any) {
 func (p *product) baasSitesCmd() *cobra.Command {
 	create := p.command(endpoint{use: "create <project-id>", short: "Create a site (its hostname is <name>.<sites domain>)", method: http.MethodPost,
 		path: "/projects/{0}/sites", nargs: 1, done: "Site created.", prepare: siteRules,
-		example: "  arianet baas sites create 12 --name shop --spa-fallback",
+		example: "  arianet baas sites create 12 --name shop --spa-fallback\n" +
+			"  arianet baas sites create 12 --name web --runtime node   # its own Node.js server (server-side rendering)",
 		body: append([]bodyFlag{{"name", "name", "string", "site name: 3-40 lowercase letters, digits or -, unique in the region", true}},
 			siteSettingFlags...)})
 	update := p.command(endpoint{use: "update <project-id> <site>", short: "Rename a site or change its settings", method: http.MethodPatch,
 		path: "/projects/{0}/sites/{1}", nargs: 2, done: "Site {1} updated.", prepare: siteRules,
 		example: "  arianet baas sites update 12 shop --clean-urls --header '/assets/* Cache-Control: public, max-age=600'\n" +
-			"  arianet baas sites update 12 shop --name store",
+			"  arianet baas sites update 12 shop --name store\n" +
+			"  arianet baas sites update 12 shop --runtime node     # then deploy a server build: arianet baas sites deploy . --site shop",
 		body: append(append([]bodyFlag{{"name", "name", "string", "new name (the hostname moves at once; custom domains keep serving it)", false}},
 			siteSettingFlags...),
 			bodyFlag{"clear-headers", "clear_headers", "bool", "remove every header rule", false},
 			bodyFlag{"clear-redirects", "clear_redirects", "bool", "remove every redirect rule", false})})
 
-	cmd := subgroup("sites", "Host static and single-page sites: deploy a build directory, roll back, custom domains", []string{"site"},
+	cmd := subgroup("sites", "Host static, single-page and server-rendered sites: deploy a build, roll back, environment, custom domains", []string{"site"},
 		p.command(endpoint{use: "list <project-id>", aliases: []string{"ls"}, short: "List the project's sites with the plan's limits",
 			method: http.MethodGet, path: "/projects/{0}/sites", nargs: 1, render: renderSites,
 			example: "  arianet baas sites list 12\n  arianet baas sites list          # in a linked directory"}),
@@ -461,6 +524,7 @@ func (p *product) baasSitesCmd() *cobra.Command {
 		p.baasSiteDeployCmd(),
 		p.baasSiteDeploymentsCmd(),
 		p.baasSiteRollbackCmd(),
+		p.baasSiteEnvCmd(),
 		subgroup("domains", "Serve a site at your own hostname", []string{"domain"}, p.baasSiteDomainAddCmd()),
 	)
 	cmd.Long = `A project's sites serve static files and single-page apps (a build output such as dist/,
@@ -474,7 +538,16 @@ again at once.
 deploy packs the directory's regular files (symbolic links are skipped with a warning) into
 a tar.gz, refuses it locally when it passes the plan's files or bytes, uploads it and makes it
 live. Paths listed in .arianetignore (one glob a line, # comments, dir/ for directories,
-/path from the directory's root) are left out, as are .git and .DS_Store.`
+/path from the directory's root) are left out, as are .git and .DS_Store.
+
+A site with runtime node runs its own Node.js server (server-side rendering, API routes:
+Next.js standalone, Nuxt, SvelteKit adapter-node, Astro @astrojs/node or any Node.js server),
+on plans that include site servers. Its deployments carry a server bundle beside the static
+files; its environment variables are kept sealed:
+
+  arianet baas sites create --name web --runtime node
+  next build && arianet baas sites deploy . --site web
+  arianet baas sites env set --site web --from-file .env.production`
 	return cmd
 }
 
@@ -485,12 +558,20 @@ type sitesAnswer struct {
 		DeploymentBytes int64 `json:"deployment_bytes"`
 		DeploymentFiles int64 `json:"deployment_files"`
 	} `json:"limits"`
-	Enabled *bool `json:"enabled"`
+	Enabled *bool              `json:"enabled"`
+	Servers *siteServersLimits `json:"servers"`
+}
+
+// siteServersLimits is GET /sites' servers: the plan's site servers.
+type siteServersLimits struct {
+	Enabled        bool  `json:"enabled"`
+	MaxServerSites int64 `json:"max_server_sites"`
 }
 
 type siteInfo struct {
 	Name           string          `json:"name"`
 	URL            string          `json:"url"`
+	Runtime        string          `json:"runtime"`
 	LiveDeployment *deploymentInfo `json:"live_deployment"`
 }
 
@@ -506,15 +587,153 @@ func deleteQuietly(cc *api.CloudClient, path string) {
 	_ = cc.Delete(path, nil, nil, nil)
 }
 
+// siteServerDeploy is a deployment's server bundle (docs/ssr.md): a build
+// output laid out by a preset, or a prebuilt server.tar.gz.
+type siteServerDeploy struct {
+	preset string // a sitebundle preset, or "bundle" for --server-bundle
+	layout *sitebundle.Layout
+	file   string
+	entry  string
+}
+
+func (s *siteServerDeploy) describe() string {
+	if s.layout == nil {
+		return "prebuilt bundle, starts " + s.entry
+	}
+	return s.preset + ", starts " + s.entry
+}
+
+// planSiteServer decides from the flags and the directory whether a deploy
+// carries a server bundle; nil is a static deployment. Without flags a
+// framework's server build in dir (Next.js standalone, Nuxt .output, ...)
+// makes it a server deployment.
+func planSiteServer(dir, server, entry, bundle string) (*siteServerDeploy, error) {
+	server = strings.ToLower(strings.TrimSpace(server))
+	entry = strings.TrimSpace(entry)
+	if bundle != "" {
+		if server != "" {
+			return nil, fmt.Errorf("--server-bundle and --server cannot be combined: the bundle is built already")
+		}
+		if entry == "" {
+			return nil, fmt.Errorf("--server-bundle needs --entry: the file in the bundle node starts (e.g. server.js)")
+		}
+		if err := sitebundle.ValidEntry(entry); err != nil {
+			return nil, err
+		}
+		return &siteServerDeploy{preset: "bundle", file: bundle, entry: entry}, nil
+	}
+	if server == "none" || server == "static" {
+		if entry != "" {
+			return nil, fmt.Errorf("--entry is the server's start file: it cannot be combined with --server %s", server)
+		}
+		return nil, nil
+	}
+	if server == "" && entry == "" {
+		preset, err := sitebundle.Detect(dir, "")
+		if err != nil || preset == "" {
+			return nil, nil // static files
+		}
+		server = preset
+	}
+	if server == "" || server == "auto" {
+		preset, err := sitebundle.Detect(dir, entry)
+		if err != nil {
+			return nil, err
+		}
+		if preset == "" {
+			return nil, fmt.Errorf("%s holds no server build: build the app first (Next.js with output: \"standalone\", Nuxt, SvelteKit adapter-node, "+
+				"Astro @astrojs/node) and pass its directory, or name the server with --server <preset> or --entry <file>", dir)
+		}
+		server = preset
+	}
+	if !sitebundle.ValidPreset(server) {
+		return nil, fmt.Errorf("--server is auto, none or one of %s, not %q", strings.Join(sitebundle.Presets, ", "), server)
+	}
+	l, err := sitebundle.For(server, dir, entry)
+	if err != nil {
+		return nil, err
+	}
+	return &siteServerDeploy{preset: server, layout: l, entry: l.Entry}, nil
+}
+
+// siteUpload is an upload target the API answered.
+type siteUpload struct {
+	URL      string            `json:"url"`
+	Method   string            `json:"method"`
+	Headers  map[string]string `json:"headers"`
+	MaxBytes int64             `json:"max_bytes"`
+	MaxFiles int64             `json:"max_files"`
+}
+
+// send PUTs size bytes of f to target (with a progress bar on a terminal).
+func (up siteUpload) send(cc *api.CloudClient, target string, f *os.File, size int64, out any) error {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	var body io.Reader = f
+	tty := update.IsTerminal(os.Stderr)
+	if tty {
+		body = &progressReader{r: f, total: size}
+	}
+	method := up.Method
+	if method == "" {
+		method = http.MethodPut
+	}
+	headers := up.Headers
+	if headers == nil {
+		headers = map[string]string{"Content-Type": "application/gzip"}
+	}
+	err := cc.UploadTo(method, target, headers, body, size, out)
+	if tty {
+		fmt.Fprintln(os.Stderr)
+	}
+	return err
+}
+
+// serverUploadURL is the server URL with the bundle's entry and digest.
+func serverUploadURL(raw, entry, sum string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" {
+		return "", fmt.Errorf("the API answered an invalid server upload URL")
+	}
+	q := u.Query()
+	q.Set("entry", entry)
+	q.Set("sha256", sum)
+	u.RawQuery = q.Encode()
+	return u.String(), nil
+}
+
 func (p *product) baasSiteDeployCmd() *cobra.Command {
-	var site string
+	var site, server, entry, bundle string
 	var noPromote, create bool
 	cmd := &cobra.Command{
 		Use:   "deploy [project-id] <dir> --site <name>",
 		Short: "Upload a directory as a new deployment of a site and make it live",
+		Long: `Upload a build as a new deployment of a site and make it live.
+
+A static site (runtime static) gets the directory's files: pass the build output (dist/, build/,
+out/). A site with its own server (runtime node: server-side rendering, API routes) gets a server
+bundle (server.tar.gz) beside its static files: pass the app's directory after its build and the
+bundle is laid out the way the platform's builder does it:
+
+  next-server     .next/standalone (output: "standalone"), .next/static and public/ beside server.js
+  nuxt-server     .output (the default node-server preset), static files from .output/public
+  sveltekit-node  build/ (adapter-node) with package.json and node_modules, static build/client
+  astro-node      dist/ (@astrojs/node, mode: "standalone") with package.json and node_modules
+  node            any Node.js server: the directory, started with --entry <file>
+
+The preset is detected from the build output (--server auto); --server names it, --server none
+forces a static deployment, and --server-bundle deploys a server.tar.gz you built yourself
+(--entry names its start file; <dir> then holds the static files, possibly none). The bundle is
+checked locally with the platform's rules (relative links that stay inside, no hard links or
+devices, at most 200,000 entries and 1.5 GiB unpacked, the entry present) before anything is
+uploaded. Make a site a server site with: arianet baas sites update <project> <site> --runtime node`,
 		Example: `  npm run build && arianet baas sites deploy ./dist --site shop
   arianet baas sites deploy 12 ./out --site docs --create
-  arianet baas sites deploy ./dist --site shop --no-promote   # ready, not live`,
+  arianet baas sites deploy ./dist --site shop --no-promote   # ready, not live
+  next build && arianet baas sites deploy . --site shop       # runtime node: the Next.js standalone server
+  arianet baas sites deploy . --site api --server node --entry server.mjs
+  arianet baas sites deploy ./public --site app --server-bundle server.tar.gz --entry index.mjs`,
 		Args: projectArgsRange(1, 1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 1, 1)
@@ -526,15 +745,57 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			pk, err := scanSite(dir)
+			srv, err := planSiteServer(dir, server, entry, bundle)
 			if err != nil {
 				return err
 			}
+			var pk *sitePack
+			if srv != nil && srv.layout != nil {
+				pk, err = scanSiteSources(dir, srv.layout.Static)
+			} else {
+				pk, err = scanSite(dir)
+			}
+			if err != nil {
+				return err
+			}
+			pk.AllowEmpty = srv != nil
 			for _, s := range pk.Skipped {
 				fmt.Fprintf(os.Stderr, "Warning: skipped %s (not a regular file; symbolic links are not deployed)\n", printer.CleanLine(s))
 			}
 			if err := pk.check(0, 0); err != nil {
 				return err
+			}
+
+			// The server bundle is packed and checked before any request.
+			var bundleFile *os.File
+			var bundleInfo *sitebundle.Info
+			if srv != nil {
+				if srv.layout != nil {
+					for _, n := range srv.layout.Notes {
+						fmt.Fprintf(os.Stderr, "Note: %s\n", n)
+					}
+					tmp, err := os.CreateTemp("", "arianet-server-*.tar.gz")
+					if err != nil {
+						return err
+					}
+					defer func() { _ = os.Remove(tmp.Name()) }()
+					defer func() { _ = tmp.Close() }()
+					if bundleInfo, err = sitebundle.WriteBundle(tmp, srv.layout); err != nil {
+						return err
+					}
+					for _, s := range bundleInfo.Skipped {
+						fmt.Fprintf(os.Stderr, "Warning: skipped %s in the server bundle (not a file, directory or link)\n", printer.CleanLine(s))
+					}
+					bundleFile = tmp
+				} else {
+					if bundleInfo, err = sitebundle.CheckFile(srv.file, srv.entry); err != nil {
+						return err
+					}
+					if bundleFile, err = os.Open(srv.file); err != nil {
+						return err
+					}
+					defer func() { _ = bundleFile.Close() }()
+				}
 			}
 
 			cc := p.client()
@@ -549,6 +810,14 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 			if list.Enabled != nil && !*list.Enabled {
 				return fmt.Errorf("sites are not available in this region yet")
 			}
+			if srv != nil && list.Servers != nil {
+				if !list.Servers.Enabled {
+					return fmt.Errorf("site servers (server-side rendering) are not available in this region: deploy a static build instead")
+				}
+				if list.Servers.MaxServerSites == 0 {
+					return fmt.Errorf("the project's plan does not include site servers (server-side rendering): deploy a static build, or move the project to a plan with site servers")
+				}
+			}
 			var target *siteInfo
 			for i := range list.Data {
 				if list.Data[i].Name == name {
@@ -558,34 +827,59 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 			if err := pk.check(list.Limits.DeploymentBytes, list.Limits.DeploymentFiles); err != nil {
 				return err
 			}
+			if bundleInfo != nil && list.Limits.DeploymentBytes > 0 && bundleInfo.Bytes > list.Limits.DeploymentBytes {
+				return fmt.Errorf("the server bundle is %s packed; the plan allows %s a deployment", siteBytes(bundleInfo.Bytes), siteBytes(list.Limits.DeploymentBytes))
+			}
 			if target == nil {
 				if !create {
 					return fmt.Errorf("project #%s has no site %q: add --create, or run arianet baas sites create --name %s", id, name, name)
 				}
+				body := map[string]any{"name": name}
+				if srv != nil {
+					body["runtime"] = "node"
+				}
 				var created struct {
 					Data siteInfo `json:"data"`
 				}
-				if err := cc.Post(sitesPath(id), map[string]any{"name": name}, &created); err != nil {
+				if err := cc.Post(sitesPath(id), body, &created); err != nil {
 					handleAPIError(err)
 					return nil
 				}
 				target = &created.Data
+				if srv != nil {
+					target.Runtime = "node"
+				}
 				fmt.Fprintf(os.Stderr, "Created site %s\n", printer.CleanLine(name))
+			}
+			runtime := target.Runtime
+			if runtime == "" {
+				runtime = "static"
+			}
+			if srv != nil && runtime != "node" {
+				return fmt.Errorf("site %s serves static files (runtime %s), but this deploy carries a server (%s).\n"+
+					"Make it a server site first: arianet baas sites update %s %s --runtime node\n"+
+					"or deploy its static output with --server none", name, runtime, srv.describe(), id, name)
+			}
+			if srv == nil && runtime == "node" {
+				return fmt.Errorf("site %s runs a server (runtime node), but %s holds no server build.\n"+
+					"Build the app and pass its directory (Next.js: output: \"standalone\"), name the server with --server <preset> or --entry <file>,\n"+
+					"or switch the site to static files: arianet baas sites update %s %s --runtime static", name, dir, id, name)
 			}
 
 			var opened struct {
 				Data struct {
 					Deployment deploymentInfo `json:"deployment"`
 					Upload     struct {
-						URL      string            `json:"url"`
-						Method   string            `json:"method"`
-						Headers  map[string]string `json:"headers"`
-						MaxBytes int64             `json:"max_bytes"`
-						MaxFiles int64             `json:"max_files"`
+						siteUpload
+						Server *siteUpload `json:"server"`
 					} `json:"upload"`
 				} `json:"data"`
 			}
-			if err := cc.Post(sitePath(id, name)+"/deployments", map[string]any{"source": "cli"}, &opened); err != nil {
+			openBody := map[string]any{"source": "cli"}
+			if srv != nil {
+				openBody["server"] = true
+			}
+			if err := cc.Post(sitePath(id, name)+"/deployments", openBody, &opened); err != nil {
 				handleAPIError(err)
 				return nil
 			}
@@ -594,6 +888,30 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 			if err := pk.check(up.MaxBytes, up.MaxFiles); err != nil {
 				deleteQuietly(cc, depPath)
 				return err
+			}
+
+			if srv != nil {
+				if up.Server == nil || up.Server.URL == "" {
+					deleteQuietly(cc, depPath)
+					return fmt.Errorf("the API answered no server upload URL: site servers are not available for this deployment")
+				}
+				if up.Server.MaxBytes > 0 && bundleInfo.Bytes > up.Server.MaxBytes {
+					deleteQuietly(cc, depPath)
+					return fmt.Errorf("the server bundle is %s packed; the plan allows %s", siteBytes(bundleInfo.Bytes), siteBytes(up.Server.MaxBytes))
+				}
+				serverURL, err := serverUploadURL(up.Server.URL, srv.entry, bundleInfo.SHA256)
+				if err != nil {
+					deleteQuietly(cc, depPath)
+					return err
+				}
+				fmt.Fprintf(os.Stderr, "Uploading the server bundle (%s, %s packed, %d entries) to deployment #%d\n",
+					printer.CleanLine(srv.describe()), siteBytes(bundleInfo.Bytes), bundleInfo.Entries, dep.ID)
+				var stored json.RawMessage
+				if err := up.Server.send(cc, serverURL, bundleFile, bundleInfo.Bytes, &stored); err != nil {
+					deleteQuietly(cc, depPath)
+					handleAPIError(err)
+					return nil
+				}
 			}
 
 			tmp, err := os.CreateTemp("", "arianet-site-*.tar.gz")
@@ -608,9 +926,6 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 				return err
 			}
 			size, err := tmp.Seek(0, io.SeekCurrent)
-			if err == nil {
-				_, err = tmp.Seek(0, io.SeekStart)
-			}
 			if err != nil {
 				deleteQuietly(cc, depPath)
 				return err
@@ -622,25 +937,8 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 
 			fmt.Fprintf(os.Stderr, "Deploying %d files (%s, %s packed) to %s as deployment #%d\n",
 				len(pk.Files), siteBytes(pk.Bytes), siteBytes(size), printer.CleanLine(name), dep.ID)
-			var body io.Reader = tmp
-			tty := update.IsTerminal(os.Stderr)
-			if tty {
-				body = &progressReader{r: tmp, total: size}
-			}
-			method := up.Method
-			if method == "" {
-				method = http.MethodPut
-			}
-			headers := up.Headers
-			if headers == nil {
-				headers = map[string]string{"Content-Type": "application/gzip"}
-			}
 			var uploaded json.RawMessage
-			err = cc.UploadTo(method, up.URL, headers, body, size, &uploaded)
-			if tty {
-				fmt.Fprintln(os.Stderr)
-			}
-			if err != nil {
+			if err := up.siteUpload.send(cc, up.URL, tmp, size, &uploaded); err != nil {
 				deleteQuietly(cc, depPath)
 				handleAPIError(err)
 				return nil
@@ -655,12 +953,16 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 				printRawJSON(raw)
 				return nil
 			}
+			kind := ""
+			if srv != nil {
+				kind = " (server: " + srv.describe() + ")"
+			}
 			if noPromote {
-				printer.Success(fmt.Sprintf("Deployment #%d of %s is ready (not live).", dep.ID, name))
+				printer.Success(fmt.Sprintf("Deployment #%d of %s is ready (not live)%s.", dep.ID, name, kind))
 				printer.Info(fmt.Sprintf("Make it live: arianet baas sites rollback %s --site %s %d", id, name, dep.ID))
 				return nil
 			}
-			printer.Success(fmt.Sprintf("Deployment #%d of %s is live.", dep.ID, name))
+			printer.Success(fmt.Sprintf("Deployment #%d of %s is live%s.", dep.ID, name, kind))
 			if target.URL != "" {
 				fmt.Println(printer.CleanLine(target.URL))
 			}
@@ -669,7 +971,10 @@ func (p *product) baasSiteDeployCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&site, "site", "", "the site to deploy to (required)")
 	cmd.Flags().BoolVar(&noPromote, "no-promote", false, "make the deployment ready without making it live")
-	cmd.Flags().BoolVar(&create, "create", false, "create the site first when the project has none of that name")
+	cmd.Flags().BoolVar(&create, "create", false, "create the site first when the project has none of that name (runtime node when the deploy carries a server)")
+	cmd.Flags().StringVar(&server, "server", "", "the server bundle: auto (detect the build), none (static files only), next-server, nuxt-server, sveltekit-node, astro-node or node (default: auto when <dir> holds a server build)")
+	cmd.Flags().StringVar(&entry, "entry", "", "the server's start file, relative to the bundle (required with --server node and --server-bundle)")
+	cmd.Flags().StringVar(&bundle, "server-bundle", "", "deploy this prebuilt server.tar.gz (with --entry); <dir> holds the static files")
 	return cmd
 }
 
@@ -775,7 +1080,7 @@ func (p *product) baasSiteDeploymentsCmd() *cobra.Command {
 					return nil
 				}
 				if method == http.MethodGet {
-					printAnswer(raw, baasDeploymentCols)
+					printAnswer(raw, baasDeploymentDetailCols)
 					return nil
 				}
 				p.reportChange(cc, raw, fmt.Sprintf(done, dep, name), waitFlags{})

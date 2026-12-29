@@ -150,6 +150,11 @@ func TestBaaSGitRequests(t *testing.T) {
 		{[]string{"git", "update", "12", "--build-command", "npm run build:prod"}, []string{
 			"GET /projects/12/git",
 			"PUT /projects/12/git map[site:map[build_command:npm run build:prod env:map[A:1] install_command: name:shop output_dir:dist package_manager:auto]]"}},
+		{[]string{"git", "update", "12", "--server-preset", "Next-Server"}, []string{
+			"GET /projects/12/git",
+			"PUT /projects/12/git map[site:map[build_command:npm run build env:map[A:1] install_command: name:shop output_dir:dist package_manager:auto server_preset:next-server]]"}},
+		{[]string{"git", "update", "12", "--site", "web", "--server-preset", "node", "--start-entry", "server.mjs"},
+			[]string{"PUT /projects/12/git map[site:map[name:web server_preset:node start_entry:server.mjs]]"}},
 		{[]string{"git", "update", "12", "--token-file", token, "--functions-dir", "fn"},
 			[]string{"PUT /projects/12/git map[functions_dir:fn token:github_pat_123]"}},
 		{[]string{"git", "disconnect", "12", "--yes"}, []string{"DELETE /projects/12/git"}},
@@ -226,6 +231,9 @@ func TestBaaSGitRefusals(t *testing.T) {
 		{[]string{"git", "connect", "12", "--provider", "github", "--repo", "a/b", "--token-file", token, "--site", "s", "--env", "NOVALUE"}, "expected NAME=VALUE"},
 		{[]string{"git", "connect", "12", "--provider", "github", "--repo", "a/b", "--token-file", token, "--root-dir", "../x"}, "a path inside the repository"},
 		{[]string{"git", "update", "12"}, "nothing to change"},
+		{[]string{"git", "update", "12", "--site", "web", "--server-preset", "rails"}, "--server-preset is static or one of"},
+		{[]string{"git", "update", "12", "--site", "web", "--server-preset", "node"}, "needs --start-entry"},
+		{[]string{"git", "update", "12", "--site", "web", "--server-preset", "node", "--start-entry", "/abs.js"}, "--start-entry"},
 		{[]string{"git", "logs", "12", "x"}, "invalid deployment ID"},
 		{[]string{"git", "cancel", "12", "x", "--yes"}, "invalid deployment ID"},
 	} {

@@ -75,7 +75,9 @@ func Classify(op OpInfo) (class string, destructive bool, why string) {
 		return ClassBillable, destructive, "its permission " + op.Permission + " spends money"
 	case billableWord.MatchString(splitCamel(op.OperationID) + " " + strings.Join(segs, " ")):
 		return ClassBillable, destructive, "its name says it spends money"
-	case billableWord.MatchString(op.Summary + " " + op.Description):
+	// A DELETE whose description says it stops being billed (deleteProject)
+	// is not a purchase either: it stays destructive.
+	case billableWord.MatchString(op.Summary+" "+op.Description) && method != "DELETE":
 		return ClassBillable, destructive, "its description mentions a charge"
 	case method != "DELETE" && last == "plan":
 		return ClassBillable, destructive, "changes a plan"

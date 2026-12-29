@@ -15,6 +15,7 @@ import (
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/printer"
+	"github.com/ariaservice/arianet-cli/internal/sitebundle"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
 )
@@ -100,6 +101,7 @@ type gitConnFlags struct {
 	provider, baseURL, repo, token, tokenFile         string
 	productionBranch, rootDir                         string
 	site, installCommand, buildCommand, outputDir, pm string
+	serverPreset, startEntry                          string
 	env                                               []string
 	noSite, previews                                  bool
 	functionsDir, migrationsDir, configPath           string
@@ -123,6 +125,8 @@ func (f *gitConnFlags) add(cmd *cobra.Command, connect bool) {
 	fl.StringVar(&f.buildCommand, "build-command", "", "the site's build command (empty: <package manager> run build when package.json has one)")
 	fl.StringVar(&f.outputDir, "output-dir", "", "the build's output directory (empty: the first of dist, build, out, public)")
 	fl.StringVar(&f.pm, "package-manager", "", "auto, npm, pnpm or yarn (auto: from the lock file)")
+	fl.StringVar(&f.serverPreset, "server-preset", "", "the site's server (server-side rendering; the site runs as runtime node): next-server, nuxt-server, sveltekit-node, astro-node or node; static for files only")
+	fl.StringVar(&f.startEntry, "start-entry", "", "the file node starts with --server-preset node, relative to --root-dir (e.g. server.mjs)")
 	fl.StringArrayVar(&f.env, "env", nil, "a build environment variable NAME=VALUE, not secret (repeatable; replaces the list)")
 	fl.BoolVar(&f.noSite, "no-site", false, "build no site: deploy the backend only")
 	fl.StringVar(&f.functionsDir, "functions-dir", "", "the functions directory (default arianet/functions)")
@@ -131,7 +135,7 @@ func (f *gitConnFlags) add(cmd *cobra.Command, connect bool) {
 	fl.BoolVar(&f.previews, "previews", true, "other branches and pull/merge requests get preview deployments")
 }
 
-var gitSiteFlags = []string{"install-command", "build-command", "output-dir", "package-manager", "env"}
+var gitSiteFlags = []string{"install-command", "build-command", "output-dir", "package-manager", "env", "server-preset", "start-entry"}
 
 // body is the PUT /git body of the flags given; current is the connection
 // (nil when connecting), for the site settings a change keeps.
@@ -181,7 +185,7 @@ func (f *gitConnFlags) body(cmd *cobra.Command, current map[string]any) (map[str
 	if siteChanged {
 		site := map[string]any{}
 		if cur, ok := current["site"].(map[string]any); ok {
-			for _, k := range []string{"name", "install_command", "build_command", "output_dir", "package_manager", "env"} {
+			for _, k := range []string{"name", "install_command", "build_command", "output_dir", "package_manager", "env", "server_preset", "start_entry"} {
 				if v, ok := cur[k]; ok && v != nil {
 					site[k] = v
 				}
@@ -217,6 +221,31 @@ func (f *gitConnFlags) body(cmd *cobra.Command, current map[string]any) (map[str
 				pm = "auto"
 			}
 			site["package_manager"] = pm
+		}
+		if changed("server-preset") {
+			preset := strings.ToLower(strings.TrimSpace(f.serverPreset))
+			if preset != "" && preset != "static" && !sitebundle.ValidPreset(preset) {
+				return nil, fmt.Errorf("--server-preset is static or one of %s, not %q", strings.Join(sitebundle.Presets, ", "), f.serverPreset)
+			}
+			if preset == "" {
+				preset = "static"
+			}
+			site["server_preset"] = preset
+			if preset != "node" && !changed("start-entry") {
+				delete(site, "start_entry")
+			}
+		}
+		if changed("start-entry") {
+			entry := strings.TrimSpace(f.startEntry)
+			if entry != "" {
+				if err := sitebundle.ValidEntry(entry); err != nil {
+					return nil, fmt.Errorf("--start-entry: %w", err)
+				}
+			}
+			site["start_entry"] = entry
+		}
+		if site["server_preset"] == "node" && (site["start_entry"] == nil || site["start_entry"] == "") {
+			return nil, fmt.Errorf("--server-preset node needs --start-entry: the file node starts (e.g. server.mjs)")
 		}
 		if changed("env") {
 			env := map[string]string{}
@@ -257,13 +286,16 @@ asked for it. --token <value> works too but stays in your shell's history.
 Without --site, a repository that is empty or has web content (index.html, package.json, public/,
 dist/) gets the project's only site, else one named after the repository; --no-site builds none
 (the backend only: migrations, config, functions). index.html without package.json is a static
-site: its output directory is the root (--output-dir .).
+site: its output directory is the root (--output-dir .). --server-preset builds the site's own
+Node.js server (server-side rendering: next-server for Next.js output: "standalone", nuxt-server,
+sveltekit-node, astro-node, or node with --start-entry) on plans that include site servers.
 Deploys act with your permissions on the project at the time you connect.
 Needs the baas:git:manage scope.`,
 		Example: `  arianet baas git connect --provider github --repo acme/shop --token-file ~/.secrets/shop-token --site shop
   pass show shop/gitlab | arianet baas git connect 12 --provider gitlab --repo acme/web/shop --token-file - \
       --production-branch main --site shop --build-command "pnpm build" --output-dir dist
-  arianet baas git connect --provider github --repo acme/api --token-file token.txt --previews=false`,
+  arianet baas git connect --provider github --repo acme/api --token-file token.txt --previews=false
+  arianet baas git connect --provider gitlab --repo acme/web --token-file token.txt --site web --server-preset next-server`,
 		Args: projectArgsRange(0, 0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 0, 0)
@@ -301,7 +333,9 @@ Needs the baas:git:manage scope.`,
 		Example: `  arianet baas git update --production-branch release
   arianet baas git update 12 --build-command "npm run build:prod" --env API_BASE=https://api.example.com
   arianet baas git update --token-file new-token.txt
-  arianet baas git update --previews=false`,
+  arianet baas git update --previews=false
+  arianet baas git update --server-preset nuxt-server        # build and run the site's own server (runtime node)
+  arianet baas git update --server-preset node --start-entry server.mjs`,
 		Args: projectArgsRange(0, 0),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			args, err := withProject(args, 0, 0)
@@ -374,7 +408,7 @@ func renderGitConnection(p *printer.Printer, data map[string]any) {
 	printFields(p, data, cols("Provider", "provider", "Repository", "repo", "API", "base_url", "Production branch", "production_branch",
 		"Root directory", "root_dir", "Site", "site.name", "Site URL", "site.url", "Install command", "site.install_command",
 		"Build command", "site.build_command", "Output directory", "site.output_dir", "Package manager", "site.package_manager",
-		"Build env", "site.env", "Functions", "functions_dir", "Migrations", "migrations_dir", "Config", "config_path",
+		"Server preset", "site.server_preset", "Start entry", "site.start_entry", "Build env", "site.env", "Functions", "functions_dir", "Migrations", "migrations_dir", "Config", "config_path",
 		"Previews", "previews", "Status", "status", "Last error", "last_error", "Token", "token_hint",
 		"Webhook", "webhook.url", "Webhook registered", "webhook.registered", "Deploys may", "permissions", "Connected", "created_at",
 		"Updated", "updated_at"))

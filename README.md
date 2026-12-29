@@ -493,7 +493,7 @@ providers, hooks, secrets and templates, `db settings`/`ssl`/`network`, backups 
 `baas:sql:execute` (`sql`, `db push`, `db pull --mark-applied`, `tables`, the `db` objects,
 `db import`, `cron`, `queues`, `webhooks`, `snippets`), `baas:storage:manage` (storage writes,
 storage policies, S3 keys), `baas:auth-users:manage` (auth users changes, sessions, factors),
-`baas:sites:manage` (sites create, update, delete, deploy, rollback, deployments delete;
+`baas:sites:manage` (sites create, update, delete, deploy, rollback, deployments delete, env set/unset/clear;
 `sites domains add` needs `baas:projects:manage`), `baas:functions:manage` (functions deploy, delete, download, source, invoke, config and secrets
 changes), `baas:git:manage` (git connect, update, disconnect, deploy, redeploy, cancel, promote, previews rm).
 
@@ -628,9 +628,17 @@ arianet baas sites deployments [<id>] [--site shop] | deployments get|delete [<i
 arianet baas sites rollback [<id>] [<deployment-id>] --site shop   # default: the ready one before the live one
 arianet baas sites domains add [<id>] www.example.com --site shop
 
+# Site servers: a site with runtime node runs its own Node.js server (server-side rendering) on
+# plans that include them; deploy sends the server bundle (server.tar.gz) beside the static files
+arianet baas sites create <id> --name web --runtime node | update <id> <site> --runtime node|static
+arianet baas sites deploy [<id>] . --site web   # after the build: Next.js standalone, Nuxt .output, SvelteKit adapter-node, Astro @astrojs/node
+arianet baas sites deploy [<id>] . --site web --server node --entry server.mjs | --server-bundle server.tar.gz --entry index.mjs
+arianet baas sites env list|clear [<id>] --site web | env set [<id>] NAME=VALUE... [--from-file .env] --site web | env unset [<id>] NAME... --site web
+
 # Git deploys: a push to the production branch builds the site and applies arianet/ (migrations,
 # config.toml, functions); other branches and pull/merge requests get previews
 arianet baas git connect [<id>] --provider github|gitlab --repo acme/shop --token-file token.txt [--site shop] [--build-command ...]
+arianet baas git update --server-preset next-server|nuxt-server|sveltekit-node|astro-node|node [--start-entry server.mjs]   # site servers
 arianet baas git status | update [--production-branch release] [--token-file new.txt] | disconnect
 arianet baas git deploy [--branch feature/x] [--follow] | deployments [--kind preview] | deployment <dep> | logs <dep> [--follow]
 arianet baas git redeploy <dep> | cancel <dep> | promote <dep> | previews | previews rm <alias>

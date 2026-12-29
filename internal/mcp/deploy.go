@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/mcp/analyze"
+	"github.com/ariaservice/arianet-cli/internal/sitebundle"
 	"github.com/ariaservice/arianet-cli/pkg/mcp/catalog"
 )
 
@@ -108,15 +110,29 @@ func (s *Server) precheck(p *Plan, st *Step, m *Manifest) error {
 		return nil
 	}
 	out := filepath.Join(p.Root, filepath.FromSlash(strOr(st.Params["output"])))
-	if fi, err := os.Stat(filepath.Join(out, "index.html")); err == nil && !fi.IsDir() {
-		return nil
+	preset := strOr(st.Params["server_preset"])
+	var next string
+	if preset != "" {
+		// A site server: its build output must be there (Next.js standalone, ...).
+		_, err := sitebundle.For(preset, out, "")
+		if err == nil {
+			return nil
+		}
+		next = "build the app so its server build exists (" + err.Error() + "), then call deploy again"
+	} else {
+		if fi, err := os.Stat(filepath.Join(out, "index.html")); err == nil && !fi.IsDir() {
+			return nil
+		}
+		next = "build the frontend so " + out + "/index.html exists, then call deploy again"
 	}
 	if st.Result == nil {
 		st.Result = map[string]any{}
 	}
-	next := "build the frontend so " + out + "/index.html exists, then call deploy again"
 	if build := strOr(st.Params["build"]); build != "" {
 		next = fmt.Sprintf("run `%s` in %s (it reads the BaaS config just written), then call deploy again", build, filepath.Join(p.Root, filepath.FromSlash(st.Component)))
+		if preset == "next-server" {
+			next += ` (set output: "standalone" in next.config first)`
+		}
 	}
 	st.Result["next"] = next
 	return errWaiting
@@ -381,17 +397,29 @@ func (s *Server) stepSite(ctx context.Context, p *Plan, st *Step, m *Manifest) e
 	}
 	name := strOr(st.Params["name"])
 	if m.site(name) == nil {
-		v, err := s.call(ctx, "baas", m.BaaS.Region, "POST", "/projects/"+id+"/sites", map[string]any{"name": name, "spa_fallback": st.Params["spa_fallback"]}, "")
+		body := map[string]any{"name": name}
+		if strOr(st.Params["runtime"]) == "node" {
+			body["runtime"] = "node"
+		} else {
+			body["spa_fallback"] = st.Params["spa_fallback"]
+		}
+		v, err := s.call(ctx, "baas", m.BaaS.Region, "POST", "/projects/"+id+"/sites", body, "")
 		if err != nil && !strings.Contains(err.Error(), "HTTP 409") {
 			if strings.Contains(err.Error(), "HTTP 404") {
 				return fmt.Errorf("BaaS Sites is not available in this region yet (%w); deploy the frontend later", err)
 			}
-			return err
+			return siteServerErr(err)
 		}
 		site := ManifestSite{Name: name, Dir: st.Component, URL: str(get(v, "data.url"))}
+		if strOr(st.Params["runtime"]) == "node" {
+			site.Runtime = "node"
+		}
 		for _, c := range p.analysis.Components {
 			if c.Path == st.Component {
 				site.Output, site.Build = c.Output, c.Build
+				if site.Runtime == "node" {
+					site.Server = sitePresetFor(c)
+				}
 			}
 		}
 		for _, other := range p.Steps {
@@ -419,34 +447,102 @@ func (s *Server) stepSiteDeploy(ctx context.Context, p *Plan, st *Step, m *Manif
 		return err
 	}
 	out := filepath.Join(p.Root, filepath.FromSlash(strOr(st.Params["output"])))
-	archive, files, err := tarGz(out)
+
+	// A site server (runtime node, #5796): the server bundle laid out as the
+	// platform's builder does, checked here, uploaded before the files.
+	var layout *sitebundle.Layout
+	var bundle *os.File
+	var binfo *sitebundle.Info
+	statics := []sitebundle.Source{{Local: out}}
+	if preset := strOr(st.Params["server_preset"]); preset != "" {
+		if layout, err = sitebundle.For(preset, out, ""); err != nil {
+			return err
+		}
+		if bundle, err = os.CreateTemp("", "arianet-server-*.tar.gz"); err != nil {
+			return err
+		}
+		defer func() { _ = os.Remove(bundle.Name()) }()
+		defer func() { _ = bundle.Close() }()
+		if binfo, err = sitebundle.WriteBundle(bundle, layout); err != nil {
+			return err
+		}
+		statics = layout.Static
+	}
+	archive, files, err := tarGzSources(statics)
 	if err != nil {
 		return err
 	}
 	base := "/projects/" + id + "/sites/" + urlEscape(name) + "/deployments"
-	v, err := s.call(ctx, "baas", m.BaaS.Region, "POST", base, map[string]any{"source": "cli"}, "")
+	open := map[string]any{"source": "cli"}
+	if layout != nil {
+		open["server"] = true
+	}
+	v, err := s.call(ctx, "baas", m.BaaS.Region, "POST", base, open, "")
 	if err != nil {
-		return err
+		return siteServerErr(err)
 	}
 	depID, _ := num(get(v, "data.deployment.id"))
 	upURL := str(get(v, "data.upload.url"))
 	if upURL == "" || depID == 0 {
 		return errors.New("the API did not answer an upload URL")
 	}
+	dep := strconv.FormatInt(int64(depID), 10)
+	abandon := func(err error) error {
+		_, _ = s.call(ctx, "baas", m.BaaS.Region, "DELETE", base+"/"+dep, nil, "")
+		return err
+	}
 	if max, ok := num(get(v, "data.upload.max_bytes")); ok && max > 0 && float64(len(archive)) > max {
-		return fmt.Errorf("the site is %d bytes packed, over the plan's %d", len(archive), int64(max))
+		return abandon(fmt.Errorf("the site is %d bytes packed, over the plan's %d", len(archive), int64(max)))
 	}
 	if max, ok := num(get(v, "data.upload.max_files")); ok && max > 0 && float64(files) > max {
-		return fmt.Errorf("the site has %d files, over the plan's %d", files, int64(max))
+		return abandon(fmt.Errorf("the site has %d files, over the plan's %d", files, int64(max)))
 	}
-	method := firstNonEmptyStr(str(get(v, "data.upload.method")), http.MethodPut)
-	req, err := http.NewRequestWithContext(ctx, method, upURL, bytes.NewReader(archive))
+	if layout != nil {
+		srvURL := str(get(v, "data.upload.server.url"))
+		if srvURL == "" {
+			return abandon(errors.New("the API answered no server upload URL: site servers are not available for this deployment"))
+		}
+		if max, ok := num(get(v, "data.upload.server.max_bytes")); ok && max > 0 && float64(binfo.Bytes) > max {
+			return abandon(fmt.Errorf("the server bundle is %d bytes packed, over the plan's %d", binfo.Bytes, int64(max)))
+		}
+		u, err := url.Parse(srvURL)
+		if err != nil {
+			return abandon(fmt.Errorf("the API answered an invalid server upload URL"))
+		}
+		q := u.Query()
+		q.Set("entry", layout.Entry)
+		q.Set("sha256", binfo.SHA256)
+		u.RawQuery = q.Encode()
+		if _, err := bundle.Seek(0, io.SeekStart); err != nil {
+			return abandon(err)
+		}
+		if err := s.upload(ctx, u.String(), str(get(v, "data.upload.server.method")), get(v, "data.upload.server.headers"), bundle, binfo.Bytes); err != nil {
+			return abandon(fmt.Errorf("server bundle %w", err))
+		}
+	}
+	if err := s.upload(ctx, upURL, str(get(v, "data.upload.method")), get(v, "data.upload.headers"), bytes.NewReader(archive), int64(len(archive))); err != nil {
+		return abandon(err)
+	}
+	if _, err := s.call(ctx, "baas", m.BaaS.Region, "POST", base+"/"+dep+"/finalize", map[string]any{"promote": true}, ""); err != nil {
+		return err
+	}
+	site.Deployment = int64(depID)
+	st.Result["url"], st.Result["deployment"], st.Result["files"] = site.URL, int64(depID), files
+	if layout != nil {
+		st.Result["server"] = map[string]any{"preset": layout.Preset, "entry": layout.Entry, "bytes": binfo.Bytes, "sha256": binfo.SHA256}
+	}
+	return nil
+}
+
+// upload PUTs size bytes of body to a signed upload URL (no API token).
+func (s *Server) upload(ctx context.Context, target, method string, headers any, body io.Reader, size int64) error {
+	req, err := http.NewRequestWithContext(ctx, firstNonEmptyStr(method, http.MethodPut), target, body)
 	if err != nil {
 		return err
 	}
-	req.ContentLength = int64(len(archive))
+	req.ContentLength = size
 	req.Header.Set("Content-Type", "application/gzip")
-	if hdrs, ok := get(v, "data.upload.headers").(map[string]any); ok {
+	if hdrs, ok := headers.(map[string]any); ok {
 		for k, hv := range hdrs {
 			req.Header.Set(k, str(hv))
 		}
@@ -459,60 +555,80 @@ func (s *Server) stepSiteDeploy(ctx context.Context, p *Plan, st *Step, m *Manif
 	if err != nil {
 		return fmt.Errorf("upload: %w", err)
 	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	_ = resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("upload answered HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return fmt.Errorf("upload answered HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(answer)))
 	}
-	dep := strconv.FormatInt(int64(depID), 10)
-	if _, err := s.call(ctx, "baas", m.BaaS.Region, "POST", base+"/"+dep+"/finalize", map[string]any{"promote": true}, ""); err != nil {
-		return err
-	}
-	site.Deployment = int64(depID)
-	st.Result["url"], st.Result["deployment"], st.Result["files"] = site.URL, int64(depID), files
 	return nil
+}
+
+// siteServerErr explains a refusal for site servers (403
+// server_runtime_unavailable) and passes any other error on.
+func siteServerErr(err error) error {
+	if err != nil && strings.Contains(err.Error(), "server_runtime_unavailable") {
+		return fmt.Errorf("the BaaS plan does not include site servers (server-side rendering), or they are not offered in this region (%w): "+
+			"plan again without ssr baas (the app then runs on a Cloud or VPS server), or move the project to a plan with site servers", err)
+	}
+	return err
 }
 
 func urlEscape(s string) string { return strings.ReplaceAll(s, "/", "%2F") }
 
-// tarGz packs dir (regular files only, no symlinks) as a .tar.gz.
-func tarGz(dir string) ([]byte, int, error) {
+// tarGzSources packs the sources' regular files (no symlinks), each
+// directory at its path in the archive, as a .tar.gz. A missing optional
+// source is skipped.
+func tarGzSources(srcs []sitebundle.Source) ([]byte, int, error) {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
 	files := 0
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
+	seen := map[string]bool{}
+	for _, src := range srcs {
+		dir := src.Local
+		if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) && src.Optional {
+			continue
 		}
-		if d.IsDir() || !d.Type().IsRegular() {
+		err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !d.Type().IsRegular() {
+				return nil
+			}
+			rel, _ := filepath.Rel(dir, p)
+			rel = filepath.ToSlash(rel)
+			if strings.HasPrefix(path0(rel), ".") && rel != ".well-known" && !strings.HasPrefix(rel, ".well-known/") {
+				return nil // .env files and the like never go online
+			}
+			if src.Archive != "" {
+				rel = src.Archive + "/" + rel
+			}
+			if seen[rel] {
+				return fmt.Errorf("%s would be deployed twice", rel)
+			}
+			seen[rel] = true
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			f, err := os.Open(p)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			if err := tw.WriteHeader(&tar.Header{Name: rel, Mode: 0o644, Size: info.Size(), ModTime: info.ModTime(), Typeflag: tar.TypeReg}); err != nil {
+				return err
+			}
+			if _, err := io.Copy(tw, f); err != nil {
+				return err
+			}
+			files++
 			return nil
-		}
-		rel, _ := filepath.Rel(dir, p)
-		rel = filepath.ToSlash(rel)
-		if strings.HasPrefix(path0(rel), ".") && rel != ".well-known" && !strings.HasPrefix(rel, ".well-known/") {
-			return nil // .env files and the like never go online
-		}
-		info, err := d.Info()
+		})
 		if err != nil {
-			return err
+			return nil, 0, err
 		}
-		f, err := os.Open(p)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		if err := tw.WriteHeader(&tar.Header{Name: rel, Mode: 0o644, Size: info.Size(), ModTime: info.ModTime(), Typeflag: tar.TypeReg}); err != nil {
-			return err
-		}
-		if _, err := io.Copy(tw, f); err != nil {
-			return err
-		}
-		files++
-		return nil
-	})
-	if err != nil {
-		return nil, 0, err
 	}
 	if err := tw.Close(); err != nil {
 		return nil, 0, err

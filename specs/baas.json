@@ -4607,7 +4607,7 @@
             "type": "integer"
           },
           "max_server_sites": {
-            "description": "Sites with runtime node the project may have (0: none).",
+            "description": "Sites with runtime node the project may have (0: none); the plan's, or the account's own limits where staff set them.",
             "format": "int64",
             "type": "integer"
           },
@@ -4630,6 +4630,83 @@
           "max_replicas",
           "request_timeout_ms",
           "compute_seconds_month"
+        ],
+        "type": "object"
+      },
+      "SiteServerLog": {
+        "properties": {
+          "at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "code": {
+            "description": "The runtime's start failure: bundle_mismatch, bundle_unavailable, entry_missing, crash, ...",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cold_start": {
+            "description": "The request waited for the server to start (it had been scaled to zero).",
+            "type": "boolean"
+          },
+          "deployment_id": {
+            "description": "The deployment the server ran.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "duration_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "request: a request that reached the site's server; log: a line it wrote (stdout info, stderr error) or the runtime's own start failure (with code).",
+            "enum": [
+              "request",
+              "log"
+            ],
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "debug",
+              "info",
+              "warn",
+              "error"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The path, without its query.",
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "deployment_id"
         ],
         "type": "object"
       },
@@ -26111,6 +26188,121 @@
           "sites_unavailable"
         ],
         "x-permission": "baas:sites:manage"
+      }
+    },
+    "/projects/{id}/sites/{site}/logs": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "getSiteServerLogs",
+        "parameters": [
+          {
+            "description": "Project id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The site's name (its hostname label).",
+            "in": "path",
+            "name": "site",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "request",
+                "log"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "description": "RFC 3339 time, UTC.",
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/SiteServerLog"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A site server's requests and console lines of the last 7 days, newest first",
+        "x-permission": "baas:view"
       }
     },
     "/projects/{id}/sms/summary": {

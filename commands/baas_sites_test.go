@@ -35,6 +35,7 @@ type sitesFake struct {
 	site     string              // GET /sites/shop data
 	servers  string              // GET /sites servers (site servers, #5796)
 	byPath   map[string][]string // each upload's entries, by URL path
+	logs     []string            // GET /sites/{site}/logs answers, in turn (the last repeats)
 }
 
 func (f *sitesFake) record(t *testing.T, r *http.Request, prefix string) {
@@ -128,6 +129,17 @@ func newSitesFake(t *testing.T) *sitesFake {
 		case r.Method == http.MethodGet && path == "/projects/12/sites/web/deployments/46":
 			answer(200, `{"data":{"id":46,"status":"ready","live":true,"source":"cli","file_count":2,"bytes":20,
 				"server":{"entry":"server.js","sha256":"`+strings.Repeat("ab", 32)+`","bytes":2048}}}`)
+		case r.Method == http.MethodGet && strings.HasSuffix(path, "/logs"):
+			f.mu.Lock()
+			body := `{"data":[]}`
+			if len(f.logs) > 0 {
+				body = f.logs[0]
+				if len(f.logs) > 1 {
+					f.logs = f.logs[1:]
+				}
+			}
+			f.mu.Unlock()
+			answer(200, body)
 		case r.Method == http.MethodGet && strings.HasSuffix(path, "/env"):
 			answer(200, `{"data":[{"name":"API_KEY","digest":"`+strings.Repeat("cd", 32)+`","updated_at":"2026-12-29T10:00:00Z"}]}`)
 		case r.Method == http.MethodPut && strings.HasSuffix(path, "/env"):

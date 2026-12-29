@@ -525,6 +525,7 @@ func (p *product) baasSitesCmd() *cobra.Command {
 		p.baasSiteDeploymentsCmd(),
 		p.baasSiteRollbackCmd(),
 		p.baasSiteEnvCmd(),
+		p.baasSiteLogsCmd(),
 		subgroup("domains", "Serve a site at your own hostname", []string{"domain"}, p.baasSiteDomainAddCmd()),
 	)
 	cmd.Long = `A project's sites serve static files and single-page apps (a build output such as dist/,
@@ -547,7 +548,8 @@ files; its environment variables are kept sealed:
 
   arianet baas sites create --name web --runtime node
   next build && arianet baas sites deploy . --site web
-  arianet baas sites env set --site web --from-file .env.production`
+  arianet baas sites env set --site web --from-file .env.production
+  arianet baas sites logs --site web --follow`
 	return cmd
 }
 

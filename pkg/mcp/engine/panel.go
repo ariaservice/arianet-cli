@@ -42,7 +42,10 @@ type PanelRequest struct {
 	// Action is the exact technical action.
 	Title, Summary, Action string
 	// Amount is the price in Toman (nil: unknown, which a panel approval
-	// does not accept); PriceText is how it was read.
+	// does not accept); PriceText is how it was read. Toman here is the
+	// unit of the approval wire only (backend-panel OAuthServer stores the
+	// approval and compares the daily spend cap in Toman): everything a
+	// customer or an AI client reads is in rial.
 	Amount    *int64
 	PriceText string
 	// Billable is true for a purchase (the connection must be allowed to
@@ -55,7 +58,8 @@ type PanelApproval struct {
 	ID     string
 	Status string // pending, approved, denied, expired, consumed
 	URL    string
-	// Amount is the approved price in Toman.
+	// Amount is the approved price in Toman (the approval wire's unit, by
+	// backend contract; never shown as is).
 	Amount    *int64
 	ExpiresAt time.Time
 }
@@ -133,14 +137,27 @@ func (e *Engine) TierOf(name string) Tier {
 	return TierConfirm
 }
 
-// PanelPrice reads an exact price in Toman from a price answer: the
-// monthly price of the IRR (rial) entry, or a plain Toman amount. ok is
-// false when no single price could be found.
+// PanelPrice is PanelPriceRial in whole Toman, rounded up: the amount the
+// approval wire carries (amount_toman; the backend's daily spend cap is
+// stored and compared in Toman). Never show it: customers and AI clients
+// read rial (PanelPriceRial).
 func PanelPrice(v any) (int64, bool) {
+	n, ok := PanelPriceRial(v)
+	if !ok {
+		return 0, false
+	}
+	return ceilDiv(n, 10), true
+}
+
+// PanelPriceRial reads an exact price in rial from a price answer: the
+// monthly price of the IRR (rial) entry, or a plain amount in rial (IRR)
+// or Toman (IRT, TOMAN: times 10). ok is false when no single price could
+// be found.
+func PanelPriceRial(v any) (int64, bool) {
 	switch t := v.(type) {
 	case map[string]any:
 		if d, ok := t["data"]; ok {
-			return PanelPrice(d)
+			return PanelPriceRial(d)
 		}
 		if prices, ok := t["prices"].([]any); ok {
 			for _, p := range prices {
@@ -148,7 +165,7 @@ func PanelPrice(v any) (int64, bool) {
 				code, _ := m["code"].(string)
 				if strings.EqualFold(code, "IRR") {
 					if n, ok := number(m["monthly"]); ok {
-						return ceilDiv(n, 10), true
+						return n, true
 					}
 				}
 			}
@@ -163,9 +180,9 @@ func PanelPrice(v any) (int64, bool) {
 			cur, _ := t["currency"].(string)
 			switch strings.ToUpper(cur) {
 			case "IRR", "":
-				return ceilDiv(n, 10), true
-			case "IRT", "TOMAN":
 				return n, true
+			case "IRT", "TOMAN":
+				return n * 10, true
 			}
 			return 0, false
 		}
@@ -252,14 +269,24 @@ func BillingView(v any, mode string) any {
 	return out
 }
 
-// FirstCharge reads what ordering an hourly server plan takes from the
-// wallet at once, in Toman: the IRR hourly price times the plan's
-// minimum_usage_hours (the core's Plan::calculateRequiredBalance). This is
-// the amount an AI connection's daily spend cap is compared with
-// (arianet-infra-tasks#1663); ok is false for a monthly plan, or when the
-// answer does not carry the hours or an hourly rial price, and the caller
-// keeps the monthly price.
+// FirstCharge is FirstChargeRial in whole Toman, rounded up: the amount
+// the approval wire carries and an AI connection's daily spend cap is
+// compared with (arianet-infra-tasks#1663; the backend counts the cap in
+// Toman). Never show it: customers and AI clients read rial.
 func FirstCharge(v any) (charge int64, hours int64, ok bool) {
+	rial, hours, ok := FirstChargeRial(v)
+	if !ok {
+		return 0, 0, false
+	}
+	return ceilDiv(rial, 10), hours, true
+}
+
+// FirstChargeRial reads what ordering an hourly server plan takes from the
+// wallet at once, in rial: the IRR hourly price times the plan's
+// minimum_usage_hours (the core's Plan::calculateRequiredBalance). ok is
+// false for a monthly plan, or when the answer does not carry the hours or
+// an hourly rial price, and the caller keeps the monthly price.
+func FirstChargeRial(v any) (charge int64, hours int64, ok bool) {
 	m, _ := v.(map[string]any)
 	if d, isMap := m["data"].(map[string]any); isMap {
 		m = d
@@ -284,7 +311,7 @@ func FirstCharge(v any) (charge int64, hours int64, ok bool) {
 		if !ok || hourly <= 0 {
 			return 0, 0, false
 		}
-		return ceilDiv(int64(math.Ceil(hourly*float64(hours))), 10), hours, true
+		return int64(math.Ceil(hourly * float64(hours))), hours, true
 	}
 	return 0, 0, false
 }
@@ -335,17 +362,31 @@ func number(v any) (int64, bool) {
 	return 0, false
 }
 
-// FormatToman is n with thousands separators and the unit.
-func FormatToman(n int64) string {
+// FormatRial is a rial amount with thousands separators and the unit, for
+// English text an AI client reads.
+func FormatRial(n int64) string { return groupDigits(n) + " rial" }
+
+// RialFa is a rial amount with thousands separators and the Persian unit,
+// for text the customer reads in the panel.
+func RialFa(n int64) string { return groupDigits(n) + " ریال" }
+
+func groupDigits(n int64) string {
+	neg := n < 0
+	if neg {
+		n = -n
+	}
 	s := strconv.FormatInt(n, 10)
 	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
 	for i, c := range s {
 		if i > 0 && (len(s)-i)%3 == 0 {
 			b.WriteByte(',')
 		}
 		b.WriteRune(c)
 	}
-	return b.String() + " Toman"
+	return b.String()
 }
 
 // approvePanel is Approve for TierPanel: the first call files an
@@ -410,7 +451,7 @@ func (e *Engine) approvePanel(ctx context.Context, c Confirmation, args map[stri
 		"approval_id":       ap.ID,
 		"approval_url":      ap.URL,
 		"tool":              c.Tool,
-		"amount_toman":      *c.Amount,
+		"amount_rial":       c.amountRial(),
 		"expires_at":        ap.ExpiresAt.UTC().Format(time.RFC3339),
 	}
 	return false, "", res

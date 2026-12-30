@@ -118,9 +118,24 @@ type Confirmation struct {
 	// tool; a task tool may raise it).
 	Tier Tier
 	// Title and Summary describe it in plain words for a panel approval
-	// (Persian for the Arianet panel); Amount is its exact price in Toman.
+	// (Persian for the Arianet panel). Amount is its exact price in Toman,
+	// the unit of the approval wire only (backend-panel's approvals and
+	// daily spend cap are in Toman); AmountRial is the same price in rial
+	// as shown to the customer and the AI client (nil: Amount × 10).
 	Title, Summary string
 	Amount         *int64
+	AmountRial     *int64
+}
+
+// amountRial is the price shown to people and AI clients, in rial.
+func (c Confirmation) amountRial() int64 {
+	if c.AmountRial != nil {
+		return *c.AmountRial
+	}
+	if c.Amount != nil {
+		return *c.Amount * 10
+	}
+	return 0
 }
 
 // Text is the confirmation as shown to the user.

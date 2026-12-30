@@ -26,7 +26,7 @@ const usageAnswer = `{"success":true,"data":{
    "charges":[{"charge_type":"term_renewal","label":"renewal","class":"one_off","quantity":1,"unit":"times","unit_cost":950000,"total":950000}]}
  ],"groups_total":3,"truncated":false}}`
 
-func TestBillingSummaryShowsTomanRunwayTopServicesAndHints(t *testing.T) {
+func TestBillingSummaryShowsRialRunwayTopServicesAndHints(t *testing.T) {
 	e, api, _ := setup(t)
 	api.on("GET /api/v1/billing/usage", 200, usageAnswer)
 	api.on("GET /api/v1/servers", 200, `{"success":true,"data":[{"id":501,"instance_status":"running"},{"id":502,"instance_status":"stopped"}]}`)
@@ -37,15 +37,18 @@ func TestBillingSummaryShowsTomanRunwayTopServicesAndHints(t *testing.T) {
 		t.Fatalf("error: %s", text(r))
 	}
 	out := structured(t, r)
-	if out["balance_toman"] != float64(120000) {
-		t.Fatalf("balance in Toman: %v", out["balance_toman"])
+	if out["balance_rial"] != float64(1200000) {
+		t.Fatalf("balance in rial: %v", out["balance_rial"])
+	}
+	if strings.Contains(text(r), "toman") || strings.Contains(text(r), "Toman") {
+		t.Fatalf("an answer an AI client reads must be in rial only: %s", text(r))
 	}
 	spend := out["spend"].(map[string]any)
-	if spend["net_toman"] != float64(843000) || spend["traffic_toman"] != float64(30000) {
+	if spend["net_rial"] != float64(8430000) || spend["traffic_rial"] != float64(300000) {
 		t.Fatalf("spend: %v", spend)
 	}
 	burn := out["burn_rate"].(map[string]any)
-	if burn["daily_burn_toman"] != float64(24000) || burn["days_left"] != float64(5) || burn["runs_out_around_jalali"] == nil {
+	if burn["daily_burn_rial"] != float64(240000) || burn["days_left"] != float64(5) || burn["runs_out_around_jalali"] == nil {
 		t.Fatalf("burn: %v", burn)
 	}
 	top := out["top_services"].([]any)
@@ -53,7 +56,7 @@ func TestBillingSummaryShowsTomanRunwayTopServicesAndHints(t *testing.T) {
 		t.Fatalf("top services: %v", top)
 	}
 	hints := strings.Join(toStrings(out["savings_hints"]), "\n")
-	if !strings.Contains(hints, "old-db (service 502) is powered off but still billed") || !strings.Contains(hints, "web-1 paid 30,000 Toman for traffic overage") {
+	if !strings.Contains(hints, "old-db (service 502) is powered off but still billed") || !strings.Contains(hints, "web-1 paid 300,000 rial for traffic overage") {
 		t.Fatalf("hints: %s", hints)
 	}
 	if strings.Contains(hints, "cache") {
@@ -83,10 +86,10 @@ func TestExplainChargesExplainsEveryChargeWithItsArithmetic(t *testing.T) {
 	}
 	charges := services[0].(map[string]any)["charges"].([]any)
 	first := charges[0].(map[string]any)["explanation"].(string)
-	if first != "720 hours × 694 Toman per hour = 500,000 Toman" {
+	if first != "720 hours × 6,944 rial per hour = 5,000,000 rial" {
 		t.Fatalf("hourly explanation: %q", first)
 	}
-	if got := charges[1].(map[string]any)["explanation"].(string); got != "100 GB of traffic above the plan's allowance × 300 Toman per GB = 30,000 Toman" {
+	if got := charges[1].(map[string]any)["explanation"].(string); got != "100 GB of traffic above the plan's allowance × 3,000 rial per GB = 300,000 rial" {
 		t.Fatalf("traffic explanation: %q", got)
 	}
 
@@ -113,11 +116,11 @@ func TestExplainInvoiceLatestMapsLinesToServices(t *testing.T) {
 		t.Fatalf("error: %s", text(r))
 	}
 	out := structured(t, r)
-	if out["invoice"] != "INV-18-7-1790195404" || out["total_toman"] != float64(33000) {
+	if out["invoice"] != "INV-18-7-1790195404" || out["total_rial"] != float64(330000) {
 		t.Fatalf("invoice: %v", out)
 	}
 	line := out["groups"].([]any)[0].(map[string]any)["lines"].([]any)[1].(map[string]any)
-	if line["for"] != "web-1" || line["explanation"] != "1 times × 3,000 Toman = 3,000 Toman" {
+	if line["for"] != "web-1" || line["explanation"] != "1 times × 30,000 rial = 30,000 rial" {
 		t.Fatalf("line: %v", line)
 	}
 }
@@ -138,7 +141,7 @@ func TestListTransactionsSignsWithdrawalsAndExplainsInvoicePayments(t *testing.T
 		t.Fatalf("query: %s", q)
 	}
 	items := structured(t, r)["transactions"].([]any)
-	if items[0].(map[string]any)["amount_toman"] != float64(-400000) || items[0].(map[string]any)["moves_money"] != false {
+	if items[0].(map[string]any)["amount_rial"] != float64(-4000000) || items[0].(map[string]any)["moves_money"] != false {
 		t.Fatalf("withdrawal: %v", items[0])
 	}
 	if items[1].(map[string]any)["date_jalali"] != "۱۴۰۵/۰۹/۰۶" {

@@ -282,6 +282,26 @@
               "null"
             ]
           },
+          "nightly": {
+            "description": "True: the host takes an automatic backup of every disk each night (kept per nightly_retention); the slots are then for manual backups only.",
+            "type": "boolean"
+          },
+          "nightly_retention": {
+            "properties": {
+              "daily": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "weekly": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "price": {
             "properties": {
               "amount": {
@@ -402,6 +422,10 @@
             "description": "start, stop (graceful) and restart.",
             "type": "boolean"
           },
+          "protection": {
+            "description": "The service lock can be turned on: PUT /servers/{id}/protection.",
+            "type": "boolean"
+          },
           "reinstall": {
             "description": "POST /servers/{id}/reinstall.",
             "type": "boolean"
@@ -412,6 +436,14 @@
           },
           "resize": {
             "description": "POST /servers/{id}/resize.",
+            "type": "boolean"
+          },
+          "reverse_dns": {
+            "description": "The PTR of the server's addresses can be set: GET/PUT/DELETE /servers/{id}/reverse-dns.",
+            "type": "boolean"
+          },
+          "routeros_password": {
+            "description": "A RouterOS (MikroTik) install here takes a password like Linux: given in the order or reinstall, or generated and answered once; log in as admin with it. Off: RouterOS boots with admin and no password and none is sent. On a datacenter: any of its hosts does.",
             "type": "boolean"
           },
           "traffic": {
@@ -426,7 +458,10 @@
           "traffic",
           "reinstall",
           "resize",
-          "reset_password"
+          "reset_password",
+          "routeros_password",
+          "reverse_dns",
+          "protection"
         ],
         "type": "object"
       },
@@ -561,11 +596,14 @@
               "backup_not_found",
               "backup_slots_full",
               "backups_disabled",
+              "confirm_mismatch",
               "conflict",
               "core_unavailable",
               "create_rejected",
               "datacenter_closed",
+              "ddos_event_not_found",
               "disk_cannot_shrink",
+              "dns_ptr_rejected",
               "feature_unavailable",
               "forbidden",
               "host_pin_mismatch",
@@ -581,6 +619,7 @@
               "insufficient_balance",
               "internal_error",
               "invalid_cursor",
+              "invalid_dns_ptr",
               "invalid_input",
               "invalid_kind",
               "invalid_snapshot_name",
@@ -592,11 +631,20 @@
               "plan_mismatch",
               "plan_unavailable",
               "prepaid_term",
+              "range_overlaps",
               "rate_limit_exceeded",
+              "rdns_address_unknown",
+              "rdns_range_unavailable",
+              "rdns_temporarily_unavailable",
+              "rdns_unavailable",
               "same_plan",
+              "server_adopted",
               "server_busy",
               "server_failed",
+              "server_has_backups",
+              "server_locked",
               "server_missing",
+              "server_not_active",
               "server_not_capped",
               "server_not_found",
               "server_not_running",
@@ -609,6 +657,8 @@
               "task_timeout",
               "unauthorized",
               "unavailable",
+              "under_maintenance",
+              "unknown_node",
               "unsupported_image",
               "vm_not_found"
             ],
@@ -643,7 +693,7 @@
             "type": "integer"
           },
           "kind": {
-            "description": "What the image is. linux and windows take a root password (generated when none is sent) and offer a password reset; routeros and other take none and set up their own access (use the console).",
+            "description": "What the image is. linux and windows take a root password (generated when none is sent) and offer a password reset; routeros takes one (admin) only where the capabilities say routeros_password, and offers no reset; other takes none and sets up its own access (use the console).",
             "enum": [
               "linux",
               "routeros",
@@ -747,6 +797,17 @@
               "string",
               "null"
             ]
+          },
+          "traffic_overage_price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Price"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What one GB past the quota costs in the region (SKU vps.traffic.\u003cregion\u003e), for the plan's details. Null: unmetered, or no price listed."
           }
         },
         "required": [
@@ -787,6 +848,46 @@
         "required": [
           "amount",
           "currency"
+        ],
+        "type": "object"
+      },
+      "ReverseDNS": {
+        "properties": {
+          "available": {
+            "description": "PTRs can be set for this server's addresses.",
+            "type": "boolean"
+          },
+          "records": {
+            "description": "The server's addresses whose range has reverse DNS, with their PTRs.",
+            "items": {
+              "$ref": "#/components/schemas/ReverseDNSRecord"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "available",
+          "records"
+        ],
+        "type": "object"
+      },
+      "ReverseDNSRecord": {
+        "properties": {
+          "ip": {
+            "description": "One of the server's public addresses.",
+            "type": "string"
+          },
+          "ptr": {
+            "description": "Its PTR (no trailing dot); null: none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ip",
+          "ptr"
         ],
         "type": "object"
       },
@@ -876,10 +977,22 @@
               "null"
             ]
           },
+          "delete_protection": {
+            "description": "The service lock (#5576): while true the server cannot be deleted, reinstalled, resized or restored (403 server_locked) until it is turned off.",
+            "type": "boolean"
+          },
           "disk_gb": {
             "format": "int64",
             "type": [
               "integer",
+              "null"
+            ]
+          },
+          "display_name": {
+            "description": "The customer's name for it; null = the hostname.",
+            "maxLength": 64,
+            "type": [
+              "string",
               "null"
             ]
           },
@@ -940,6 +1053,18 @@
           "ipv6": {
             "description": "Not assigned by hosts yet.",
             "type": "null"
+          },
+          "maintenance_since": {
+            "description": "Since when it was seen under maintenance; null when it is not.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "What the customer calls it (#3896): the display name, else the hostname.",
+            "type": "string"
           },
           "network_suspended_at": {
             "description": "RFC 3339 time, UTC.",
@@ -1185,6 +1310,10 @@
           },
           "traffic_overage_billing": {
             "description": "The traffic overage switch (#595): true bills every GB past the quota; false never does and cuts the network at the quota until the next period.",
+            "type": "boolean"
+          },
+          "under_maintenance": {
+            "description": "Staff have the server locked on its host for planned maintenance (a move to another node or storage, #4736): it comes back by itself, usually within minutes, and until then an operation on it ends in error under_maintenance. Read from the host's inventory and from refused actions.",
             "type": "boolean"
           }
         },
@@ -1990,7 +2119,7 @@
                     "type": "string"
                   },
                   "password": {
-                    "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind routeros or other, which takes no password.",
+                    "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind other, and for routeros where the capabilities say routeros_password false (it then takes no password).",
                     "maxLength": 128,
                     "minLength": 8,
                     "type": "string"
@@ -2188,6 +2317,7 @@
         ],
         "summary": "Delete the server and its disk. What it cost so far is settled by accounting",
         "x-codes": [
+          "server_locked (403)",
           "action_in_progress",
           "server_pending",
           "server_terminated"
@@ -2260,6 +2390,94 @@
         ],
         "summary": "One server, with what its hypervisor can do",
         "x-permission": "vps:view"
+      },
+      "patch": {
+        "description": "Requires the `vps:manage` permission.",
+        "operationId": "renameServer",
+        "parameters": [
+          {
+            "description": "Server id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "description": "The new name.",
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Server"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Rename the server: the name the panel shows, any language, up to 64 characters. \"\" or the hostname goes back to the hostname; the machine's hostname is never changed",
+        "x-permission": "vps:manage"
       }
     },
     "/servers/{id}/actions": {
@@ -2880,6 +3098,7 @@
         ],
         "summary": "Restore a backup or snapshot onto the server: its disks are replaced and it restarts; everything after the backup is lost",
         "x-codes": [
+          "server_locked (403)",
           "backup_not_found",
           "backup_busy",
           "action_in_progress"
@@ -2911,6 +3130,11 @@
                   "properties": {
                     "data": {
                       "properties": {
+                        "abroad_url": {
+                          "description": "The same console (same token) on a name a browser outside Iran reaches; only in a region that has one.",
+                          "format": "uri",
+                          "type": "string"
+                        },
                         "expires_in": {
                           "description": "Seconds.",
                           "format": "int64",
@@ -2976,6 +3200,98 @@
         "x-permission": "vps:console:access"
       }
     },
+    "/servers/{id}/protection": {
+      "put": {
+        "description": "Requires the `vps:manage` permission.",
+        "operationId": "setServerProtection",
+        "parameters": [
+          {
+            "description": "Server id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Server"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Turn the service lock on or off. While on, the server cannot be deleted, reinstalled, resized or restored; a suspended server can still be unlocked",
+        "x-codes": [
+          "server_pending",
+          "server_terminated"
+        ],
+        "x-permission": "vps:manage"
+      }
+    },
     "/servers/{id}/reinstall": {
       "post": {
         "description": "Requires the `vps:reinstall:manage` permission.",
@@ -3003,7 +3319,7 @@
                     "type": "string"
                   },
                   "password": {
-                    "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind routeros or other, which takes no password.",
+                    "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind other, and for routeros where the capabilities say routeros_password false (it then takes no password).",
                     "maxLength": 128,
                     "minLength": 8,
                     "type": "string"
@@ -3077,6 +3393,7 @@
         ],
         "summary": "Reinstall from an image: the disk is wiped. Without a password one is generated and returned once in this answer",
         "x-codes": [
+          "server_locked (403)",
           "image_unavailable",
           "feature_unavailable",
           "action_in_progress",
@@ -3109,7 +3426,7 @@
                 "additionalProperties": false,
                 "properties": {
                   "password": {
-                    "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind routeros or other, which takes no password.",
+                    "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Refused (unsupported_image) for an image of kind routeros or other.",
                     "maxLength": 128,
                     "minLength": 8,
                     "type": "string"
@@ -3178,7 +3495,7 @@
             "session": []
           }
         ],
-        "summary": "Set the root password. Without one it is generated and returned once in this answer. An image of kind routeros or other has none (422 unsupported_image: use the console)",
+        "summary": "Set the root password. Without one it is generated and returned once in this answer. An image of kind routeros or other has no reset (422 unsupported_image): a RouterOS password is set at order or reinstall only",
         "x-codes": [
           "unsupported_image",
           "feature_unavailable",
@@ -3279,6 +3596,7 @@
         ],
         "summary": "Move to another plan of the server's host. Disks only grow. The new plan is billed from the moment the host finished",
         "x-codes": [
+          "server_locked (403)",
           "insufficient_balance (402)",
           "same_plan",
           "plan_unavailable",
@@ -3289,6 +3607,268 @@
           "resize_failed"
         ],
         "x-permission": "vps:resize:manage"
+      }
+    },
+    "/servers/{id}/reverse-dns": {
+      "delete": {
+        "description": "Requires the `vps:rdns:manage` permission.",
+        "operationId": "clearServerReverseDNS",
+        "parameters": [
+          {
+            "description": "Server id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "One of the server's addresses (or {\"ip\"} in a JSON body).",
+            "in": "query",
+            "name": "ip",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReverseDNSRecord"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Remove the PTR of one of the server's own addresses",
+        "x-codes": [
+          "rdns_unavailable",
+          "rdns_address_unknown",
+          "rdns_temporarily_unavailable",
+          "server_pending",
+          "server_terminated",
+          "identity_hold"
+        ],
+        "x-permission": "vps:rdns:manage"
+      },
+      "get": {
+        "description": "Requires the `vps:rdns:view` permission.",
+        "operationId": "getServerReverseDNS",
+        "parameters": [
+          {
+            "description": "Server id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReverseDNS"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The reverse DNS (PTR) of the server's own public addresses, read live from the DNS. available false: the server's datacenter or IP range has no reverse DNS (records is then empty)",
+        "x-codes": [
+          "rdns_temporarily_unavailable",
+          "server_pending",
+          "server_terminated"
+        ],
+        "x-permission": "vps:rdns:view"
+      },
+      "put": {
+        "description": "Requires the `vps:rdns:manage` permission.",
+        "operationId": "setServerReverseDNS",
+        "parameters": [
+          {
+            "description": "Server id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ip": {
+                    "description": "One of the server's addresses; any other answers 404.",
+                    "type": "string"
+                  },
+                  "ptr": {
+                    "description": "Fully qualified hostname, e.g. mail.example.com.",
+                    "maxLength": 253,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "ip",
+                  "ptr"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReverseDNSRecord"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set the PTR of one of the server's own addresses. The name must be a fully qualified hostname that already resolves (A/AAAA) to the address",
+        "x-codes": [
+          "invalid_dns_ptr",
+          "dns_ptr_rejected (422, the DNS check's reason in error)",
+          "rdns_unavailable (422, the datacenter has no reverse DNS)",
+          "rdns_range_unavailable (422, the address's range has none yet)",
+          "rdns_address_unknown (409)",
+          "rdns_temporarily_unavailable (503)",
+          "server_pending",
+          "server_terminated",
+          "identity_hold"
+        ],
+        "x-permission": "vps:rdns:manage"
       }
     },
     "/servers/{id}/snapshots": {
@@ -3586,7 +4166,7 @@
   "servers": [
     {
       "description": "This region",
-      "url": "https://vps.iran-1.ariaservice.net/v1"
+      "url": "https://vps.iran-2.ariaservice.net/v1"
     }
   ]
 }

@@ -252,9 +252,9 @@ func TestCreateBaaSProjectNeedsPanelApprovalAndRunsItOnce(t *testing.T) {
 	if sc["approval_required"] != true || api.called("POST /baas/v1/projects") {
 		t.Fatalf("expected an approval and no order: %s", text(first))
 	}
-	// The wire amount stays in Toman (backend contract: the daily spend
-	// cap); what the customer and the AI client read is rial.
-	if len(panel.requests) != 1 || *panel.requests[0].Amount != 250000 || !strings.Contains(panel.requests[0].Summary, "shop") ||
+	// The approval's amount is rial, like what the customer and the AI
+	// client read (arianet-infra-tasks#5994).
+	if len(panel.requests) != 1 || *panel.requests[0].Amount != 2500000 || !strings.Contains(panel.requests[0].Summary, "shop") ||
 		!strings.Contains(panel.requests[0].Summary, "2,500,000 ریال") || strings.Contains(panel.requests[0].Summary, "تومان") ||
 		!strings.Contains(panel.requests[0].PriceText, "2,500,000 rial") {
 		t.Fatalf("panel request %+v", panel.requests)
@@ -337,7 +337,7 @@ func TestPaidPlanIsFiledAsAPurchase(t *testing.T) {
 	e, api, panel := setup(t)
 	api.on("GET /baas/v1/plans", 200, `{"data":[{"code":"pro","free":false,"price_monthly":2500000,"currency":"IRR"}]}`)
 	call(t, e, "create_baas_project", map[string]any{"name": "shop", "plan": "pro"})
-	if len(panel.requests) != 1 || !panel.requests[0].Billable || *panel.requests[0].Amount != 250000 {
+	if len(panel.requests) != 1 || !panel.requests[0].Billable || *panel.requests[0].Amount != 2500000 {
 		t.Fatalf("panel request %+v", panel.requests)
 	}
 }
@@ -499,7 +499,7 @@ func TestServerPowerConfirmsAndCreateServerPrices(t *testing.T) {
 
 	api.on("GET /api/v1/plans/3", 200, `{"data":{"id":3,"name":"S1","cpu":{"size":1,"unit":"vCPU"},"prices":[{"code":"USD","monthly":"5"},{"code":"IRR","monthly":"4,500,000"}]}}`)
 	res := call(t, e, "create_server", map[string]any{"plan_id": 3, "datacenter_id": 2, "os_id": 1, "hostname": "web-2"})
-	if structured(t, res)["approval_required"] != true || *panel.requests[0].Amount != 450000 {
+	if structured(t, res)["approval_required"] != true || *panel.requests[0].Amount != 4500000 {
 		t.Fatalf("create_server: %s", text(res))
 	}
 }
@@ -515,7 +515,7 @@ func TestCloudCreateServerIsPricedFromThePlanTimesCount(t *testing.T) {
 		t.Fatalf("no approval filed: %s", text(res))
 	}
 	r := panel.requests[0]
-	if r.Amount == nil || *r.Amount != 2*1522196 || !r.Billable {
+	if r.Amount == nil || *r.Amount != 2*15221960 || !r.Billable {
 		t.Fatalf("approval %+v", r)
 	}
 	if api.called("POST /cloud/v1/servers") {
@@ -669,8 +669,8 @@ func TestDeployStatusOfAFailedBuildHasTheLog(t *testing.T) {
 // An hourly server takes only its first hours at once, so that is the
 // amount the connection's daily spend cap counts, not the monthly price
 // (arianet-infra-tasks#1663: CX33 at 37.7M rial a month was refused under
-// a 10M rial cap although ordering it takes ~60,000 rial). want is the wire
-// amount, in Toman by backend contract; the summary shows rial.
+// a 10M rial cap although ordering it takes ~60,000 rial). want is the
+// approval's amount in rial, as the summary shows it.
 func TestCreateServerHourlyPlanCountsTheFirstChargeAgainstTheCap(t *testing.T) {
 	cases := []struct {
 		name, plan string
@@ -678,10 +678,10 @@ func TestCreateServerHourlyPlanCountsTheFirstChargeAgainstTheCap(t *testing.T) {
 		fa         string
 		firstFa    string
 	}{
-		{"1 hour", `{"data":{"id":568,"name":"CX33","cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, "۱ ساعت اول", "هنگام سفارش 60,313 ریال"},
-		{"48 hours", `{"data":{"id":9,"name":"L1","cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 289503, "۴۸ ساعت اول", "هنگام سفارش 2,895,024 ریال"},
-		{"old API without hours", `{"data":{"id":568,"name":"CX33","cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 3765103, "", ""},
-		{"monthly plan", `{"data":{"id":7,"name":"M1","cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"","monthly":"8,500,000"}]}}`, 850000, "", ""},
+		{"1 hour", `{"data":{"id":568,"name":"CX33","cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 60313, "۱ ساعت اول", "هنگام سفارش 60,313 ریال"},
+		{"48 hours", `{"data":{"id":9,"name":"L1","cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 2895024, "۴۸ ساعت اول", "هنگام سفارش 2,895,024 ریال"},
+		{"old API without hours", `{"data":{"id":568,"name":"CX33","cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 37651028, "", ""},
+		{"monthly plan", `{"data":{"id":7,"name":"M1","cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"","monthly":"8,500,000"}]}}`, 8500000, "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

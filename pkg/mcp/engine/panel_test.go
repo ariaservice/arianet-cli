@@ -39,31 +39,26 @@ func TestResourcesAndPromptsAreServed(t *testing.T) {
 	}
 }
 
-// PanelPriceRial is what people read; PanelPrice is the same price in
-// whole Toman (rounded up), the unit of the approval wire by backend
-// contract (the daily spend cap is stored in Toman).
+// PanelPriceRial is the approval's amount and what people read: rial, a
+// legacy Toman (IRT) price times ten (arianet-infra-tasks#5994).
 func TestPanelPriceReadsRialAndToman(t *testing.T) {
 	cases := []struct {
-		in         string
-		want, rial int64
-		ok         bool
+		in   string
+		rial int64
+		ok   bool
 	}{
-		{`{"data":{"prices":[{"code":"USD","monthly":"5"},{"code":"IRR","monthly":"4,500,001"}]}}`, 450001, 4500001, true},
-		{`{"code":"pro","price_monthly":2500000,"currency":"IRR"}`, 250000, 2500000, true},
-		{`{"code":"pro","price_monthly":250000,"currency":"IRT"}`, 250000, 2500000, true},
-		{`{"code":"pro","price_monthly":250000,"currency":"TOMAN"}`, 250000, 2500000, true},
-		{`{"code":"free","free":true}`, 0, 0, true},
-		{`{"id":18,"name":"S1","hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 1522196, 15221960, true},
-		{`{"id":18,"monthly_price":15.5,"currency":"USD"}`, 0, 0, false},
-		{`{"price_monthly":10,"currency":"USD"}`, 0, 0, false},
+		{`{"data":{"prices":[{"code":"USD","monthly":"5"},{"code":"IRR","monthly":"4,500,001"}]}}`, 4500001, true},
+		{`{"code":"pro","price_monthly":2500000,"currency":"IRR"}`, 2500000, true},
+		{`{"code":"pro","price_monthly":250000,"currency":"IRT"}`, 2500000, true},
+		{`{"code":"pro","price_monthly":250000,"currency":"TOMAN"}`, 2500000, true},
+		{`{"code":"free","free":true}`, 0, true},
+		{`{"id":18,"name":"S1","hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 15221960, true},
+		{`{"id":18,"monthly_price":15.5,"currency":"USD"}`, 0, false},
+		{`{"price_monthly":10,"currency":"USD"}`, 0, false},
 	}
 	for _, c := range cases {
 		var v any
 		_ = json.Unmarshal([]byte(c.in), &v)
-		got, ok := engine.PanelPrice(v)
-		if got != c.want || ok != c.ok {
-			t.Errorf("%s: got %d %v", c.in, got, ok)
-		}
 		rial, ok := engine.PanelPriceRial(v)
 		if rial != c.rial || ok != c.ok {
 			t.Errorf("%s: rial %d %v", c.in, rial, ok)
@@ -116,27 +111,23 @@ func TestSplitCallAPIKeepsReadsAndWritesApart(t *testing.T) {
 
 func TestFirstChargeIsHourlyPriceTimesMinimumHours(t *testing.T) {
 	cases := []struct {
-		in                string
-		charge, rial, hrs int64
-		ok                bool
+		in        string
+		rial, hrs int64
+		ok        bool
 	}{
-		{`{"data":{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"0.0136"},{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, 60313, 1, true},
-		{`{"cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 289503, 2895024, 48, true},
-		{`{"cycle":"Hourly","minimum_usage_hours":"2","prices":[{"code":"irr","hourly":100}]}`, 20, 200, 2, true},
-		{`{"cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, 0, false},
-		{`{"cycle":"hourly","minimum_usage_hours":0,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, 0, false},
-		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":""}]}`, 0, 0, 0, false},
-		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"1"}]}`, 0, 0, 0, false},
-		{`{"cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, 0, false},
-		{`{"id":18,"hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 0, 0, 0, false},
+		{`{"data":{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"0.0136"},{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 60313, 1, true},
+		{`{"cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 2895024, 48, true},
+		{`{"cycle":"Hourly","minimum_usage_hours":"2","prices":[{"code":"irr","hourly":100}]}`, 200, 2, true},
+		{`{"cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":0,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":""}]}`, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"1"}]}`, 0, 0, false},
+		{`{"cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
+		{`{"id":18,"hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 0, 0, false},
 	}
 	for _, c := range cases {
 		var v any
 		_ = json.Unmarshal([]byte(c.in), &v)
-		charge, hrs, ok := engine.FirstCharge(v)
-		if charge != c.charge || hrs != c.hrs || ok != c.ok {
-			t.Errorf("%s: got %d %d %v", c.in, charge, hrs, ok)
-		}
 		rial, rhrs, rok := engine.FirstChargeRial(v)
 		if rial != c.rial || rhrs != c.hrs || rok != c.ok {
 			t.Errorf("%s: rial %d %d %v", c.in, rial, rhrs, rok)
@@ -154,37 +145,37 @@ func TestBillingViewPricesAVpsPlanByBillingMode(t *testing.T) {
 	_ = json.Unmarshal([]byte(plan), &v)
 
 	monthly := engine.BillingView(v, "monthly")
-	if n, ok := engine.PanelPrice(monthly); !ok || n != 850000 {
+	if n, ok := engine.PanelPriceRial(monthly); !ok || n != 8500000 {
 		t.Fatalf("monthly price: %d %v", n, ok)
 	}
-	if _, _, ok := engine.FirstCharge(monthly); ok {
+	if _, _, ok := engine.FirstChargeRial(monthly); ok {
 		t.Fatal("a monthly order has no hourly first charge")
 	}
 
 	hourly := engine.BillingView(v, "hourly")
-	if n, ok := engine.PanelPrice(hourly); !ok || n != 850000 {
+	if n, ok := engine.PanelPriceRial(hourly); !ok || n != 8500000 {
 		t.Fatalf("hourly order, monthly price: %d %v", n, ok)
 	}
-	charge, hours, ok := engine.FirstCharge(hourly)
-	if !ok || hours != 48 || charge != 56640 {
+	charge, hours, ok := engine.FirstChargeRial(hourly)
+	if !ok || hours != 48 || charge != 566400 {
 		t.Fatalf("hourly first charge: %d %d %v", charge, hours, ok)
 	}
 
 	if got := engine.BillingView(v, "yearly"); got == nil {
 		t.Fatal("unknown mode must return the value")
-	} else if _, ok := engine.PanelPrice(got); ok {
+	} else if _, ok := engine.PanelPriceRial(got); ok {
 		t.Fatal("a mode the plan does not sell must stay unpriced")
 	}
 
 	var usd any
 	_ = json.Unmarshal([]byte(`{"billing":[{"mode":"monthly","price":{"amount":"5","currency":"USD"}}]}`), &usd)
-	if _, ok := engine.PanelPrice(engine.BillingView(usd, "monthly")); ok {
+	if _, ok := engine.PanelPriceRial(engine.BillingView(usd, "monthly")); ok {
 		t.Fatal("a price not in rials must stay unpriced")
 	}
 
 	var cloud any
 	_ = json.Unmarshal([]byte(`{"id":18,"monthly_price":15221960,"currency":"IRR"}`), &cloud)
-	if n, ok := engine.PanelPrice(engine.BillingView(cloud, "hourly")); !ok || n != 1522196 {
+	if n, ok := engine.PanelPriceRial(engine.BillingView(cloud, "hourly")); !ok || n != 15221960 {
 		t.Fatalf("a plan without billing is unchanged: %d %v", n, ok)
 	}
 }

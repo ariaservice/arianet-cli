@@ -1472,6 +1472,101 @@
         ],
         "type": "object"
       },
+      "PublicPlan": {
+        "description": "A plan as the public price list shows it; for display, what is charged is accounting's.",
+        "properties": {
+          "available": {
+            "description": "Some configuration can be delivered somewhere; an unavailable plan is shown, disabled.",
+            "type": "boolean"
+          },
+          "countries": {
+            "description": "Countries it is sold in, distinct, in datacenter order.",
+            "items": {
+              "$ref": "#/components/schemas/Country"
+            },
+            "type": "array"
+          },
+          "cpu": {
+            "$ref": "#/components/schemas/CPU"
+          },
+          "id": {
+            "description": "\u003ccatalog\u003e:\u003cplan_code\u003e.",
+            "type": "string"
+          },
+          "locations_fa": {
+            "description": "Countries it is sold in (Persian, distinct).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "memory": {
+            "description": "Persian label of the default memory.",
+            "type": "string"
+          },
+          "memory_gb": {
+            "description": "Default memory in GB.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "monthly": {
+            "description": "Starting monthly price (default configuration), decimal amount in currency.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "range": {
+            "description": "Range key.",
+            "type": "string"
+          },
+          "setup": {
+            "description": "One-off setup fee, decimal amount in currency; null when there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storage": {
+            "description": "Persian label of the default storage.",
+            "type": "string"
+          },
+          "storage_gb": {
+            "description": "Default storage, total GB.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "storage_types": {
+            "description": "Disk kinds of the default storage, fastest first.",
+            "items": {
+              "enum": [
+                "nvme",
+                "ssd",
+                "hdd"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "range",
+          "cpu",
+          "memory",
+          "memory_gb",
+          "storage",
+          "storage_gb",
+          "storage_types",
+          "countries",
+          "locations_fa",
+          "available",
+          "monthly",
+          "setup"
+        ],
+        "type": "object"
+      },
       "Quote": {
         "properties": {
           "currency": {
@@ -3274,6 +3369,56 @@
         ],
         "summary": "Your servers an additional IP (bought in the IP product) can go to, with each datacenter's registry, and why not",
         "x-permission": "baremetal:view"
+      }
+    },
+    "/public/plans": {
+      "get": {
+        "description": "No session needed. Limited per client address; cacheable for 5 minutes (Cache-Control: public, max-age=300).",
+        "operationId": "listPublicPlans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "currency": {
+                          "description": "ISO 4217 (IRR).",
+                          "type": "string"
+                        },
+                        "plans": {
+                          "items": {
+                            "$ref": "#/components/schemas/PublicPlan"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "currency",
+                        "plans"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "The public price list: every priced server model with its starting price, cheapest first"
       }
     },
     "/quote": {

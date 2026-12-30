@@ -69,10 +69,9 @@ func createBaaSProject(e *engine.Engine) *engine.Tool {
 				return engine.ErrorResult("Unknown plan " + strconv.Quote(code) + "; plans: " + strings.Join(codes, ", ") + ".")
 			}
 			code, _ = plan["code"].(string)
-			// amount is the approval wire's price, in Toman by backend
-			// contract (daily spend cap); amountRial is what people read.
-			amount, ok := engine.PanelPrice(plan)
-			amountRial, _ := engine.PanelPriceRial(plan)
+			// amountRial is the plan's price in rial: the approval's amount,
+			// what the daily spend cap counts and what people read.
+			amountRial, ok := engine.PanelPriceRial(plan)
 			if !ok {
 				return engine.ErrorResult("The price of plan " + code + " could not be read; the user can create the project in the panel (" + PanelURL + "/baas).")
 			}
@@ -83,7 +82,7 @@ func createBaaSProject(e *engine.Engine) *engine.Tool {
 				where = " در منطقهٔ " + region
 			}
 			priceEn := "free"
-			if amount > 0 {
+			if amountRial > 0 {
 				priceEn = rial(amountRial) + " a month"
 			}
 			body := map[string]any{"name": name, "plan": code}
@@ -91,14 +90,13 @@ func createBaaSProject(e *engine.Engine) *engine.Tool {
 				body["workspace_id"] = ws
 			}
 			c := engine.Confirmation{
-				Tool:       "create_baas_project",
-				Class:      catalog.ClassBillable,
-				Action:     fmt.Sprintf("create_baas_project: POST %s/baas/v1/projects\nname: %s\nplan: %s\nregion: %s", e.Caller().BaseURL(), name, code, firstStr(region, "default")),
-				Price:      "plan " + code + ": " + priceEn,
-				Title:      "ساخت پروژهٔ BaaS «" + name + "»",
-				Summary:    "یک پروژهٔ BaaS (پایگاه داده، احراز هویت، فضای ذخیره‌سازی، توابع و سایت) با نام «" + name + "» و طرح «" + planName + "»" + where + " ساخته می‌شود. هزینه: " + faRial(amountRial) + " در ماه.",
-				Amount:     &amount,
-				AmountRial: &amountRial,
+				Tool:    "create_baas_project",
+				Class:   catalog.ClassBillable,
+				Action:  fmt.Sprintf("create_baas_project: POST %s/baas/v1/projects\nname: %s\nplan: %s\nregion: %s", e.Caller().BaseURL(), name, code, firstStr(region, "default")),
+				Price:   "plan " + code + ": " + priceEn,
+				Title:   "ساخت پروژهٔ BaaS «" + name + "»",
+				Summary: "یک پروژهٔ BaaS (پایگاه داده، احراز هویت، فضای ذخیره‌سازی، توابع و سایت) با نام «" + name + "» و طرح «" + planName + "»" + where + " ساخته می‌شود. هزینه: " + faRial(amountRial) + " در ماه.",
+				Amount:  &amountRial,
 			}
 			ok, key, res := approve(ctx, e, c, args)
 			if !ok {

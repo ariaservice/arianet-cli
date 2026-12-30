@@ -460,7 +460,7 @@
       },
       "parameters": [
         {
-          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central service: never send a region.",
           "in": "path",
           "name": "product",
           "required": true,
@@ -486,7 +486,7 @@
     "/servers/{product}/{server_id}/agent/enroll": {
       "parameters": [
         {
-          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central service: never send a region.",
           "in": "path",
           "name": "product",
           "required": true,
@@ -676,7 +676,7 @@
       },
       "parameters": [
         {
-          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+          "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central service: never send a region.",
           "in": "path",
           "name": "product",
           "required": true,

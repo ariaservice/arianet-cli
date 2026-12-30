@@ -719,6 +719,7 @@ arianet paas apps list | create <name> [--project <id>] | delete <name> [--yes]
 arianet paas link-project [app] --project <id> | --unlink
 arianet paas status [app]
 arianet paas access                                   # available here, limits and what is in use
+arianet paas quota [--app shop]                       # quotas: account, each app, one service, region room
 arianet paas estimate [--kind web] [--cpu 500] [--memory 512] [--min 0] [--max 1] [--always-on] [--volume 0]
 arianet paas services list | show <svc> | create <svc> [--kind web|worker|cron] [--image redis:7] [--port 8080] [--schedule "0 3 * * *"] ... | update <svc> [flags] | delete <svc> [--yes]
 arianet paas instances [--service web]

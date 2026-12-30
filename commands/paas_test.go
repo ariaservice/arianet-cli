@@ -144,6 +144,16 @@ func newPaaSFake(t *testing.T) *paasFake {
 			}
 			f.mu.Unlock()
 			answer(200, body)
+		case path == "/apps/quotas" || path == "/apps/shop/quota":
+			app := `{"id":1,"name":"shop","quota":{"services":8,"cpu_millis":2000,"memory_mb":4096,"volume_gb":20,"custom":true},"usage":{"services":2,"cpu_millis":750,"memory_mb":1024,"volume_gb":6}}`
+			list := `"apps":[` + app + `]`
+			if path == "/apps/shop/quota" {
+				list = `"app":` + app
+			}
+			answer(200, `{"data":{"account":{"limits":{"max_apps":3,"max_services_per_app":8,"max_service_cpu_millis":2000,"max_service_memory_mb":4096,
+				"max_instances":3,"max_service_volume_gb":20,"total_cpu_millis":4000,"total_memory_mb":8192,"total_volume_gb":50,"app_cpu_millis":4000,
+				"app_memory_mb":8192,"app_volume_gb":50},"usage":{"apps":1,"services":2,"cpu_millis":750,"memory_mb":1024,"volume_gb":6}},`+list+`,
+				"region":{"cpu_millis":6500,"memory_mb":20480,"volume_gb":150,"instance_cpu_millis":7900,"instance_memory_mb":15872}}}`)
 		case path == "/apps/access":
 			answer(200, `{"data":{"available":true,"region":true,"domain":"paas.arianet.app","limits":{"max_apps":5,"max_services":20},"usage":{"apps":1,"services":2}}}`)
 		case path == "/apps/shop/metrics":
@@ -549,6 +559,8 @@ func TestPaaSMoreRequests(t *testing.T) {
 		want []string
 	}{
 		{[]string{"access"}, []string{"GET /apps/access"}},
+		{[]string{"quota"}, []string{"GET /apps/quotas"}},
+		{[]string{"quota", "--app", "shop"}, []string{"GET /apps/shop/quota"}},
 		{[]string{"estimate", "--cpu", "1000", "--memory", "2048", "--max", "2", "--volume", "5"}, []string{
 			"POST /apps/estimate map[services:[map[always_on:false cpu_millis:1000 instances_max:2 instances_min:0 kind:web memory_mb:2048 name:web volume_gb:5]]]"}},
 		{[]string{"builders"}, []string{"GET /app-builders"}},
@@ -603,6 +615,8 @@ func TestPaaSMorePrints(t *testing.T) {
 		want []string
 	}{
 		{[]string{"access"}, []string{"paas.arianet.app", "max_apps", "5"}},
+		{[]string{"quota"}, []string{"Account", "3.25 vCPU", "shop", "0.75 vCPU / 2 vCPU", "6 GB / 20 GB", "Free in the region", "6.5 vCPU"}},
+		{[]string{"quota", "--app", "shop"}, []string{"Apps", "2 / 8", "yes"}},
 		{[]string{"metrics", "--app", "shop"}, []string{"web-abc", "120 m", "100", "40 ms", "2.0 KiB"}},
 		{[]string{"instances", "--app", "shop"}, []string{"1 of 1 ready", "web-abc"}},
 		{[]string{"logs", "--app", "shop", "--live"}, []string{"== web-abc ==", "listening on 8080"}},

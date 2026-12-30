@@ -131,8 +131,30 @@ func newPaaSFake(t *testing.T) *paasFake {
 				"count":280000,"count_unit":"mvcpu_hour","quantity":280,"unit":"vcpu_hour","unit_price":4500,"amount":1260000}]}}`)
 		case r.Method == http.MethodGet && path == "/apps/shop/env":
 			answer(200, `{"data":[{"name":"API_KEY","sha256":"aa11","secret":true,"updated_at":"2026-12-30T10:00:00Z"},
-				{"name":"MODE","sha256":"bb22","secret":false,"value":"production","updated_at":"2026-12-30T10:00:00Z"},
+				{"name":"MODE","sha256":"bb22","secret":false,"scope":"both","value":"production","updated_at":"2026-12-30T10:00:00Z"},
 				{"name":"OLD","sha256":"cc33","updated_at":"2026-12-01T10:00:00Z"}]}`)
+		case path == "/apps/shop/services/web/env/resolved":
+			answer(200, `{"data":[{"name":"DB_URL","source":"service","scope":"run","secret":false,"value":"postgres://db:5432",
+				"refs":[{"service":"db","name":"HOST"}]},{"name":"API_KEY","source":"group:shared","scope":"both","secret":true,"refs":[]}]}`)
+		case r.Method == http.MethodGet && path == "/app-env-groups/shared":
+			answer(200, `{"data":{"id":5,"name":"shared","apps":["shop","blog"],"vars":[{"name":"SENTRY_DSN","sha256":"dd44","secret":true,
+				"scope":"run","updated_at":"2026-12-30T10:00:00Z"},{"name":"LOG_LEVEL","sha256":"ee55","secret":false,"value":"info","scope":"build",
+				"updated_at":"2026-12-30T10:00:00Z"}],"created_at":"2026-12-30T10:00:00Z","updated_at":"2026-12-30T10:00:00Z"}}`)
+		case r.Method == http.MethodGet && path == "/app-env-groups":
+			answer(200, `{"data":[{"id":5,"name":"shared","apps":["shop"],"vars":[{"name":"A","secret":true}],"updated_at":"2026-12-30T10:00:00Z"}]}`)
+		case r.Method == http.MethodGet && path == "/app-registries":
+			answer(200, `{"data":[{"id":2,"name":"ghcr","host":"ghcr.io","username":"acme","token_hint":"x9z1","used_by":["shop/api"],
+				"updated_at":"2026-12-30T10:00:00Z"}]}`)
+		case r.Method == http.MethodPut && strings.HasPrefix(path, "/app-registries/"):
+			answer(200, `{"data":{"id":2,"name":"ghcr","host":"ghcr.io","username":"acme","token_hint":"x9z1","used_by":[]}}`)
+		case r.Method == http.MethodGet && path == "/apps/shop/log-drains":
+			answer(200, `{"data":[{"id":1,"name":"dd","kind":"http","url":"https://intake.example.com","headers":["DD-API-KEY"],
+				"services":["web"],"enabled":false,"sent_lines":1234,"last_ok_at":"2026-12-30T10:00:00Z","last_error":"502 from destination"}]}`)
+		case r.Method == http.MethodPost && strings.HasSuffix(path, "/log-drains/dd/test"):
+			answer(200, `{"data":{"delivered":true}}`)
+		case path == "/apps/shop/logs/download":
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			answer(200, "2026-12-30T10:00:00Z web line one\n2026-12-30T10:00:01Z web line two\n")
 		case path == "/apps/shop/logs":
 			f.mu.Lock()
 			body := `{"data":[]}`
@@ -498,7 +520,7 @@ func TestPaaSHelpers(t *testing.T) {
 func TestPaaSEnvListShowsPlainValuesOnlyWithShow(t *testing.T) {
 	newPaaSFake(t)
 	out := runCaptured(t, newPaaSCmd(), "env", "list", "--app", "shop")
-	for _, want := range []string{"API_KEY", "secret", "MODE", "plain", "OLD", "•••"} {
+	for _, want := range []string{"API_KEY", "secret", "MODE", "plain", "OLD", "•••", "SCOPE", "both", "run"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("env list lacks %q:\n%s", want, out)
 		}

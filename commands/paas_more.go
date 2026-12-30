@@ -200,6 +200,20 @@ type paasServiceFlags struct {
 	alwaysOn                                                        bool
 	watchPaths                                                      []string
 	clearWatchPaths                                                 bool
+	// Health checks, deploy overlap, autoscaling and a private registry
+	// (arianet-infra-tasks#5976-#5978).
+	registry, liveness                            string
+	healthTimeout, healthStart, shutdown, overlap int64
+	autoscaleCPU, autoscaleMemory                 int64
+	noAutoscale                                   bool
+}
+
+// check refuses flags that contradict each other.
+func (v *paasServiceFlags) check(f *pflag.FlagSet) error {
+	if v.noAutoscale && (f.Changed("autoscale-cpu") || f.Changed("autoscale-memory")) {
+		return errors.New("give --autoscale-cpu/--autoscale-memory or --no-autoscale, not both")
+	}
+	return nil
 }
 
 // paasMaxWatchPaths and paasMaxWatchPathLen are the API's limits on a
@@ -235,6 +249,15 @@ func (v *paasServiceFlags) register(f *pflag.FlagSet, create bool) {
 	f.StringVar(&v.mount, "volume-mount", "", "where the volume is mounted (e.g. /data)")
 	f.StringVar(&v.release, "release-command", "", "a command run once before each release goes live (migrations); \"\" removes it")
 	f.StringVar(&v.starter, "starter", "", "the starter project built while the service has no code (\"\": none)")
+	f.StringVar(&v.registry, "registry-credential", "", "pull --image with this private registry credential (arianet paas registry list; \"\": none)")
+	f.Int64Var(&v.healthTimeout, "health-timeout", 0, "seconds one health check may take (1-60, default 3)")
+	f.Int64Var(&v.healthStart, "health-start", 0, "seconds a new instance has to pass its first health check (10-1800, default 300)")
+	f.StringVar(&v.liveness, "liveness-path", "", "a path checked while the service runs; an instance failing it is restarted (\"\": none)")
+	f.Int64Var(&v.shutdown, "shutdown-seconds", 0, "seconds an instance has to stop after SIGTERM (0-300, default 20)")
+	f.Int64Var(&v.overlap, "overlap-seconds", 0, "seconds new instances must stay ready before the old ones stop on a deploy (0-300)")
+	f.Int64Var(&v.autoscaleCPU, "autoscale-cpu", 0, "add instances (up to --max) above this CPU percent (10-95); a target not given turns off")
+	f.Int64Var(&v.autoscaleMemory, "autoscale-memory", 0, "add instances (up to --max) above this memory percent (10-95); a target not given turns off")
+	f.BoolVar(&v.noAutoscale, "no-autoscale", false, "turn autoscaling off")
 	f.StringArrayVar(&v.watchPaths, "watch-path", nil, "build on a push only when a changed file matches (.gitignore syntax, repeat it; !pattern excludes; replaces the list)")
 	if !create {
 		f.BoolVar(&v.clearWatchPaths, "clear-watch-paths", false, "remove the watch paths: every push builds again")
@@ -300,6 +323,34 @@ func (v *paasServiceFlags) body(f *pflag.FlagSet, base map[string]any) (map[stri
 	if f.Changed("always-on") {
 		out["always_on"] = v.alwaysOn
 	}
+	for flag, n := range map[string]struct {
+		key string
+		v   *int64
+	}{"health-timeout": {"health_timeout_seconds", &v.healthTimeout}, "health-start": {"health_start_seconds", &v.healthStart},
+		"shutdown-seconds": {"shutdown_seconds", &v.shutdown}, "overlap-seconds": {"overlap_seconds", &v.overlap}} {
+		if f.Changed(flag) {
+			out[n.key] = *n.v
+		}
+	}
+	if f.Changed("liveness-path") {
+		out["liveness_path"] = v.liveness
+	}
+	if f.Changed("registry-credential") {
+		out["registry_credential"] = v.registry
+	}
+	switch {
+	case v.noAutoscale:
+		out["autoscale"] = nil // null turns it off
+	case f.Changed("autoscale-cpu") || f.Changed("autoscale-memory"):
+		a := map[string]any{}
+		if f.Changed("autoscale-cpu") {
+			a["cpu_percent"] = v.autoscaleCPU
+		}
+		if f.Changed("autoscale-memory") {
+			a["memory_percent"] = v.autoscaleMemory
+		}
+		out["autoscale"] = a
+	}
 	build := map[string]any{}
 	for k, val := range base {
 		build[k] = val
@@ -344,7 +395,12 @@ func printServiceDetail(sv map[string]any) {
 		{header: "Schedule", key: "schedule"}, {header: "CPU (millicores)", key: "cpu_millis"}, {header: "Memory (MB)", key: "memory_mb"},
 		{header: "Instances min", key: "instances_min"}, {header: "Instances max", key: "instances_max"}, {header: "Always on", key: "always_on"},
 		{header: "Volume (GB)", key: "volume_gb"}, {header: "Volume mount", key: "volume_mount"}, {header: "Release command", key: "release_command"},
-		{header: "Starter", key: "starter"}, {header: "Live release", key: "live_release_id"}, {header: "Updated", key: "updated_at"}}
+		{header: "Starter", key: "starter"}, {header: "Health timeout (s)", key: "health.timeout_seconds"},
+		{header: "Health start (s)", key: "health.start_seconds"}, {header: "Liveness path", key: "health.liveness_path"},
+		{header: "Shutdown (s)", key: "health.shutdown_seconds"}, {header: "Overlap (s)", key: "health.overlap_seconds"},
+		{header: "Autoscale CPU %", key: "autoscale.cpu_percent"}, {header: "Autoscale memory %", key: "autoscale.memory_percent"},
+		{header: "Registry credential", key: "registry_credential_id"},
+		{header: "Live release", key: "live_release_id"}, {header: "Updated", key: "updated_at"}}
 	rows := [][]string{}
 	for _, k := range keys {
 		v := lookup(sv, k.key)
@@ -414,11 +470,15 @@ imported and started at once. A cron service needs --schedule.`,
 		Example: `  arianet paas services create api --kind web --port 8080
   arianet paas services create cache --kind worker --image redis:7 --memory 256
   arianet paas services create nightly --kind cron --schedule "0 3 * * *" --command "php artisan backup"
-  arianet paas services create admin --kind web --root-dir admin --watch-path 'admin/**'`,
+  arianet paas services create admin --kind web --root-dir admin --watch-path 'admin/**'
+  arianet paas services create api --image ghcr.io/acme/api:1.4 --registry-credential ghcr --port 8080`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app, err := s.resolveApp(nil)
 			if err != nil {
+				return err
+			}
+			if err := cf.check(cmd.Flags()); err != nil {
 				return err
 			}
 			body, err := cf.body(cmd.Flags(), map[string]any{"builder": "auto"})
@@ -459,11 +519,17 @@ imported and started at once. A cron service needs --schedule.`,
   arianet paas services update web --start-command "node server.js"
   arianet paas services update worker --image redis:7.2
   arianet paas services update api --watch-path 'api/**' --watch-path go.mod --watch-path '!api/docs/**'
-  arianet paas services update api --clear-watch-paths`,
+  arianet paas services update api --clear-watch-paths
+  arianet paas services update web --health-timeout 5 --liveness-path /livez --overlap-seconds 30
+  arianet paas services update web --max 5 --autoscale-cpu 70
+  arianet paas services update web --no-autoscale`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app, err := s.resolveApp(nil)
 			if err != nil {
+				return err
+			}
+			if err := uf.check(cmd.Flags()); err != nil {
 				return err
 			}
 			cc, err := s.client()

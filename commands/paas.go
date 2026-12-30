@@ -343,7 +343,7 @@ func printEstimate(e paasEstimate) {
 
 func newPaaSCmd() *cobra.Command {
 	p := &product{name: "arianet paas", prefix: api.BaaSPrefix,
-		scopes: "baas:view (list, status, access, estimate, builders, services list/show, instances, logs, metrics, env list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds), " +
+		scopes: "baas:projects:read (list, status, access, estimate, builders, services list/show, instances, logs, metrics, env list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds), " +
 			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/build/disconnect/rotate-hook; " +
 			"repository connect --git-connection also needs git:connections:use)",
 		base: func() string { return os.Getenv(EnvBaaSAPIBase) }}

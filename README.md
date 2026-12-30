@@ -709,7 +709,7 @@ needed: the language is detected on the platform; your own Dockerfile wins, `ari
 overrides), from a GitHub/GitLab repository or from an image, at `https://<app>.paas.arianet.app`
 and your own domains. Services are billed per hour for the CPU, memory and volume they reserve
 (a scale-to-zero web service only while it runs) plus egress, from the wallet; `costs` prints the
-invoice's lines. Token scopes: `baas:view` (reads) and `baas:apps:manage` (every change).
+invoice's lines. Token scopes: `baas:projects:read` (reads) and `baas:apps:manage` (every change).
 
 ```bash
 cd myApp && arianet paas deploy               # create the app (named after the folder) and deploy

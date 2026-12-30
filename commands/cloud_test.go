@@ -433,9 +433,10 @@ func TestParseLabelsAndRules(t *testing.T) {
 }
 
 func TestDescribeErrorAcceptsCloudCodes(t *testing.T) {
+	defer stubRefusal(nil, "")()
 	msg, hints := describeError(&api.APIError{Code: "forbidden", Status: 403, Message: "Forbidden"})
-	// The hint is product-neutral: every product's --help names its own scopes.
-	if msg != "Forbidden" || len(hints) != 2 || !strings.Contains(hints[0], "--help") || !strings.Contains(hints[1], "/users/api-tokens") {
+	// Without a known command the hint is product-neutral: every product's --help names its own scopes.
+	if msg != "Forbidden" || len(hints) != 3 || !strings.Contains(hints[0], "--help") || !strings.Contains(hints[1], "/users/api-tokens") {
 		t.Errorf("msg=%q hints=%v", msg, hints)
 	}
 	msg, _ = describeError(&api.APIError{Code: "rate_limit_exceeded", Status: 429, RetryAfter: 30})

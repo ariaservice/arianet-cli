@@ -15,13 +15,20 @@ import (
 )
 
 // productTestServer serves one product API at prefix and points cfg at it.
+// prefix may list several bases separated by "|" (e.g. BaaS + PaaS).
 func productTestServer(t *testing.T, output, prefix string, h http.HandlerFunc) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer tok" {
 			t.Errorf("auth header = %q", r.Header.Get("Authorization"))
 		}
-		if !strings.HasPrefix(r.URL.Path, prefix+"/") {
+		inside := false
+		for _, p := range strings.Split(prefix, "|") {
+			if strings.HasPrefix(r.URL.Path, p+"/") {
+				inside = true
+			}
+		}
+		if !inside {
 			t.Errorf("path %q is outside %s", r.URL.Path, prefix)
 		}
 		w.Header().Set("Content-Type", "application/json")

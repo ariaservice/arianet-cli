@@ -20,12 +20,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// The paas command group (alias apps): Arianet App Platform (PaaS), the apps
-// of baas-service (arianet-infra-tasks#5797, baas-service docs/apps.md). An
-// app is web, worker and cron services built from your source, a git
-// repository or an image, served at <app>.paas.arianet.app. Every panel
-// action has a command here; the API is /baas/v1/apps/... (/v1/apps/... of
-// the BaaS API).
+// The paas command group (alias apps): Arianet App Platform (PaaS), served by
+// its own service paas-service (arianet-infra-tasks#5968; inside baas-service
+// until 2026-12-30, #5797). An app is web, worker and cron services built from
+// your source, a git repository or an image, served at <app>.paas.arianet.app.
+// Every panel action has a command here; the API is /paas/v1/apps/....
 
 // paasLinkFile links a directory to an app (arianet paas deploy writes it).
 const paasLinkFile = ".arianet/app.json"
@@ -343,7 +342,7 @@ func printEstimate(e paasEstimate) {
 // ─── the command group ───────────────────────────────────────────────────────
 
 func newPaaSCmd() *cobra.Command {
-	p := &product{name: "arianet paas", prefix: api.BaaSPrefix,
+	p := &product{name: "arianet paas", prefix: api.PaaSPrefix,
 		scopes: "baas:projects:read (list, status, access, estimate, builders, services list/show, instances, logs, metrics, env list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds), " +
 			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/build/disconnect/rotate-hook; " +
 			"repository connect --git-connection also needs git:connections:use)",

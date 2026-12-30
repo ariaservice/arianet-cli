@@ -564,7 +564,7 @@ func (s *paas) finish(cc *api.CloudClient, app string, builds map[string]paasBui
 		return nil
 	}
 	deadline := time.Now().Add(paasWait)
-	failed := false
+	failed, skipped := false, 0
 	for _, svc := range sortedKeys(builds) {
 		b, err := s.followBuild(cc, app, builds[svc], deadline)
 		if err != nil {
@@ -573,6 +573,9 @@ func (s *paas) finish(cc *api.CloudClient, app string, builds map[string]paasBui
 		switch b.Status {
 		case "succeeded":
 			printer.Success(fmt.Sprintf("Build #%d of %s succeeded.", b.ID, svc))
+		case "skipped":
+			skipped++
+			printer.Info(fmt.Sprintf("Build #%d of %s skipped: %s", b.ID, svc, skippedReason(b)))
 		default:
 			failed = true
 			msg := fmt.Sprintf("Build #%d of %s %s", b.ID, svc, b.Status)
@@ -588,6 +591,9 @@ func (s *paas) finish(cc *api.CloudClient, app string, builds map[string]paasBui
 	if failed {
 		return errors.New("the deploy failed: see the build output above (arianet paas builds log <id>)")
 	}
+	if len(builds) > 0 && skipped == len(builds) {
+		return nil // nothing was built: the live releases stay
+	}
 	a, err := s.waitRunning(cc, app, deadline)
 	if err != nil {
 		return err
@@ -595,6 +601,17 @@ func (s *paas) finish(cc *api.CloudClient, app string, builds map[string]paasBui
 	printAppStatus(*a)
 	printer.Success("Live at " + a.URL)
 	return nil
+}
+
+// skippedReason says why a build was skipped (nothing was built or released).
+func skippedReason(b paasBuild) string {
+	if b.ErrorCode != nil && *b.ErrorCode == "paths_unchanged" {
+		return "the push changed no file under the service's watch paths, nothing was built."
+	}
+	if b.Error != nil && *b.Error != "" {
+		return *b.Error
+	}
+	return "nothing was built."
 }
 
 func (s *paas) followBuild(cc *api.CloudClient, app string, b paasBuild, deadline time.Time) (paasBuild, error) {

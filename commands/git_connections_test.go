@@ -101,7 +101,7 @@ func newGitConnFake(t *testing.T, output string) *gitConnFake {
 		case r.Method == http.MethodPut && path == "/apps/shop/services/web/repository":
 			answer(200, fmt.Sprintf(`{"data":{"repo_url":"https://github.com/acme/shop","branch":"main","auto_deploy":true,"private":false,
 				"token_hint":null,"webhook":{"url":"https://baas.example/apps/v1/hooks/k","secret":"whsec"},"git_account":{"id":17,"provider":"github","login":"octo","status":"active"},
-				"webhook_registered":%t,"created_at":"2026-12-30T08:00:00Z","updated_at":"2026-12-30T08:00:00Z"}}`, f.repoHook))
+				"webhook_registered":%t,"commit_status":false,"created_at":"2026-12-30T08:00:00Z","updated_at":"2026-12-30T08:00:00Z"}}`, f.repoHook))
 		case r.Method == http.MethodPost && path == "/apps/shop/services/web/builds":
 			answer(202, `{"data":{"id":17,"service_id":3,"status":"queued","source":"git"}}`)
 		case r.Method == http.MethodPut && path == "/projects/12/git":

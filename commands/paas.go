@@ -343,8 +343,8 @@ func printEstimate(e paasEstimate) {
 
 func newPaaSCmd() *cobra.Command {
 	p := &product{name: "arianet paas", prefix: api.PaaSPrefix,
-		scopes: "baas:projects:read (list, status, access, quota, estimate, builders, services list/show, instances, logs, metrics, env list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds), " +
-			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/build/disconnect/rotate-hook; " +
+		scopes: "baas:projects:read (list, status, access, quota, estimate, builders, services list/show, instances, logs, metrics, env list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds, previews list), " +
+			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/update/build/disconnect/rotate-hook, previews enable/disable/delete; " +
 			"repository connect --git-connection also needs git:connections:use)",
 		base: func() string { return os.Getenv(EnvBaaSAPIBase) }}
 	s := &paas{p: p}
@@ -385,6 +385,7 @@ arianet apps is the same command.`, "apps")
 		s.rollbackCmd(),
 		s.buildsCmd(),
 		s.repositoryCmd(),
+		s.previewsCmd(),
 		s.accessCmd(),
 		s.quotaCmd(),
 		s.estimateCmd(),
@@ -986,14 +987,26 @@ func printDomain(d paasDomain) {
 	if d.Error != nil && *d.Error != "" {
 		fmt.Printf("  %s\n", *d.Error)
 	}
+	wildcard := strings.HasPrefix(d.Hostname, "*.")
+	if wildcard {
+		fmt.Printf("  A wildcard: it serves every name one level under %s (not deeper, not %s itself).\n", d.Hostname[2:], d.Hostname[2:])
+	}
 	if d.State != "active" && len(d.Records) > 0 {
-		fmt.Println("Add these records at the domain's DNS (the CNAME routes it to the app, the TXT proves it is yours):")
+		if wildcard {
+			fmt.Println("Add these records at the domain's DNS by hand (the wildcard CNAME routes the names to the app, the TXT proves the domain is yours, the _acme-challenge CNAME lets its certificate be issued):")
+		} else {
+			fmt.Println("Add these records at the domain's DNS (the CNAME routes it to the app, the TXT proves it is yours):")
+		}
 		rows := make([][]string, 0, len(d.Records))
 		for _, r := range d.Records {
 			rows = append(rows, []string{r.Type, r.Name, r.Value})
 		}
 		printer.New(cfg.Output).Table([]string{"Type", "Name", "Value"}, rows)
-		fmt.Printf("Then: arianet paas domains verify %s (they are also checked every few minutes).\n", d.Hostname)
+		verify := d.Hostname
+		if wildcard {
+			verify = "'" + verify + "'"
+		}
+		fmt.Printf("Then: arianet paas domains verify %s (they are also checked every few minutes).\n", verify)
 	}
 }
 
@@ -1007,8 +1020,8 @@ func (s *paas) domainsCmd() *cobra.Command {
 					return err
 				}
 				host := strings.ToLower(strings.TrimSpace(args[0]))
-				if host == "" || strings.ContainsAny(host, "/ ") {
-					return fmt.Errorf("invalid hostname %q", args[0])
+				if host == "" || strings.ContainsAny(host, "/ ") || strings.Contains(strings.TrimPrefix(host, "*."), "*") {
+					return fmt.Errorf("invalid hostname %q (a wildcard is *.<host>, e.g. *.shop.example.com)", args[0])
 				}
 				cc, err := s.client()
 				if err != nil {
@@ -1083,9 +1096,10 @@ func (s *paas) domainsCmd() *cobra.Command {
 	}
 	remove.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	dns := s.domainDNSCmds()
-	return subgroup("domains", "Custom domains: add, verify (CNAME + TXT), automatic DNS, remove", []string{"domain"},
+	return subgroup("domains", "Custom domains (also wildcards *.<host>): add, verify (CNAME + TXT), automatic DNS, remove", []string{"domain"},
 		list,
-		one("add <hostname>", "Connect a custom domain and print the CNAME and TXT records to add", "  arianet paas domains add www.example.com", "POST", "", ""),
+		one("add <hostname>", "Connect a custom domain (or a wildcard *.<host>) and print the DNS records to add",
+			"  arianet paas domains add www.example.com\n  arianet paas domains add '*.shop.example.com'", "POST", "", ""),
 		one("verify <hostname>", "Check the domain's records now", "  arianet paas domains verify www.example.com", "POST", "/verify", ""),
 		dns[0], dns[1],
 		remove)
@@ -1352,6 +1366,17 @@ func (s *paas) buildsCmd() *cobra.Command {
 			}
 			printAnswer(raw, []col{{header: "ID", key: "id"}, {header: "Status", key: "status"}, {header: "Source", key: "source"},
 				{header: "Builder", key: "builder"}, {header: "Commit", key: "commit"}, {header: "Error", key: "error_code"}, {header: "Created", key: "created_at"}})
+			if !jsonMode() {
+				var bs []paasBuild
+				if paasData(raw, &bs) == nil {
+					for _, b := range bs {
+						if b.Status == "skipped" {
+							printer.Info("skipped: the push changed no file under the service's watch paths (paths_unchanged); nothing was built or released.")
+							break
+						}
+					}
+				}
+			}
 			return nil
 		},
 	}

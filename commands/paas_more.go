@@ -198,7 +198,16 @@ type paasServiceFlags struct {
 	builder, rootDir, dockerfile, buildCommand, startCommand        string
 	port, cpu, mem, minI, maxI, vol                                 int64
 	alwaysOn                                                        bool
+	watchPaths                                                      []string
+	clearWatchPaths                                                 bool
 }
+
+// paasMaxWatchPaths and paasMaxWatchPathLen are the API's limits on a
+// service's build.watch_paths.
+const (
+	paasMaxWatchPaths   = 50
+	paasMaxWatchPathLen = 255
+)
 
 var paasBuildFlagKeys = map[string]string{"builder": "builder", "root-dir": "root_dir", "dockerfile": "dockerfile",
 	"build-command": "build_command", "start-command": "start_command"}
@@ -226,11 +235,45 @@ func (v *paasServiceFlags) register(f *pflag.FlagSet, create bool) {
 	f.StringVar(&v.mount, "volume-mount", "", "where the volume is mounted (e.g. /data)")
 	f.StringVar(&v.release, "release-command", "", "a command run once before each release goes live (migrations); \"\" removes it")
 	f.StringVar(&v.starter, "starter", "", "the starter project built while the service has no code (\"\": none)")
+	f.StringArrayVar(&v.watchPaths, "watch-path", nil, "build on a push only when a changed file matches (.gitignore syntax, repeat it; !pattern excludes; replaces the list)")
+	if !create {
+		f.BoolVar(&v.clearWatchPaths, "clear-watch-paths", false, "remove the watch paths: every push builds again")
+	}
+}
+
+// buildChanged reports whether a flag that changes the service's build
+// settings was given (the current ones are read first on a change).
+func buildChanged(f *pflag.FlagSet) bool {
+	for flag := range paasBuildFlagKeys {
+		if f.Changed(flag) {
+			return true
+		}
+	}
+	return f.Changed("watch-path") || (f.Lookup("clear-watch-paths") != nil && f.Changed("clear-watch-paths"))
+}
+
+// cleanWatchPaths trims the --watch-path patterns and checks the API's limits.
+func cleanWatchPaths(in []string) ([]string, error) {
+	out := make([]string, 0, len(in))
+	for _, p := range in {
+		p = strings.TrimSpace(p)
+		if p == "" || p == "!" {
+			continue
+		}
+		if len(p) > paasMaxWatchPathLen {
+			return nil, fmt.Errorf("--watch-path %q: at most %d characters", p, paasMaxWatchPathLen)
+		}
+		out = append(out, p)
+	}
+	if len(out) > paasMaxWatchPaths {
+		return nil, fmt.Errorf("at most %d --watch-path patterns", paasMaxWatchPaths)
+	}
+	return out, nil
 }
 
 // body is the API's service body for the flags given; build settings are
 // merged into base (the service's current ones on a change).
-func (v *paasServiceFlags) body(f *pflag.FlagSet, base map[string]any) map[string]any {
+func (v *paasServiceFlags) body(f *pflag.FlagSet, base map[string]any) (map[string]any, error) {
 	out := map[string]any{}
 	str := map[string]*string{"kind": &v.kind, "image": &v.image, "command": &v.command, "health-path": &v.health,
 		"schedule": &v.schedule, "volume-mount": &v.mount, "release-command": &v.release, "starter": &v.starter}
@@ -270,16 +313,33 @@ func (v *paasServiceFlags) body(f *pflag.FlagSet, base map[string]any) map[strin
 			changed = true
 		}
 	}
+	clear := f.Lookup("clear-watch-paths") != nil && f.Changed("clear-watch-paths") && v.clearWatchPaths
+	if clear && f.Changed("watch-path") {
+		return nil, errors.New("use either --watch-path or --clear-watch-paths, not both")
+	}
+	switch {
+	case clear:
+		build["watch_paths"] = []string{}
+		changed = true
+	case f.Changed("watch-path"):
+		paths, err := cleanWatchPaths(v.watchPaths)
+		if err != nil {
+			return nil, err
+		}
+		build["watch_paths"] = paths
+		changed = true
+	}
 	if changed {
 		out["build"] = build
 	}
-	return out
+	return out, nil
 }
 
 func printServiceDetail(sv map[string]any) {
 	keys := []col{{header: "Name", key: "name"}, {header: "Kind", key: "kind"}, {header: "Status", key: "status"},
 		{header: "Image", key: "image"}, {header: "Builder", key: "build.builder"}, {header: "Root dir", key: "build.root_dir"},
 		{header: "Build command", key: "build.build_command"}, {header: "Start command", key: "build.start_command"},
+		{header: "Watch paths", key: "build.watch_paths"},
 		{header: "Command", key: "command"}, {header: "Port", key: "port"}, {header: "Health path", key: "health_path"},
 		{header: "Schedule", key: "schedule"}, {header: "CPU (millicores)", key: "cpu_millis"}, {header: "Memory (MB)", key: "memory_mb"},
 		{header: "Instances min", key: "instances_min"}, {header: "Instances max", key: "instances_max"}, {header: "Always on", key: "always_on"},
@@ -353,14 +413,18 @@ func (s *paas) servicesCmd() *cobra.Command {
 imported and started at once. A cron service needs --schedule.`,
 		Example: `  arianet paas services create api --kind web --port 8080
   arianet paas services create cache --kind worker --image redis:7 --memory 256
-  arianet paas services create nightly --kind cron --schedule "0 3 * * *" --command "php artisan backup"`,
+  arianet paas services create nightly --kind cron --schedule "0 3 * * *" --command "php artisan backup"
+  arianet paas services create admin --kind web --root-dir admin --watch-path 'admin/**'`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app, err := s.resolveApp(nil)
 			if err != nil {
 				return err
 			}
-			body := cf.body(cmd.Flags(), map[string]any{"builder": "auto"})
+			body, err := cf.body(cmd.Flags(), map[string]any{"builder": "auto"})
+			if err != nil {
+				return err
+			}
 			body["name"] = args[0]
 			body["kind"] = cf.kind
 			if cf.image == "" && body["build"] == nil {
@@ -393,7 +457,9 @@ imported and started at once. A cron service needs --schedule.`,
 		Short: "Change a service's settings (only the flags given); the change rolls out as a new release",
 		Example: `  arianet paas services update web --port 3000 --health-path /healthz
   arianet paas services update web --start-command "node server.js"
-  arianet paas services update worker --image redis:7.2`,
+  arianet paas services update worker --image redis:7.2
+  arianet paas services update api --watch-path 'api/**' --watch-path go.mod --watch-path '!api/docs/**'
+  arianet paas services update api --clear-watch-paths`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app, err := s.resolveApp(nil)
@@ -404,20 +470,23 @@ imported and started at once. A cron service needs --schedule.`,
 			if err != nil {
 				return nil
 			}
-			var base map[string]any
-			for flag := range paasBuildFlagKeys {
-				if cmd.Flags().Changed(flag) {
-					var cur struct {
-						Build map[string]any `json:"build"`
-					}
-					if _, err := paasGet(cc, servicePath(app, args[0]), nil, &cur); err != nil {
-						return paasAPIError(err)
-					}
-					base = cur.Build
-					break
-				}
+			if cmd.Flags().Changed("watch-path") && cmd.Flags().Changed("clear-watch-paths") && uf.clearWatchPaths {
+				return errors.New("use either --watch-path or --clear-watch-paths, not both")
 			}
-			body := uf.body(cmd.Flags(), base)
+			var base map[string]any
+			if buildChanged(cmd.Flags()) {
+				var cur struct {
+					Build map[string]any `json:"build"`
+				}
+				if _, err := paasGet(cc, servicePath(app, args[0]), nil, &cur); err != nil {
+					return paasAPIError(err)
+				}
+				base = cur.Build
+			}
+			body, err := uf.body(cmd.Flags(), base)
+			if err != nil {
+				return err
+			}
 			if len(body) == 0 {
 				return errors.New("nothing to change: give a setting flag (arianet paas services update --help)")
 			}

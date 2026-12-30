@@ -344,7 +344,8 @@ func printEstimate(e paasEstimate) {
 func newPaaSCmd() *cobra.Command {
 	p := &product{name: "arianet paas", prefix: api.BaaSPrefix,
 		scopes: "baas:view (list, status, logs, env list, domains list, templates, costs, releases, builds), " +
-			"baas:apps:manage (deploy, create, delete, env set/unset, scale, domains add/verify/remove, pause, resume, redeploy, rollback)",
+			"baas:apps:manage (deploy, create, delete, env set/unset, scale, domains add/verify/remove, pause, resume, redeploy, rollback, repository connect/build/disconnect/rotate-hook; " +
+			"repository connect --git-connection also needs git:connections:use)",
 		base: func() string { return os.Getenv(EnvBaaSAPIBase) }}
 	s := &paas{p: p}
 	cmd := p.group("paas", "Arianet App Platform (PaaS): deploy and run apps from your source, git or an image",
@@ -362,6 +363,11 @@ Quick start, in your project's folder:
 The first deploy creates the app (named after the folder) and links the folder to it in
 .arianet/app.json; later commands run there use that app, or take --app <name>.
 arianet.yaml (or docker-compose.yml) at the root describes several services at once.
+
+From a repository, with a GitHub/GitLab identity linked to the account once (arianet git):
+
+  arianet paas repository connect --git-connection 17 --repo acme/shop --branch main --deploy
+
 arianet apps is the same command.`, "apps")
 	cmd.PersistentFlags().StringVar(&s.app, "app", "", "the app (default: the directory's link, .arianet/app.json)")
 
@@ -378,6 +384,7 @@ arianet apps is the same command.`, "apps")
 		s.releasesCmd(),
 		s.rollbackCmd(),
 		s.buildsCmd(),
+		s.repositoryCmd(),
 		s.serviceActionCmd("pause", "Stop a service (no instances); its volume and releases are kept, only the volume is billed", "/pause", "paused"),
 		s.serviceActionCmd("resume", "Start a paused service again", "/resume", "resumed"),
 		s.serviceActionCmd("redeploy", "Apply a service again with its live release (a restart)", "/redeploy", "being redeployed"),

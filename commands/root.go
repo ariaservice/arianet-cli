@@ -126,6 +126,7 @@ func init() {
 		newSMSCmd(),
 		newBaaSCmd(),
 		newPaaSCmd(),
+		newGitCmd(),
 		newMCPCmd(),
 		newVersionCmd(),
 		newUpgradeCmd(),

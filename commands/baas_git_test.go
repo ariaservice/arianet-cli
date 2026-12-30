@@ -221,7 +221,10 @@ func TestBaaSGitRefusals(t *testing.T) {
 		want string
 	}{
 		{[]string{"git", "connect", "12", "--provider", "github", "--repo", "acme/shop"}, "the repository token is required"},
-		{[]string{"git", "connect", "12", "--repo", "acme/shop", "--token-file", token}, "--provider and --repo are required"},
+		{[]string{"git", "connect", "12", "--repo", "acme/shop", "--token-file", token}, "--repo is required, with --provider"},
+		{[]string{"git", "connect", "12", "--git-connection", "17"}, "--repo is required"},
+		{[]string{"git", "connect", "12", "--repo", "a/b", "--git-connection", "17", "--token-file", token}, "not both"},
+		{[]string{"git", "connect", "12", "--repo", "a/b", "--git-connection", "x"}, "invalid git connection ID"},
 		{[]string{"git", "connect", "12", "--provider", "bitbucket", "--repo", "acme/shop", "--token-file", token}, "github or gitlab"},
 		{[]string{"git", "connect", "12", "--provider", "github", "--repo", "shop", "--token-file", token}, "expected owner/name"},
 		{[]string{"git", "connect", "12", "--provider", "github", "--repo", "a/b", "--token-file", token, "--token", "x"}, "not both"},
@@ -241,8 +244,11 @@ func TestBaaSGitRefusals(t *testing.T) {
 		if err := baasRunErr(t, c.args...); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err = %v, want %q", strings.Join(c.args, " "), err, c.want)
 		}
-		if got := f.take(); len(got) != 0 {
-			t.Errorf("%s: sent %q", strings.Join(c.args, " "), got)
+		// Only the listing that names a usable git connection may be read.
+		for _, line := range f.take() {
+			if line != "GET /git/connections" {
+				t.Errorf("%s: sent %q", strings.Join(c.args, " "), line)
+			}
 		}
 	}
 	f.git = `{"provider":"github","repo":"acme/shop","site":null}`

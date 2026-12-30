@@ -471,3 +471,45 @@ func (b *Background) Ready() *Release {
 	}
 	return nil
 }
+
+// Refresh asks the release API now, ignoring the cache, and caches the answer.
+// It is for a moment the answer matters right away (a command this build does
+// not know), not for the background notice.
+func (c *Checker) Refresh(ctx context.Context) (*Release, error) {
+	rel, err := c.fetch(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rel.CheckedAt = c.now()
+	_ = c.writeCache(rel)
+	return rel, nil
+}
+
+// NewerFor returns the newest release when it is newer than current: first
+// from the cache, then (cache stale or not newer) from the release API, so a
+// command added yesterday is still found. Nil when current is the newest, the
+// build is unversioned, or the lookup fails.
+func (c *Checker) NewerFor(ctx context.Context, current string) *Release {
+	if _, ok := ParseVersion(current); !ok {
+		return nil
+	}
+	if cached, err := c.readCache(); err == nil && cached != nil && IsNewer(current, cached.Version) {
+		return cached
+	}
+	rel, err := c.Refresh(ctx)
+	if err != nil || rel == nil || !IsNewer(current, rel.Version) {
+		return nil
+	}
+	return rel
+}
+
+// MissingCommandNotice tells the user that a command is unknown to their
+// version while a newer release exists, and to upgrade first.
+func MissingCommandNotice(current, latest, command string) string {
+	cur := strings.TrimPrefix(current, "v")
+	lat := strings.TrimPrefix(latest, "v")
+	return fmt.Sprintf("%q is not in your arianet %s; a newer release (%s) is available and may have it.\n"+
+		"Upgrade first, then run the command again:\n\n  arianet upgrade\n\n"+
+		"دستور %q در نسخهٔ نصب‌شدهٔ شما (%s) نیست؛ نسخهٔ جدیدتر %s منتشر شده است. اول به‌روزرسانی کنید: arianet upgrade\n%s\n",
+		command, cur, lat, command, cur, lat, ReleaseURL(lat))
+}

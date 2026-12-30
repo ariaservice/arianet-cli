@@ -60,6 +60,12 @@ func Execute() {
 		if errors.As(err, &ee) {
 			code = ee.code
 		}
+		if hint := upgradeHintFor(err, version.Version, defaultChecker()); hint != "" {
+			// A command this version lacks while a newer release exists: ask to upgrade
+			// first instead of only "unknown command" (and skip the generic notice).
+			fmt.Fprint(os.Stderr, hint)
+			os.Exit(code)
+		}
 		if err.Error() != "" {
 			printer.Error(err.Error())
 		}

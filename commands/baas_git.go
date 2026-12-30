@@ -99,6 +99,7 @@ func readRepoToken(cmd *cobra.Command, token, tokenFile string, required bool) (
 // gitConnFlags are the settings of connect and update.
 type gitConnFlags struct {
 	provider, baseURL, repo, token, tokenFile         string
+	gitConnection                                     string
 	productionBranch, rootDir                         string
 	site, installCommand, buildCommand, outputDir, pm string
 	serverPreset, startEntry                          string
@@ -118,6 +119,7 @@ func (f *gitConnFlags) add(cmd *cobra.Command, connect bool) {
 	fl.StringVar(&f.repo, "repo", "", "owner/name (GitHub) or group[/subgroup]/name (GitLab)")
 	fl.StringVar(&f.tokenFile, "token-file", "", "read the repository token from this file (- for stdin)")
 	fl.StringVar(&f.token, "token", "", "the repository token as a value (stays in your shell's history: prefer --token-file)")
+	fl.StringVar(&f.gitConnection, "git-connection", "", "deploy with this account git connection instead of a token (arianet git connections list)")
 	fl.StringVar(&f.productionBranch, "production-branch", "", "pushes to this branch deploy production (empty: the repository's default branch)")
 	fl.StringVar(&f.rootDir, "root-dir", "", "the app's directory in the repository (a monorepo); every path below is relative to it")
 	fl.StringVar(&f.site, "site", "", "build a site and deploy it to this site (made when missing)")
@@ -170,6 +172,16 @@ func (f *gitConnFlags) body(cmd *cobra.Command, current map[string]any) (map[str
 	}
 	if changed("previews") {
 		body["previews"] = f.previews
+	}
+	if changed("git-connection") {
+		if changed("token") || f.tokenFile != "" {
+			return nil, fmt.Errorf("use either --git-connection or a token (--token-file), not both")
+		}
+		id, err := gitConnectionID(f.gitConnection)
+		if err != nil {
+			return nil, err
+		}
+		body["git_account_id"] = id
 	}
 
 	siteChanged := changed("site")
@@ -267,10 +279,12 @@ func (f *gitConnFlags) body(cmd *cobra.Command, current map[string]any) (map[str
 func (p *product) baasGitConnectCmd() *cobra.Command {
 	var f gitConnFlags
 	cmd := &cobra.Command{
-		Use:   "connect [project-id] --provider github|gitlab --repo <owner/name> --token-file <file>",
+		Use:   "connect [project-id] --repo <owner/name> (--git-connection <id> | --provider github|gitlab --token-file <file>)",
 		Short: "Connect a GitHub or GitLab repository: pushes deploy the project",
-		Long: `Connect the project to one repository. The token is checked against the repository and the
-production branch, a webhook (push and pull/merge request events) is registered on the
+		Long: `Connect the project to one repository. With --git-connection <id> the project deploys through a
+GitHub or GitLab identity linked to the account once (arianet git connections list; yours or a
+shared one; the provider comes from it) and no token is needed. Otherwise a repository token is
+checked against the repository and the production branch, a webhook (push and pull/merge request events) is registered on the
 repository, and from then on every push to the production branch deploys production and every
 other branch and pull/merge request a preview. The token is stored sealed and never shown again
 (only its last characters).
@@ -281,7 +295,8 @@ The repository token:
   GitLab   a project access token with the scopes api and read_repository, role Maintainer.
 
 Give it with --token-file <file> or --token-file - (stdin); on a terminal without either you are
-asked for it. --token <value> works too but stays in your shell's history.
+asked for it. --token <value> works too but stays in your shell's history. When the account has
+exactly one usable connection for the provider it is named, never picked without --git-connection.
 
 Without --site, a repository that is empty or has web content (index.html, package.json, public/,
 dist/) gets the project's only site, else one named after the repository; --no-site builds none
@@ -290,8 +305,9 @@ site: its output directory is the root (--output-dir .). --server-preset builds 
 Node.js server (server-side rendering: next-server for Next.js output: "standalone", nuxt-server,
 sveltekit-node, astro-node, or node with --start-entry) on plans that include site servers.
 Deploys act with your permissions on the project at the time you connect.
-Needs the baas:git:manage scope.`,
-		Example: `  arianet baas git connect --provider github --repo acme/shop --token-file ~/.secrets/shop-token --site shop
+Needs the baas:git:manage scope (and git:connections:use with --git-connection).`,
+		Example: `  arianet baas git connect --git-connection 17 --repo acme/shop --site shop
+  arianet baas git connect --provider github --repo acme/shop --token-file ~/.secrets/shop-token --site shop
   pass show shop/gitlab | arianet baas git connect 12 --provider gitlab --repo acme/web/shop --token-file - \
       --production-branch main --site shop --build-command "pnpm build" --output-dir dist
   arianet baas git connect --provider github --repo acme/api --token-file token.txt --previews=false
@@ -302,12 +318,34 @@ Needs the baas:git:manage scope.`,
 			if err != nil {
 				return err
 			}
-			if !cmd.Flags().Changed("provider") || !cmd.Flags().Changed("repo") {
-				return fmt.Errorf("--provider and --repo are required")
+			changed := cmd.Flags().Changed
+			if !changed("repo") || (!changed("provider") && !changed("git-connection")) {
+				return fmt.Errorf("--repo is required, with --provider (a token) or --git-connection (an account git connection)")
 			}
 			body, err := f.body(cmd, nil)
 			if err != nil {
 				return err
+			}
+			if id, ok := body["git_account_id"].(int64); ok {
+				cc := p.client()
+				if cc == nil {
+					return nil
+				}
+				conn, err := findGitConnection(cc, id)
+				if err != nil {
+					return paasAPIError(err)
+				}
+				if prov, ok := body["provider"].(string); ok && prov != conn.Provider {
+					return fmt.Errorf("git connection #%d is a %s connection, not %s", id, conn.Provider, prov)
+				}
+				body["provider"] = conn.Provider
+				if conn.Status != "active" {
+					printer.Warn(fmt.Sprintf("Git connection #%d is %s: link it again first (arianet git connections connect %s).", id, conn.Status, conn.Provider))
+				}
+				return p.putGit(args[0], body, "Connected")
+			}
+			if !changed("token") && f.tokenFile == "" {
+				p.suggestGitConnection(body["provider"].(string))
 			}
 			token, err := readRepoToken(cmd, f.token, f.tokenFile, true)
 			if err != nil {
@@ -327,12 +365,14 @@ func (p *product) baasGitUpdateCmd() *cobra.Command {
 		Use:   "update [project-id]",
 		Short: "Change the connection: branch, paths, site build settings, previews or the token",
 		Long: `Change only the settings given; the rest stays. A new repository or host needs a new token
-(--token-file) and moves the webhook; a new token alone keeps it. The site's build flags change
+(--token-file) or --git-connection and moves the webhook; a new token alone keeps it, and
+--git-connection <id> switches to deploying with that account connection. The site's build flags change
 the connected site's settings (--env replaces the whole list); --no-site stops building a site.
 Needs the baas:git:manage scope.`,
 		Example: `  arianet baas git update --production-branch release
   arianet baas git update 12 --build-command "npm run build:prod" --env API_BASE=https://api.example.com
   arianet baas git update --token-file new-token.txt
+  arianet baas git update --git-connection 17
   arianet baas git update --previews=false
   arianet baas git update --server-preset nuxt-server        # build and run the site's own server (runtime node)
   arianet baas git update --server-preset node --start-entry server.mjs`,
@@ -378,6 +418,25 @@ Needs the baas:git:manage scope.`,
 	return cmd
 }
 
+// suggestGitConnection names the account's only usable connection of the
+// provider when a token is about to be asked for: it is never picked
+// without --git-connection.
+func (p *product) suggestGitConnection(provider string) {
+	cc := p.client()
+	if cc == nil {
+		return
+	}
+	list, _, err := listGitConnections(cc)
+	if err != nil {
+		return
+	}
+	if usable := usableGitConnections(list, provider); len(usable) == 1 {
+		c := usable[0]
+		fmt.Fprintf(os.Stderr, "Your account has a %s connection, #%d (%s): add --git-connection %d to deploy with it instead of a token.\n",
+			provider, c.ID, printer.CleanLine(c.Login), c.ID)
+	}
+}
+
 func (p *product) putGit(id string, body map[string]any, verb string) error {
 	cc := p.client()
 	if cc == nil {
@@ -405,13 +464,17 @@ func (p *product) putGit(id string, body map[string]any, verb string) error {
 // ─── status ──────────────────────────────────────────────────────────────────
 
 func renderGitConnection(p *printer.Printer, data map[string]any) {
-	printFields(p, data, cols("Provider", "provider", "Repository", "repo", "API", "base_url", "Production branch", "production_branch",
+	printFields(p, data, cols("Provider", "provider", "Repository", "repo", "Auth", "auth", "Git connection", "git_account.id",
+		"Git login", "git_account.login", "API", "base_url", "Production branch", "production_branch",
 		"Root directory", "root_dir", "Site", "site.name", "Site URL", "site.url", "Install command", "site.install_command",
 		"Build command", "site.build_command", "Output directory", "site.output_dir", "Package manager", "site.package_manager",
 		"Server preset", "site.server_preset", "Start entry", "site.start_entry", "Build env", "site.env", "Functions", "functions_dir", "Migrations", "migrations_dir", "Config", "config_path",
 		"Previews", "previews", "Status", "status", "Last error", "last_error", "Token", "token_hint",
 		"Webhook", "webhook.url", "Webhook registered", "webhook.registered", "Deploys may", "permissions", "Connected", "created_at",
 		"Updated", "updated_at"))
+	if data["status"] == "unlinked" {
+		printer.Info("The git connection this repository deployed with was removed: pick another one, arianet baas git update --git-connection <id> (arianet git connections list)")
+	}
 	if wh, _ := data["webhook"].(map[string]any); wh != nil && wh["registered"] == false {
 		printer.Info("The webhook is not registered: pushes do not deploy. Check the token's webhook permission, then: arianet baas git update --token-file <file>")
 	}
@@ -424,7 +487,7 @@ func renderGitStatus(p *printer.Printer, obj map[string]any) {
 	}
 	data, _ := obj["data"].(map[string]any)
 	if data == nil {
-		printer.Info("No repository connected: arianet baas git connect --provider github --repo owner/name --token-file <file>")
+		printer.Info("No repository connected: arianet baas git connect --git-connection <id> --repo owner/name (arianet git connections list)")
 	} else {
 		renderGitConnection(p, data)
 	}
@@ -959,7 +1022,7 @@ production. Commit statuses go back to the repository.
   <root>/arianet/migrations/*.sql   applied in name order (the same history as db push)
   <root>/arianet/functions/<name>/  one directory per function, _shared/ for common code
 
-  arianet baas git connect --provider github --repo acme/shop --token-file token.txt --site shop
+  arianet baas git connect --git-connection 17 --repo acme/shop --site shop   # arianet git connections
   git push                                   # production deploys
   arianet baas git deployments
   arianet baas git logs <id> --follow

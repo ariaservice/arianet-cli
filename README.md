@@ -638,9 +638,10 @@ arianet baas sites logs [<id>] --site web [--kind request|log] [--limit 200] [--
 
 # Git deploys: a push to the production branch builds the site and applies arianet/ (migrations,
 # config.toml, functions); other branches and pull/merge requests get previews
+arianet baas git connect [<id>] --git-connection 17 --repo acme/shop [--site shop]   # an account git connection (arianet git), no token
 arianet baas git connect [<id>] --provider github|gitlab --repo acme/shop --token-file token.txt [--site shop] [--build-command ...]
 arianet baas git update --server-preset next-server|nuxt-server|sveltekit-node|astro-node|node [--start-entry server.mjs]   # site servers
-arianet baas git status | update [--production-branch release] [--token-file new.txt] | disconnect
+arianet baas git status | update [--production-branch release] [--token-file new.txt | --git-connection 17] | disconnect
 arianet baas git deploy [--branch feature/x] [--follow] | deployments [--kind preview] | deployment <dep> | logs <dep> [--follow]
 arianet baas git redeploy <dep> | cancel <dep> | promote <dep> | previews | previews rm <alias>
 arianet baas push [<id>] [--dir .] [--dry-run]   # the same backend steps from a local directory
@@ -725,6 +726,9 @@ arianet paas costs [--all]
 arianet paas releases [--service web] | rollback <release-id> [--service web]
 arianet paas builds list [--service web] | log <build-id> | cancel <build-id>
 arianet paas pause | resume | redeploy [--service web]
+arianet paas repository connect [--service web] --git-connection 17 --repo acme/shop [--branch main] [--deploy]   # webhook registered for you
+arianet paas repository connect [--service web] --url https://github.com/acme/site [--token-file token.txt] [--branch main]
+arianet paas repository show | build [--ref dev] [--no-wait] | disconnect [--yes] | rotate-hook   [--service web]
 ```
 
 `deploy` takes the app from `.arianet/app.json` (written by the first deploy: `{"app": "<name>",
@@ -735,6 +739,25 @@ waits until the services run and prints the URL. With `arianet.yaml` (or `docker
 at the root, the file's services are created or changed first and the source goes to each service
 built from it; `--dry-run` prints the plan with each service's resources and price. Every other
 command works on the linked app or `--app <name>`.
+
+### Git connections
+
+`arianet git connections` links GitHub and GitLab identities to the account once, like SSH keys;
+every service then picks one by ID (`arianet baas git connect --git-connection <id>`,
+`arianet paas repository connect --git-connection <id>`). You see your own connections and the
+ones other members share. `connect` opens the provider's page in the browser; the panel (be
+signed in there) completes the link and the command waits until the connection appears.
+Token scopes: `git:connections:use` (list, repos, branches) and `git:connections:manage`
+(connect, disconnect, share); `baas:git:manage` counts as both.
+
+```bash
+arianet git connections list
+arianet git connections connect github|gitlab [--install] [--add-account] [--no-browser] [--no-wait]
+arianet git connections disconnect <id> [--yes]     # asks first when a project or app deploys with it
+arianet git connections share <id> --on|--off
+arianet git connections repos <id> [--query shop] [--page 2]
+arianet git connections branches <id> --repo acme/shop
+```
 
 ### Balance & Invoices
 

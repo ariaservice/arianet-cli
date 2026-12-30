@@ -39,18 +39,23 @@ func TestResourcesAndPromptsAreServed(t *testing.T) {
 	}
 }
 
+// PanelPriceRial is what people read; PanelPrice is the same price in
+// whole Toman (rounded up), the unit of the approval wire by backend
+// contract (the daily spend cap is stored in Toman).
 func TestPanelPriceReadsRialAndToman(t *testing.T) {
 	cases := []struct {
-		in   string
-		want int64
-		ok   bool
+		in         string
+		want, rial int64
+		ok         bool
 	}{
-		{`{"data":{"prices":[{"code":"USD","monthly":"5"},{"code":"IRR","monthly":"4,500,001"}]}}`, 450001, true},
-		{`{"code":"pro","price_monthly":2500000,"currency":"IRR"}`, 250000, true},
-		{`{"code":"free","free":true}`, 0, true},
-		{`{"id":18,"name":"S1","hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 1522196, true},
-		{`{"id":18,"monthly_price":15.5,"currency":"USD"}`, 0, false},
-		{`{"price_monthly":10,"currency":"USD"}`, 0, false},
+		{`{"data":{"prices":[{"code":"USD","monthly":"5"},{"code":"IRR","monthly":"4,500,001"}]}}`, 450001, 4500001, true},
+		{`{"code":"pro","price_monthly":2500000,"currency":"IRR"}`, 250000, 2500000, true},
+		{`{"code":"pro","price_monthly":250000,"currency":"IRT"}`, 250000, 2500000, true},
+		{`{"code":"pro","price_monthly":250000,"currency":"TOMAN"}`, 250000, 2500000, true},
+		{`{"code":"free","free":true}`, 0, 0, true},
+		{`{"id":18,"name":"S1","hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 1522196, 15221960, true},
+		{`{"id":18,"monthly_price":15.5,"currency":"USD"}`, 0, 0, false},
+		{`{"price_monthly":10,"currency":"USD"}`, 0, 0, false},
 	}
 	for _, c := range cases {
 		var v any
@@ -59,6 +64,22 @@ func TestPanelPriceReadsRialAndToman(t *testing.T) {
 		if got != c.want || ok != c.ok {
 			t.Errorf("%s: got %d %v", c.in, got, ok)
 		}
+		rial, ok := engine.PanelPriceRial(v)
+		if rial != c.rial || ok != c.ok {
+			t.Errorf("%s: rial %d %v", c.in, rial, ok)
+		}
+	}
+}
+
+func TestFormatRial(t *testing.T) {
+	if got := engine.FormatRial(37651028); got != "37,651,028 rial" {
+		t.Errorf("FormatRial: %q", got)
+	}
+	if got := engine.FormatRial(-4000000); got != "-4,000,000 rial" {
+		t.Errorf("FormatRial negative: %q", got)
+	}
+	if got := engine.RialFa(60313); got != "60,313 ریال" {
+		t.Errorf("RialFa: %q", got)
 	}
 }
 
@@ -95,19 +116,19 @@ func TestSplitCallAPIKeepsReadsAndWritesApart(t *testing.T) {
 
 func TestFirstChargeIsHourlyPriceTimesMinimumHours(t *testing.T) {
 	cases := []struct {
-		in          string
-		charge, hrs int64
-		ok          bool
+		in                string
+		charge, rial, hrs int64
+		ok                bool
 	}{
-		{`{"data":{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"0.0136"},{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, 1, true},
-		{`{"cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 289503, 48, true},
-		{`{"cycle":"Hourly","minimum_usage_hours":"2","prices":[{"code":"irr","hourly":100}]}`, 20, 2, true},
-		{`{"cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
-		{`{"cycle":"hourly","minimum_usage_hours":0,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
-		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":""}]}`, 0, 0, false},
-		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"1"}]}`, 0, 0, false},
-		{`{"cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, false},
-		{`{"id":18,"hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 0, 0, false},
+		{`{"data":{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"0.0136"},{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, 60313, 1, true},
+		{`{"cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 289503, 2895024, 48, true},
+		{`{"cycle":"Hourly","minimum_usage_hours":"2","prices":[{"code":"irr","hourly":100}]}`, 20, 200, 2, true},
+		{`{"cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":0,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":""}]}`, 0, 0, 0, false},
+		{`{"cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"USD","hourly":"1"}]}`, 0, 0, 0, false},
+		{`{"cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313"}]}`, 0, 0, 0, false},
+		{`{"id":18,"hourly_price":20852,"monthly_price":15221960,"currency":"IRR"}`, 0, 0, 0, false},
 	}
 	for _, c := range cases {
 		var v any
@@ -115,6 +136,10 @@ func TestFirstChargeIsHourlyPriceTimesMinimumHours(t *testing.T) {
 		charge, hrs, ok := engine.FirstCharge(v)
 		if charge != c.charge || hrs != c.hrs || ok != c.ok {
 			t.Errorf("%s: got %d %d %v", c.in, charge, hrs, ok)
+		}
+		rial, rhrs, rok := engine.FirstChargeRial(v)
+		if rial != c.rial || rhrs != c.hrs || rok != c.ok {
+			t.Errorf("%s: rial %d %d %v", c.in, rial, rhrs, rok)
 		}
 	}
 }

@@ -17,8 +17,8 @@ import (
 // The billing tools answer what customers ask about money - what did each of
 // my services cost, why did my balance run out, what is this invoice for -
 // from the read-only billing API (/api/v1/billing/*, arianet-infra-tasks#1447).
-// They never change anything. Amounts are shown in Toman (rial / 10), like the
-// panel.
+// They never change anything. Amounts are shown in rial, the unit of the
+// whole Arianet system (owner rule 2026-12-30: never Toman).
 
 const (
 	billingUsageTool        = "api_getBillingUsage"
@@ -57,7 +57,7 @@ func billingSummary(e *engine.Engine) *engine.Tool {
 		Description: "Start here for any question about money (bills, charges, balance, \"why did my balance run out\"). The wallet balance, " +
 			"what was spent in the period (hourly usage, one-off charges, traffic overage, credits), the top services by cost, the daily " +
 			"burn rate of the last 24 hours and how many days the balance lasts at that rate, the period's top-ups, upcoming renewals " +
-			"and concrete savings hints (powered-off or suspended servers still billed, traffic overage). Amounts in Toman. Read-only.",
+			"and concrete savings hints (powered-off or suspended servers still billed, traffic overage). Amounts in rial. Read-only.",
 		Schema:  schema(map[string]any{"period": periodProp, "from": fromProp, "to": toProp}),
 		Class:   catalog.ClassRead,
 		Product: catalog.LegacyKey,
@@ -87,18 +87,18 @@ func billingSummary(e *engine.Engine) *engine.Tool {
 				}
 				top = append(top, compact(map[string]any{
 					"name": gm["name"], "service_id": gm["service_id"], "kind": gm["kind_label"], "status": gm["status"],
-					"deleted": gm["is_deleted"], "total_toman": tomanOf(gm["total"]), "share_percent": share,
-					"hourly_toman": tomanOf(dig(gm, "by_class.hourly")), "one_off_toman": tomanOf(dig(gm, "by_class.one_off")),
-					"traffic_toman": tomanOf(dig(gm, "by_class.traffic")), "hours": gm["hours"], "traffic_gb": gm["traffic_gb"],
+					"deleted": gm["is_deleted"], "total_rial": rialOf(gm["total"]), "share_percent": share,
+					"hourly_rial": rialOf(dig(gm, "by_class.hourly")), "one_off_rial": rialOf(dig(gm, "by_class.one_off")),
+					"traffic_rial": rialOf(dig(gm, "by_class.traffic")), "hours": gm["hours"], "traffic_gb": gm["traffic_gb"],
 				}))
 			}
 
 			runway := asMap(u["runway"])
 			burn := map[string]any{
-				"daily_burn_toman":      tomanOf(runway["daily_burn"]),
-				"days_left":             runway["days_left"],
-				"explanation":           "Metered charges of the last 24 hours (hourly usage and traffic; one-off charges such as renewals are not a daily burn).",
-				"average_per_day_toman": tomanOf(dig(u, "totals.average_per_day")),
+				"daily_burn_rial":      rialOf(runway["daily_burn"]),
+				"days_left":            runway["days_left"],
+				"explanation":          "Metered charges of the last 24 hours (hourly usage and traffic; one-off charges such as renewals are not a daily burn).",
+				"average_per_day_rial": rialOf(dig(u, "totals.average_per_day")),
 			}
 			if runway["days_left"] != nil {
 				d := num(runway["days_left"])
@@ -108,15 +108,15 @@ func billingSummary(e *engine.Engine) *engine.Tool {
 			}
 
 			out := map[string]any{
-				"period":        p.describe(),
-				"balance_toman": tomanOf(runway["balance"]),
+				"period":       p.describe(),
+				"balance_rial": rialOf(runway["balance"]),
 				"spend": map[string]any{
-					"net_toman":     tomanOf(dig(u, "totals.net")),
-					"charges_toman": tomanOf(dig(u, "totals.charges")),
-					"credits_toman": tomanOf(dig(u, "totals.credits")),
-					"hourly_toman":  tomanOf(dig(u, "totals.by_class.hourly")),
-					"one_off_toman": tomanOf(dig(u, "totals.by_class.one_off")),
-					"traffic_toman": tomanOf(dig(u, "totals.by_class.traffic")),
+					"net_rial":     rialOf(dig(u, "totals.net")),
+					"charges_rial": rialOf(dig(u, "totals.charges")),
+					"credits_rial": rialOf(dig(u, "totals.credits")),
+					"hourly_rial":  rialOf(dig(u, "totals.by_class.hourly")),
+					"one_off_rial": rialOf(dig(u, "totals.by_class.one_off")),
+					"traffic_rial": rialOf(dig(u, "totals.by_class.traffic")),
 				},
 				"burn_rate":       burn,
 				"wallet":          walletSummary(asMap(u["wallet"])),
@@ -124,7 +124,7 @@ func billingSummary(e *engine.Engine) *engine.Tool {
 				"top_services":    top,
 			}
 			if c := digStr(u, "currency.code"); c != "" && c != "IRR" {
-				out["currency_note"] = "This account's amounts are in " + c + ", not rial: the *_toman fields hold the amount in " + c + "."
+				out["currency_note"] = "This account's amounts are in " + c + ", not rial: the *_rial fields hold the amount in " + c + "."
 			}
 
 			var notReadable []string
@@ -142,7 +142,7 @@ func billingSummary(e *engine.Engine) *engine.Tool {
 				sort.Strings(notReadable)
 				out["not_readable_with_this_connection"] = notReadable
 			}
-			return engine.JSONResult(out, "Amounts are in Toman (rial ÷ 10). Every charge of a service: explain_charges {service}; one invoice "+
+			return engine.JSONResult(out, "Amounts are in rial. Every charge of a service: explain_charges {service}; one invoice "+
 				"line by line: explain_invoice {invoice}; the wallet's movements: list_transactions. Suggest savings, but change nothing "+
 				"without the user's explicit request. Panel: "+BillingPanelURL)
 		},
@@ -151,11 +151,11 @@ func billingSummary(e *engine.Engine) *engine.Tool {
 
 func walletSummary(w map[string]any) map[string]any {
 	return compact(map[string]any{
-		"top_ups_toman":           tomanOf(dig(w, "top_ups.amount")),
+		"top_ups_rial":            rialOf(dig(w, "top_ups.amount")),
 		"top_up_count":            dig(w, "top_ups.count"),
-		"credits_toman":           tomanOf(dig(w, "credits.amount")),
-		"refunds_to_bank_toman":   tomanOf(dig(w, "refunds_to_bank.amount")),
-		"other_debits_toman":      tomanOf(dig(w, "other_debits.amount")),
+		"credits_rial":            rialOf(dig(w, "credits.amount")),
+		"refunds_to_bank_rial":    rialOf(dig(w, "refunds_to_bank.amount")),
+		"other_debits_rial":       rialOf(dig(w, "other_debits.amount")),
 		"month_end_invoice_count": dig(w, "invoice_payments.count"),
 	})
 }
@@ -240,14 +240,14 @@ func savingsHints(groups []any, power map[string]string) []string {
 		switch {
 		case fmt.Sprint(gm["status"]) == "suspended" && hourly > 0:
 			hints = append(hints, fmt.Sprintf("%s (service %s) is suspended but still billed by the hour (%s in this period): a suspended server keeps its resources until it is deleted.",
-				name, id, toman(tomanOf(hourly))))
+				name, id, rial(rialOf(hourly))))
 		case id != "" && stoppedStates[power[id]] && hourly > 0:
 			hints = append(hints, fmt.Sprintf("%s (service %s) is powered off but still billed by the hour (%s in this period): a stopped server keeps its resources; if it is not needed, deleting it (after taking a backup) stops the charge.",
-				name, id, toman(tomanOf(hourly))))
+				name, id, rial(rialOf(hourly))))
 		}
 		if traffic := num(dig(gm, "by_class.traffic")); traffic > 0 {
 			hints = append(hints, fmt.Sprintf("%s paid %s for traffic overage (%v GB above its plan): a plan with more included traffic may cost less.",
-				name, toman(tomanOf(traffic)), gm["traffic_gb"]))
+				name, rial(rialOf(traffic)), gm["traffic_gb"]))
 		}
 		if len(hints) >= 8 {
 			break
@@ -268,7 +268,7 @@ func explainCharges(e *engine.Engine) *engine.Tool {
 		Title: "Explain the charges per service",
 		Description: "Every charge of the period per service, in plain words: what each charge was (hourly usage, plan order or renewal, " +
 			"minimum usage, IP change, traffic overage, ...), how it was worked out (hours, GB or times × unit price) and when. Optionally " +
-			"one service (id or name) and a day-by-day total. Amounts in Toman. Read-only.",
+			"one service (id or name) and a day-by-day total. Amounts in rial. Read-only.",
 		Schema: schema(map[string]any{
 			"period":  periodProp,
 			"from":    fromProp,
@@ -319,15 +319,15 @@ func explainCharges(e *engine.Engine) *engine.Tool {
 				"period":   p.describe(),
 				"services": services,
 				"totals": map[string]any{
-					"net_toman":     tomanOf(dig(u, "totals.net")),
-					"hourly_toman":  tomanOf(dig(u, "totals.by_class.hourly")),
-					"one_off_toman": tomanOf(dig(u, "totals.by_class.one_off")),
-					"traffic_toman": tomanOf(dig(u, "totals.by_class.traffic")),
-					"credits_toman": tomanOf(dig(u, "totals.credits")),
+					"net_rial":     rialOf(dig(u, "totals.net")),
+					"hourly_rial":  rialOf(dig(u, "totals.by_class.hourly")),
+					"one_off_rial": rialOf(dig(u, "totals.by_class.one_off")),
+					"traffic_rial": rialOf(dig(u, "totals.by_class.traffic")),
+					"credits_rial": rialOf(dig(u, "totals.credits")),
 				},
 			}
 			if othersTotal != 0 {
-				out["other_services"] = map[string]any{"count": len(groups) - maxServices, "total_toman": tomanOf(othersTotal)}
+				out["other_services"] = map[string]any{"count": len(groups) - maxServices, "total_rial": rialOf(othersTotal)}
 			}
 			if boolArg(args, "by_day", false) {
 				day := p.query(map[string]any{"group_by": "day"})
@@ -339,8 +339,8 @@ func explainCharges(e *engine.Engine) *engine.Tool {
 					for _, d := range asList(dig(v, "data.groups")) {
 						dm := asMap(d)
 						days = append(days, compact(map[string]any{
-							"date": dm["date"], "date_jalali": jalaliOfDate(fmt.Sprint(dm["date"])), "total_toman": tomanOf(dm["total"]),
-							"traffic_toman": tomanOf(dig(dm, "by_class.traffic")), "one_off_toman": tomanOf(dig(dm, "by_class.one_off")),
+							"date": dm["date"], "date_jalali": jalaliOfDate(fmt.Sprint(dm["date"])), "total_rial": rialOf(dm["total"]),
+							"traffic_rial": rialOf(dig(dm, "by_class.traffic")), "one_off_rial": rialOf(dig(dm, "by_class.one_off")),
 						}))
 					}
 					out["by_day"] = days
@@ -348,7 +348,7 @@ func explainCharges(e *engine.Engine) *engine.Tool {
 					out["by_day_error"] = err.Error()
 				}
 			}
-			return engine.JSONResult(out, "Amounts are in Toman (rial ÷ 10). Hourly usage is billed for every hour a service exists, "+
+			return engine.JSONResult(out, "Amounts are in rial. Hourly usage is billed for every hour a service exists, "+
 				"powered on or off, until it is deleted. Explain each charge to the user in their language with its arithmetic.")
 		},
 	}
@@ -359,43 +359,43 @@ func explainGroup(gm map[string]any) map[string]any {
 	for _, c := range asList(gm["charges"]) {
 		cm := asMap(c)
 		charges = append(charges, compact(map[string]any{
-			"what":             cm["label"],
-			"type":             cm["charge_type"],
-			"class":            cm["class"],
-			"quantity":         cm["quantity"],
-			"unit":             cm["unit"],
-			"unit_price_toman": tomanFloat(cm["unit_cost"]),
-			"total_toman":      tomanOf(cm["total"]),
-			"from":             shortTime(cm["first_at"]),
-			"to":               shortTime(cm["last_at"]),
-			"explanation":      chargeExplanation(cm),
+			"what":            cm["label"],
+			"type":            cm["charge_type"],
+			"class":           cm["class"],
+			"quantity":        cm["quantity"],
+			"unit":            cm["unit"],
+			"unit_price_rial": rialFloat(cm["unit_cost"]),
+			"total_rial":      rialOf(cm["total"]),
+			"from":            shortTime(cm["first_at"]),
+			"to":              shortTime(cm["last_at"]),
+			"explanation":     chargeExplanation(cm),
 		}))
 	}
 	return compact(map[string]any{
 		"name": gm["name"], "service_id": gm["service_id"], "resource_id": gm["resource_id"], "kind": gm["kind_label"],
 		"status": gm["status"], "deleted": gm["is_deleted"], "plan": gm["plan_name"], "datacenter": gm["datacenter_name"],
-		"total_toman": tomanOf(gm["total"]), "credits_toman": tomanOf(gm["credits"]), "charges": charges,
+		"total_rial": rialOf(gm["total"]), "credits_rial": rialOf(gm["credits"]), "charges": charges,
 	})
 }
 
 // chargeExplanation is one charge in plain words with its arithmetic.
 func chargeExplanation(c map[string]any) string {
-	total := toman(tomanOf(c["total"]))
-	unitPrice := tomanFloat(c["unit_cost"])
+	total := rial(rialOf(c["total"]))
+	unitPrice := rialFloat(c["unit_cost"])
 	q := c["quantity"]
 	switch fmt.Sprint(c["class"]) {
 	case "traffic":
-		return fmt.Sprintf("%v GB of traffic above the plan's allowance × %s per GB = %s", q, tomanText(unitPrice), total)
+		return fmt.Sprintf("%v GB of traffic above the plan's allowance × %s per GB = %s", q, rialText(unitPrice), total)
 	case "one_off":
 		if n := num(q); n > 1 {
-			return fmt.Sprintf("one-off charge, %v times × %s = %s", q, tomanText(unitPrice), total)
+			return fmt.Sprintf("one-off charge, %v times × %s = %s", q, rialText(unitPrice), total)
 		}
 		return "one-off charge of " + total
 	}
 	if num(c["total"]) < 0 {
-		return "credit / reversal of " + toman(-tomanOf(c["total"]))
+		return "credit / reversal of " + rial(-rialOf(c["total"]))
 	}
-	return fmt.Sprintf("%v hours × %s per hour = %s", q, tomanText(unitPrice), total)
+	return fmt.Sprintf("%v hours × %s per hour = %s", q, rialText(unitPrice), total)
 }
 
 func matchByName(groups []any, name string) []any {
@@ -421,7 +421,7 @@ func explainInvoice(e *engine.Engine) *engine.Tool {
 		Title: "Explain an invoice line by line",
 		Description: "One invoice with every line mapped to the service or resource it was for and what it was for (hourly usage, " +
 			"renewal, IP change, traffic, ...), with quantity × unit price. invoice is its number (e.g. INV-18-3676-1790195404) or " +
-			"\"latest\". Amounts in Toman. Read-only.",
+			"\"latest\". Amounts in rial. Read-only.",
 		Schema: schema(map[string]any{
 			"invoice": map[string]any{"type": "string", "pattern": "^([A-Za-z0-9-]{1,50})$", "description": "Invoice number, or latest."},
 		}, "invoice"),
@@ -458,13 +458,13 @@ func explainInvoice(e *engine.Engine) *engine.Tool {
 					line := compact(map[string]any{
 						"for": lm["name"], "service_id": lm["service_id"], "resource_id": lm["resource_id"], "deleted": lm["is_deleted"],
 						"plan": lm["plan_name"], "datacenter": lm["datacenter_name"], "what": lm["charge_label"], "class": lm["class"],
-						"quantity": lm["quantity"], "unit": lm["unit"], "unit_price_toman": tomanFloat(lm["unit_cost"]),
-						"total_toman": tomanOf(lm["total"]), "from": shortTime(lm["first_at"]), "to": shortTime(lm["last_at"]),
+						"quantity": lm["quantity"], "unit": lm["unit"], "unit_price_rial": rialFloat(lm["unit_cost"]),
+						"total_rial": rialOf(lm["total"]), "from": shortTime(lm["first_at"]), "to": shortTime(lm["last_at"]),
 					})
-					line["explanation"] = fmt.Sprintf("%v %v × %s = %s", lm["quantity"], lm["unit"], tomanText(tomanFloat(lm["unit_cost"])), toman(tomanOf(lm["total"])))
+					line["explanation"] = fmt.Sprintf("%v %v × %s = %s", lm["quantity"], lm["unit"], rialText(rialFloat(lm["unit_cost"])), rial(rialOf(lm["total"])))
 					lines = append(lines, line)
 				}
-				groups = append(groups, map[string]any{"kind": gm["kind_label"], "total_toman": tomanOf(gm["total"]), "lines": lines})
+				groups = append(groups, map[string]any{"kind": gm["kind_label"], "total_rial": rialOf(gm["total"]), "lines": lines})
 			}
 			out := map[string]any{
 				"invoice":           inv["number"],
@@ -473,12 +473,12 @@ func explainInvoice(e *engine.Engine) *engine.Tool {
 				"period_end":        shortTime(dig(inv, "period.end")),
 				"status":            inv["status"],
 				"payment_status":    inv["payment_status"],
-				"total_toman":       tomanOf(inv["total"]),
-				"lines_total_toman": tomanOf(inv["lines_total"]),
+				"total_rial":        rialOf(inv["total"]),
+				"lines_total_rial":  rialOf(inv["lines_total"]),
 				"lines_match_total": inv["matches_invoice_total"],
 				"groups":            groups,
 			}
-			note := "Amounts are in Toman (rial ÷ 10). A usage invoice records charges already taken from the wallet hour by hour; " +
+			note := "Amounts are in rial. A usage invoice records charges already taken from the wallet hour by hour; " +
 				"paying it at month end does not charge again."
 			if m, ok := inv["matches_invoice_total"].(bool); ok && !m {
 				note += " The lines do not add up to the invoice total: tell the user and suggest a support ticket."
@@ -499,7 +499,7 @@ func listTransactions(e *engine.Engine) *engine.Tool {
 		Name:  "list_transactions",
 		Title: "Wallet transactions",
 		Description: "The wallet's transactions in a period, newest first, each with what it was for (top-up through a gateway, " +
-			"support credit, refund, month-end invoice payment, ...). type deposit or withdraw narrows it. Amounts in Toman. Read-only.",
+			"support credit, refund, month-end invoice payment, ...). type deposit or withdraw narrows it. Amounts in rial. Read-only.",
 		Schema: schema(map[string]any{
 			"period": periodProp,
 			"from":   fromProp,
@@ -533,13 +533,13 @@ func listTransactions(e *engine.Engine) *engine.Tool {
 			var items []map[string]any
 			for _, t := range asList(data["items"]) {
 				tm := asMap(t)
-				amount := tomanOf(tm["amount"])
+				amount := rialOf(tm["amount"])
 				if tm["mode"] == "withdraw" {
 					amount = -abs64(amount)
 				}
 				at := fmt.Sprint(tm["created_at"])
 				item := compact(map[string]any{
-					"id": tm["id"], "date": shortTime(at), "type": tm["mode"], "amount_toman": amount, "for": tm["title"],
+					"id": tm["id"], "date": shortTime(at), "type": tm["mode"], "amount_rial": amount, "for": tm["title"],
 					"detail": tm["detail"], "reason": tm["reason"], "moves_money": tm["moves_money"],
 					"invoice": tm["invoice_number"], "gateway": tm["gateway"],
 				})
@@ -552,7 +552,7 @@ func listTransactions(e *engine.Engine) *engine.Tool {
 				items = append(items, item)
 			}
 			out := map[string]any{"period": p.describe(), "transactions": items, "pagination": data["pagination"]}
-			return engine.JSONResult(out, "Amounts are in Toman (rial ÷ 10); withdrawals are negative. moves_money false marks a "+
+			return engine.JSONResult(out, "Amounts are in rial; withdrawals are negative. moves_money false marks a "+
 				"month-end invoice payment: it records usage already taken hour by hour, not a second charge (explain_invoice explains it). "+
 				"Hourly usage itself is not a transaction: billing_summary and explain_charges show it.")
 		},
@@ -664,23 +664,23 @@ func num(v any) float64 {
 	return 0
 }
 
-// tomanOf is a rial amount in whole Toman.
-func tomanOf(v any) int64 { return int64(math.Round(num(v) / 10)) }
+// rialOf is a rial amount, whole.
+func rialOf(v any) int64 { return int64(math.Round(num(v))) }
 
-// tomanFloat is a rial unit price in Toman, to one decimal for small prices.
-func tomanFloat(v any) float64 {
-	t := num(v) / 10
+// rialFloat is a rial unit price, to one decimal for small prices.
+func rialFloat(v any) float64 {
+	t := num(v)
 	if math.Abs(t) >= 100 {
 		return math.Round(t)
 	}
 	return math.Round(t*10) / 10
 }
 
-func tomanText(t float64) string {
+func rialText(t float64) string {
 	if t == math.Trunc(t) {
-		return toman(int64(t))
+		return rial(int64(t))
 	}
-	return strconv.FormatFloat(t, 'f', 1, 64) + " Toman"
+	return strconv.FormatFloat(t, 'f', 1, 64) + " rial"
 }
 
 func abs64(n int64) int64 {
@@ -735,7 +735,7 @@ func compact(m map[string]any) map[string]any {
 				delete(m, k)
 			}
 		case int64:
-			if x == 0 && strings.HasSuffix(k, "_toman") && k != "total_toman" {
+			if x == 0 && strings.HasSuffix(k, "_rial") && k != "total_rial" {
 				delete(m, k)
 			}
 		case bool:

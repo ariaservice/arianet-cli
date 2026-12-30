@@ -333,16 +333,24 @@ func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[str
 						v = BillingView(v, "")
 					}
 					if n, ok := PanelPrice(v); ok {
+						rial, _ := PanelPriceRial(v)
 						count := orderCount(args)
+						// total is the approval wire's amount, in Toman by
+						// backend contract (daily spend cap); totalRial is
+						// what the customer and the AI client read.
 						total := n * count
-						c.Price = planSummary(v, n, count)
+						totalRial := rial * count
+						c.Price = planSummary(v, rial, count)
 						// An hourly plan takes only its first hours at once:
 						// that is what the daily spend cap counts (#1663).
 						if first, hours, ok := FirstCharge(v); ok {
+							firstRial, _, _ := FirstChargeRial(v)
 							total = first * count
-							c.Price += "\n" + FirstChargeLineFa(total, hours)
+							totalRial = firstRial * count
+							c.Price += "\n" + FirstChargeLineFa(totalRial, hours)
 						}
 						c.Amount = &total
+						c.AmountRial = &totalRial
 					}
 				}
 			}
@@ -698,7 +706,8 @@ func panelTitle(t *catalog.Tool) string {
 }
 
 // planSummary is the priced item in plain Persian for the approval page:
-// the plan and its size, the monthly price of one and the total of count.
+// the plan and its size, the monthly price of one and the total of count,
+// in rial.
 func planSummary(v any, monthly, count int64) string {
 	m, _ := v.(map[string]any)
 	if d, ok := m["data"].(map[string]any); ok {
@@ -727,24 +736,21 @@ func planSummary(v any, monthly, count int64) string {
 	if len(parts) > 0 {
 		lines = append(lines, strings.Join(parts, " · "))
 	}
-	price := "ماهانه حدود " + tomanFa(monthly)
+	price := "ماهانه حدود " + RialFa(monthly)
 	cur, _ := m["currency"].(string)
 	if h, ok := number(m["hourly_price"]); ok && h > 0 && (cur == "" || strings.EqualFold(cur, "IRR")) {
-		price = "ساعتی " + tomanFa(ceilDiv(h, 10)) + " · " + price
+		price = "ساعتی " + RialFa(h) + " · " + price
 	}
 	lines = append(lines, price)
 	if count > 1 {
-		lines = append(lines, strconv.FormatInt(count, 10)+" عدد · جمع ماهانه حدود "+tomanFa(monthly*count))
+		lines = append(lines, strconv.FormatInt(count, 10)+" عدد · جمع ماهانه حدود "+RialFa(monthly*count))
 	}
 	return strings.Join(lines, "\n")
 }
 
 // FirstChargeLineFa says, in Persian, what an hourly order takes from the
-// wallet at once and that this is what the daily spend cap counts.
+// wallet at once (amount in rial) and that this is what the daily spend cap
+// counts.
 func FirstChargeLineFa(amount, hours int64) string {
-	return "کسر هنگام سفارش: " + tomanFa(amount) + " (" + strconv.FormatInt(hours, 10) + " ساعت اول؛ همین مبلغ با سقف خرج روزانه مقایسه می‌شود)"
-}
-
-func tomanFa(n int64) string {
-	return strings.TrimSuffix(FormatToman(n), " Toman") + " تومان"
+	return "کسر هنگام سفارش: " + RialFa(amount) + " (" + strconv.FormatInt(hours, 10) + " ساعت اول؛ همین مبلغ با سقف خرج روزانه مقایسه می‌شود)"
 }

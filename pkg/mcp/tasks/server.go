@@ -47,7 +47,11 @@ func createServer(e *engine.Engine) *engine.Tool {
 			if err != nil {
 				return failed(e, "create_server", err)
 			}
+			// amount is the approval wire's price, in Toman by backend
+			// contract (the daily spend cap is stored in Toman); amountRial
+			// is what the customer and the AI client read.
 			amount, ok := engine.PanelPrice(pv)
+			amountRial, _ := engine.PanelPriceRial(pv)
 			if !ok {
 				return engine.ErrorResult("The price of plan " + plan + " could not be read; the user can order it in the panel (" + PanelURL + ").")
 			}
@@ -70,24 +74,26 @@ func createServer(e *engine.Engine) *engine.Tool {
 			// An hourly plan takes only its first hours from the wallet at
 			// once; that, not the monthly price, is what the connection's
 			// daily spend cap counts (arianet-infra-tasks#1663).
-			charge := amount
-			price := toman(amount) + " a month (billed from the wallet while the server exists)"
-			costFa := "هزینه: " + faToman(amount) + " در ماه، از کیف پول."
+			charge, chargeRial := amount, amountRial
+			price := rial(amountRial) + " a month (billed from the wallet while the server exists)"
+			costFa := "هزینه: " + faRial(amountRial) + " در ماه، از کیف پول."
 			if first, hours, ok := engine.FirstCharge(pv); ok {
-				charge = first
+				firstRial, _, _ := engine.FirstChargeRial(pv)
+				charge, chargeRial = first, firstRial
 				price = fmt.Sprintf("%s now (the first %d hour(s); this is what the daily spend cap counts), then about %s a month, billed hourly from the wallet while the server exists",
-					toman(first), hours, toman(amount))
-				costFa = fmt.Sprintf("هنگام سفارش %s (%d ساعت اول) از کیف پول کسر می‌شود؛ بعد از آن ساعتی، حدود %s در ماه.", faToman(first), hours, faToman(amount))
+					rial(firstRial), hours, rial(amountRial))
+				costFa = fmt.Sprintf("هنگام سفارش %s (%d ساعت اول) از کیف پول کسر می‌شود؛ بعد از آن ساعتی، حدود %s در ماه.", faRial(firstRial), hours, faRial(amountRial))
 			}
 			c := engine.Confirmation{
 				Tool:  "create_server",
 				Class: catalog.ClassBillable,
 				Action: fmt.Sprintf("create_server: POST %s/api/v1/servers\nhostname: %s\nplan: %s (%s)\ndatacenter: %s\nos: %s\nlogin: %s",
 					e.Caller().BaseURL(), host, name, specs, dc, osID, auth),
-				Price:   price,
-				Title:   "سفارش سرور «" + host + "»",
-				Summary: "یک سرور با طرح «" + name + "» (" + specs + ") در دیتاسنتر " + dc + " ساخته می‌شود؛ ورود با " + authFa + ". " + costFa,
-				Amount:  &charge,
+				Price:      price,
+				Title:      "سفارش سرور «" + host + "»",
+				Summary:    "یک سرور با طرح «" + name + "» (" + specs + ") در دیتاسنتر " + dc + " ساخته می‌شود؛ ورود با " + authFa + ". " + costFa,
+				Amount:     &charge,
+				AmountRial: &chargeRial,
 			}
 			ok, key, res := approve(ctx, e, c, args)
 			if !ok {
@@ -99,7 +105,7 @@ func createServer(e *engine.Engine) *engine.Tool {
 			}
 			created, _ = engine.Redact(created)
 			sid := firstStr(digStr(created, "data.id"), digStr(created, "id"), digStr(created, "data.server.id"))
-			out := map[string]any{"ordered": true, "server_id": sid, "price": toman(amount) + " a month", "panel_url": PanelURL + "/servers"}
+			out := map[string]any{"ordered": true, "server_id": sid, "price": rial(amountRial) + " a month", "panel_url": PanelURL + "/servers"}
 			if sid == "" {
 				out["answer"] = created
 				return engine.JSONResult(out, "Ordered; follow it in the panel.")

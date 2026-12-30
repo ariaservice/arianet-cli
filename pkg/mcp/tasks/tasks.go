@@ -188,14 +188,16 @@ var projectProp = map[string]any{"type": "string", "pattern": "^[0-9]+$", "descr
 
 func projectLink(project string) string { return PanelURL + "/baas/projects/" + project }
 
-func toman(n int64) string { return engine.FormatToman(n) }
+// rial is a rial amount for English text an AI client reads.
+func rial(n int64) string { return engine.FormatRial(n) }
 
-// faToman is a Toman amount in Persian words for the panel summary.
-func faToman(n int64) string {
+// faRial is a rial amount in Persian for the panel summary the customer
+// approves.
+func faRial(n int64) string {
 	if n == 0 {
 		return "رایگان"
 	}
-	return strings.TrimSuffix(engine.FormatToman(n), " Toman") + " تومان"
+	return engine.RialFa(n)
 }
 
 func plural(n int, one, many string) string {

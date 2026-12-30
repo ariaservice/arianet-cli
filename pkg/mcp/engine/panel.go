@@ -308,7 +308,6 @@ func rialAmount(v any) (float64, bool) {
 	return 0, false
 }
 
-
 // number reads 12,345 / "12345" / 12345 as an integer (rounded up).
 func number(v any) (int64, bool) {
 	switch t := v.(type) {

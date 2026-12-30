@@ -121,6 +121,8 @@ func newPaaSFake(t *testing.T) *paasFake {
 			f.exists = true
 			answer(201, `{"data":{"id":1,"name":"shop","region":"iran-1","status":"active","url":"https://shop.paas.arianet.app",
 				"services":[`+strings.TrimSuffix(paasSvcJSON, "}")+`,"action":"created","env":["DB_HOST"],"build_id":22,"next":null}],"warnings":[],"estimate":`+paasEstimateJSON+`}}`)
+		case path == "/apps/analyze" || path == "/apps/shop/services/web/requirements":
+			answer(200, `{"data":`+paasRequirementsJSON+`}`)
 		case path == "/apps/estimate":
 			answer(200, `{"data":`+paasEstimateJSON+`}`)
 		case strings.HasSuffix(path, "/costs"):
@@ -614,5 +616,59 @@ func TestPaaSMorePrints(t *testing.T) {
 				t.Errorf("%s lacks %q:\n%s", strings.Join(c.args, " "), w, out)
 			}
 		}
+	}
+}
+
+const paasRequirementsJSON = `{"source":{"provider":"github","repo":"acme/fiddle","branch":"main","commit":"c3d62249af77","root_dir":""},
+	"report":{"builder":"dockerfile","port":{"value":8080,"evidence":[]},
+	"components":[{"addon":"postgresql","confidence":"high","why":{"fa":"x","en":"docker-compose runs postgres and the code reads DATABASE_URL"},"wire":[{"name":"DATABASE_URL","value":"postgres://..."}]}],
+	"env":[{"name":"DATABASE_URL","value":"","secret":true,"required":true,"source":"code","wired_by":"postgresql"},
+	{"name":"ADMIN_SETUP_TOKEN","value":"","secret":true,"required":false,"source":"code"}],
+	"migrations":[{"path":"migrations","tool":"sql","note":{"fa":"","en":""}}],"notes":[{"fa":"x","en":"EXPOSE says 8080"}]},
+	"offers":[{"addon":"postgresql","name":{"fa":"x","en":"PostgreSQL database"},"monthly":1200000,"present":null,"missing":true,
+	"fix":{"addon":"postgresql","wire":["web"],"wire_values":{"DATABASE_URL":"postgres://${addon.DB_USERNAME}"},"redeploy":true}}],
+	"analysis_error":null,"service":"web","status":"failed",
+	"crash":{"code":"database_unreachable","addon":"postgresql","line":"dial tcp 127.0.0.1:5432: connection refused",
+	"title":{"fa":"x","en":"The database could not be reached"},"message":{"fa":"x","en":"Nothing listens on 127.0.0.1:5432"}}}`
+
+func TestPaaSRequirements(t *testing.T) {
+	f := newPaaSFake(t)
+	f.take()
+	out := runCaptured(t, newPaaSCmd(), "analyze", "--git-connection", "17", "--repo", "acme/fiddle", "--branch", "main")
+	if got := f.take(); len(got) != 1 || got[0] != "POST /apps/analyze map[branch:main git_account_id:17 repo:acme/fiddle root_dir:]" {
+		t.Errorf("analyze sent %q", got)
+	}
+	for _, want := range []string{"acme/fiddle @ main (c3d62249)", "8080", "PostgreSQL database", "1,200,000", "set by postgresql", "optional", "migrations (sql)", "EXPOSE says 8080"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("analyze lacks %q:\n%s", want, out)
+		}
+	}
+	runCaptured(t, newPaaSCmd(), "analyze", "--repo-url", "https://github.com/acme/fiddle")
+	if got := f.take(); len(got) != 1 || got[0] != "POST /apps/analyze map[branch: repo_url:https://github.com/acme/fiddle root_dir: token:]" {
+		t.Errorf("analyze by URL sent %q", got)
+	}
+	bad := newPaaSCmd()
+	bad.SetArgs([]string{"analyze", "--repo", "acme/fiddle"})
+	bad.SetOut(io.Discard)
+	bad.SetErr(io.Discard)
+	if err := bad.Execute(); err == nil {
+		t.Error("analyze without a source must fail")
+	}
+
+	out = runCaptured(t, newPaaSCmd(), "requirements", "--app", "shop")
+	if got := f.take(); len(got) != 1 || got[0] != "GET /apps/shop/services/web/requirements" {
+		t.Errorf("requirements sent %q", got)
+	}
+	for _, want := range []string{"The database could not be reached", "127.0.0.1:5432", "missing"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("requirements lacks %q:\n%s", want, out)
+		}
+	}
+	runCaptured(t, newPaaSCmd(), "requirements", "web", "--app", "shop", "--fix", "--yes")
+	got := f.take()
+	want := []string{"GET /apps/shop/services/web/requirements",
+		"POST /apps/shop/components map[addon:postgresql redeploy:true wire:[web] wire_values:map[DATABASE_URL:postgres://${addon.DB_USERNAME}]]"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("requirements --fix sent\n%q\nwant\n%q", got, want)
 	}
 }

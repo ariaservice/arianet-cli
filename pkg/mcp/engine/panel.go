@@ -41,11 +41,9 @@ type PanelRequest struct {
 	// Title and Summary are plain-language (the panel shows them first);
 	// Action is the exact technical action.
 	Title, Summary, Action string
-	// Amount is the price in Toman (nil: unknown, which a panel approval
-	// does not accept); PriceText is how it was read. Toman here is the
-	// unit of the approval wire only (backend-panel OAuthServer stores the
-	// approval and compares the daily spend cap in Toman): everything a
-	// customer or an AI client reads is in rial.
+	// Amount is the price in rial (nil: unknown, which a panel approval
+	// does not accept); PriceText is how it was read. The approval wire,
+	// the daily spend cap and everything people read are in rial (#5994).
 	Amount    *int64
 	PriceText string
 	// Billable is true for a purchase (the connection must be allowed to
@@ -58,8 +56,7 @@ type PanelApproval struct {
 	ID     string
 	Status string // pending, approved, denied, expired, consumed
 	URL    string
-	// Amount is the approved price in Toman (the approval wire's unit, by
-	// backend contract; never shown as is).
+	// Amount is the approved price in rial.
 	Amount    *int64
 	ExpiresAt time.Time
 }
@@ -137,18 +134,6 @@ func (e *Engine) TierOf(name string) Tier {
 	return TierConfirm
 }
 
-// PanelPrice is PanelPriceRial in whole Toman, rounded up: the amount the
-// approval wire carries (amount_toman; the backend's daily spend cap is
-// stored and compared in Toman). Never show it: customers and AI clients
-// read rial (PanelPriceRial).
-func PanelPrice(v any) (int64, bool) {
-	n, ok := PanelPriceRial(v)
-	if !ok {
-		return 0, false
-	}
-	return ceilDiv(n, 10), true
-}
-
 // PanelPriceRial reads an exact price in rial from a price answer: the
 // monthly price of the IRR (rial) entry, or a plain amount in rial (IRR)
 // or Toman (IRT, TOMAN: times 10). ok is false when no single price could
@@ -195,7 +180,7 @@ func PanelPriceRial(v any) (int64, bool) {
 
 // BillingView turns a plan that lists its prices per billing mode
 // (vps-service: billing: [{mode, price: {amount, currency, unit},
-// minimum_hours}]) into the shape PanelPrice and FirstCharge read, for the
+// minimum_hours}]) into the shape PanelPriceRial and FirstChargeRial read, for the
 // order's billing mode: prices [{code IRR, monthly, hourly}] and, for an
 // hourly order, cycle hourly with minimum_usage_hours
 // (arianet-infra-tasks#1690). Any other value, a mode the plan does not
@@ -269,18 +254,6 @@ func BillingView(v any, mode string) any {
 	return out
 }
 
-// FirstCharge is FirstChargeRial in whole Toman, rounded up: the amount
-// the approval wire carries and an AI connection's daily spend cap is
-// compared with (arianet-infra-tasks#1663; the backend counts the cap in
-// Toman). Never show it: customers and AI clients read rial.
-func FirstCharge(v any) (charge int64, hours int64, ok bool) {
-	rial, hours, ok := FirstChargeRial(v)
-	if !ok {
-		return 0, 0, false
-	}
-	return ceilDiv(rial, 10), hours, true
-}
-
 // FirstChargeRial reads what ordering an hourly server plan takes from the
 // wallet at once, in rial: the IRR hourly price times the plan's
 // minimum_usage_hours (the core's Plan::calculateRequiredBalance). ok is
@@ -335,7 +308,6 @@ func rialAmount(v any) (float64, bool) {
 	return 0, false
 }
 
-func ceilDiv(n, d int64) int64 { return (n + d - 1) / d }
 
 // number reads 12,345 / "12345" / 12345 as an integer (rounded up).
 func number(v any) (int64, bool) {

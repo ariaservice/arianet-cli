@@ -332,25 +332,19 @@ func (e *Engine) RunGenerated(ctx context.Context, t *catalog.Tool, args map[str
 					} else {
 						v = BillingView(v, "")
 					}
-					if n, ok := PanelPrice(v); ok {
-						rial, _ := PanelPriceRial(v)
+					if rial, ok := PanelPriceRial(v); ok {
 						count := orderCount(args)
-						// total is the approval wire's amount, in Toman by
-						// backend contract (daily spend cap); totalRial is
-						// what the customer and the AI client read.
-						total := n * count
-						totalRial := rial * count
+						// total is the approval's amount in rial: what the
+						// daily spend cap counts and what people read.
+						total := rial * count
 						c.Price = planSummary(v, rial, count)
 						// An hourly plan takes only its first hours at once:
 						// that is what the daily spend cap counts (#1663).
-						if first, hours, ok := FirstCharge(v); ok {
-							firstRial, _, _ := FirstChargeRial(v)
-							total = first * count
-							totalRial = firstRial * count
-							c.Price += "\n" + FirstChargeLineFa(totalRial, hours)
+						if firstRial, hours, ok := FirstChargeRial(v); ok {
+							total = firstRial * count
+							c.Price += "\n" + FirstChargeLineFa(total, hours)
 						}
 						c.Amount = &total
-						c.AmountRial = &totalRial
 					}
 				}
 			}

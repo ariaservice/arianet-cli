@@ -52,6 +52,9 @@ const (
 	BaremetalPrefix = "/baremetal/v1"
 	SMSPrefix       = "/sms/v1"
 	BaaSPrefix      = "/baas/v1"
+	// PaaSPrefix is the App Platform's own service, paas-service (arianet-infra-tasks#5968;
+	// /baas/v1/apps until 2026-12-30).
+	PaaSPrefix = "/paas/v1"
 )
 
 // RegionHeader names the regional install of a product a request is for;

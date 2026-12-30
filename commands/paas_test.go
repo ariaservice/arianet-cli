@@ -52,8 +52,8 @@ func newPaaSFake(t *testing.T) *paasFake {
 	oldPoll, oldLog := paasPoll, paasLogPoll
 	paasPoll, paasLogPoll = time.Millisecond, time.Millisecond
 	t.Cleanup(func() { paasPoll, paasLogPoll = oldPoll, oldLog })
-	productTestServer(t, "table", api.BaaSPrefix, func(w http.ResponseWriter, r *http.Request) {
-		path := strings.TrimPrefix(r.URL.Path, api.BaaSPrefix)
+	productTestServer(t, "table", api.PaaSPrefix, func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, api.PaaSPrefix)
 		raw, _ := io.ReadAll(r.Body)
 		line := r.Method + " " + path
 		if r.URL.RawQuery != "" {

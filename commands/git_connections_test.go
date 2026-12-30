@@ -51,8 +51,8 @@ func newGitConnFake(t *testing.T, output string) *gitConnFake {
 	openBrowser = func(string) error { t.Error("the browser was opened"); return nil }
 	browserUsable = func() bool { return true }
 	t.Cleanup(func() { gitConnectPoll, openBrowser, browserUsable = oldPoll, oldOpen, oldUsable })
-	productTestServer(t, output, api.BaaSPrefix, func(w http.ResponseWriter, r *http.Request) {
-		path := strings.TrimPrefix(r.URL.Path, api.BaaSPrefix)
+	productTestServer(t, output, api.BaaSPrefix+"|"+api.PaaSPrefix, func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, api.BaaSPrefix), api.PaaSPrefix)
 		raw, _ := io.ReadAll(r.Body)
 		line := r.Method + " " + path
 		if r.URL.RawQuery != "" {

@@ -15,6 +15,7 @@ import (
 	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/printer"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 )
 
 // The git command group: account-wide GitHub and GitLab connections
@@ -46,6 +47,15 @@ var openBrowser = func(u string) error {
 		c = exec.Command("xdg-open", u)
 	}
 	return c.Start()
+}
+
+// browserUsable is false where no one can use a browser: not a terminal,
+// or a CI job (connect then only prints the address); tests replace it.
+var browserUsable = func() bool {
+	if os.Getenv("CI") != "" {
+		return false
+	}
+	return term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stderr.Fd()))
 }
 
 // gitConnection is one connection as the API shows it.
@@ -273,7 +283,7 @@ connection appears and prints it.
 
 --install (GitHub) installs the Arianet GitHub app first, on the accounts and repositories it
 may read; --add-account (GitHub) shows GitHub's account picker to link another identity than the
-one signed in. --no-browser only prints the address (open it on any device); --no-wait prints it
+one signed in. --no-browser only prints the address (implied without a terminal or in CI) (open it on any device); --no-wait prints it
 and returns at once. Needs the git:connections:manage scope.`,
 		Example: `  arianet git connections connect github
   arianet git connections connect github --install
@@ -323,7 +333,7 @@ and returns at once. Needs the git:connections:manage scope.`,
 			}
 			fmt.Fprintln(os.Stderr, "Open this address to link your "+provider+" identity (sign in to the panel in the same browser):")
 			fmt.Fprintln(os.Stderr, "  "+u.String())
-			if !noBrowser {
+			if !noBrowser && browserUsable() {
 				if err := openBrowser(u.String()); err != nil {
 					fmt.Fprintln(os.Stderr, "Could not open a browser: open the address above yourself.")
 				}

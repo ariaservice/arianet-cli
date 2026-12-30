@@ -46,10 +46,11 @@ func (f *gitConnFake) take() []string {
 
 func newGitConnFake(t *testing.T, output string) *gitConnFake {
 	f := &gitConnFake{lists: []string{`{"connections":[` + gitConnOcto + `,` + gitConnLab + `]}`}}
-	oldPoll, oldOpen := gitConnectPoll, openBrowser
+	oldPoll, oldOpen, oldUsable := gitConnectPoll, openBrowser, browserUsable
 	gitConnectPoll = time.Millisecond
 	openBrowser = func(string) error { t.Error("the browser was opened"); return nil }
-	t.Cleanup(func() { gitConnectPoll, openBrowser = oldPoll, oldOpen })
+	browserUsable = func() bool { return true }
+	t.Cleanup(func() { gitConnectPoll, openBrowser, browserUsable = oldPoll, oldOpen, oldUsable })
 	productTestServer(t, output, api.BaaSPrefix, func(w http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, api.BaaSPrefix)
 		raw, _ := io.ReadAll(r.Body)
@@ -214,6 +215,17 @@ func TestGitConnectionsConnectSeesARelink(t *testing.T) {
 	f.lists = []string{`{"connections":[` + gitConnLab + `]}`, `{"connections":[` + relinked + `]}`}
 	out := runCaptured(t, newGitCmd(), "connections", "connect", "gitlab", "--no-browser")
 	if !strings.Contains(out, "Linked again gitlab identity ana (connection #18)") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
+func TestGitConnectionsConnectOpensNoBrowserWithoutATerminal(t *testing.T) {
+	f := newGitConnFake(t, "table")
+	browserUsable = func() bool { return false }
+	f.lists = []string{`{"connections":[]}`, `{"connections":[` + gitConnOcto + `]}`}
+	// openBrowser fails the test when called.
+	out := runCaptured(t, newGitCmd(), "connections", "connect", "github")
+	if !strings.Contains(out, "connection #17") {
 		t.Errorf("output:\n%s", out)
 	}
 }

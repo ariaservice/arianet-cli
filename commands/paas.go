@@ -343,8 +343,8 @@ func printEstimate(e paasEstimate) {
 
 func newPaaSCmd() *cobra.Command {
 	p := &product{name: "arianet paas", prefix: api.PaaSPrefix,
-		scopes: "baas:projects:read (list, status, access, quota, estimate, builders, services list/show, instances, logs, metrics, logs download, env list/resolved, env-groups list/show/linked, registry list, drains list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds, previews list), " +
-			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, env-groups create/delete/set/unset/link/unlink, registry add/rm, drains add/update/rm/test, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/update/build/disconnect/rotate-hook, previews enable/disable/delete; " +
+		scopes: "baas:projects:read (list, status, access, quota, estimate, builders, services list/show, instances, logs, metrics, logs download, env list/resolved, env-groups list/show/linked, registry list, drains list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds, previews list, deploys, events, notifications, alerts, budget), " +
+			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, env-groups create/delete/set/unset/link/unlink, registry add/rm, drains add/update/rm/test, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/update/build/disconnect/rotate-hook, previews enable/disable/delete, notifications set/rotate-secret/test, budget set/remove; " +
 			"repository connect --git-connection also needs git:connections:use)",
 		base: func() string { return os.Getenv(EnvBaaSAPIBase) }}
 	s := &paas{p: p}
@@ -387,6 +387,11 @@ arianet apps is the same command.`, "apps")
 		s.releasesCmd(),
 		s.rollbackCmd(),
 		s.buildsCmd(),
+		s.deploysCmd(),
+		s.eventsCmd(),
+		s.notificationsCmd(),
+		s.alertsCmd(),
+		s.budgetCmd(),
 		s.repositoryCmd(),
 		s.previewsCmd(),
 		s.accessCmd(),

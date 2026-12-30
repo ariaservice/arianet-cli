@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/url"
 	"os"
@@ -558,6 +559,69 @@ func printAppStatus(a paasApp) {
 
 // ─── env ─────────────────────────────────────────────────────────────────────
 
+// paasEnvVar is one variable as the API lists it: a secret's value never comes
+// back; a plain variable's does (APIs before the flag list no "secret": all secret).
+type paasEnvVar struct {
+	Name      string  `json:"name"`
+	SHA256    string  `json:"sha256"`
+	Secret    *bool   `json:"secret"`
+	Value     *string `json:"value"`
+	UpdatedAt string  `json:"updated_at"`
+}
+
+func (v paasEnvVar) secret() bool { return v.Secret == nil || *v.Secret }
+
+// envBody is the PUT body: the map form stores every value as a secret (every
+// API version takes it); plain values need the per-variable form.
+func envBody(pairs []envPair, plain bool) map[string]any {
+	if !plain {
+		env := make(map[string]string, len(pairs))
+		for _, p := range pairs {
+			env[p.name] = p.value
+		}
+		return map[string]any{"env": env}
+	}
+	vars := make([]map[string]any, 0, len(pairs))
+	for _, p := range pairs {
+		vars = append(vars, map[string]any{"name": p.name, "value": p.value, "secret": false})
+	}
+	return map[string]any{"vars": vars}
+}
+
+type envPair struct{ name, value string }
+
+// parseDotEnv reads NAME=value lines (# comments, blank lines and "export " are
+// skipped; one pair of surrounding quotes is removed); the later of two equal
+// names wins. bad holds the lines that are not a pair.
+func parseDotEnv(text string) (pairs []envPair, bad []string) {
+	at := map[string]int{}
+	for _, raw := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		k = strings.TrimSpace(strings.TrimPrefix(k, "export "))
+		if !ok || !paasEnvName.MatchString(k) {
+			bad = append(bad, line)
+			continue
+		}
+		v = strings.TrimSpace(v)
+		if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
+			v = v[1 : len(v)-1]
+		}
+		if i, seen := at[k]; seen {
+			pairs[i].value = v
+			continue
+		}
+		at[k] = len(pairs)
+		pairs = append(pairs, envPair{k, v})
+	}
+	return pairs, bad
+}
+
+var paasEnvName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
 func (s *paas) envCmd() *cobra.Command {
 	var service string
 	path := func(app string) string {
@@ -566,9 +630,12 @@ func (s *paas) envCmd() *cobra.Command {
 		}
 		return appPath(app) + "/env"
 	}
+	var show bool
 	list := &cobra.Command{
-		Use: "list", Aliases: []string{"ls"}, Short: "The variables' names and digests (values are never shown)",
-		Example: "  arianet paas env list\n  arianet paas env list --service worker",
+		Use: "list", Aliases: []string{"ls"}, Short: "The variables: name, secret or plain, digest; --show prints plain values",
+		Long: "Lists the variables. A secret's value is never shown again (only its SHA-256); a plain variable's\n" +
+			"value is masked unless --show is given.",
+		Example: "  arianet paas env list\n  arianet paas env list --show\n  arianet paas env list --service worker",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app, err := s.resolveApp(nil)
@@ -579,26 +646,86 @@ func (s *paas) envCmd() *cobra.Command {
 			if err != nil {
 				return nil
 			}
-			var raw json.RawMessage
-			if err := cc.Get(path(app), nil, &raw); err != nil {
+			var vars []paasEnvVar
+			raw, err := paasGet(cc, path(app), nil, &vars)
+			if err != nil {
 				return paasAPIError(err)
 			}
-			printAnswer(raw, []col{{header: "Name", key: "name"}, {header: "SHA-256", key: "sha256"}, {header: "Updated", key: "updated_at"}})
+			if jsonMode() {
+				printRawJSON(raw)
+				return nil
+			}
+			if len(vars) == 0 {
+				printer.Info("No variables.")
+				return nil
+			}
+			rows := make([][]string, 0, len(vars))
+			for _, v := range vars {
+				kind, value := "secret", "•••"
+				if !v.secret() {
+					kind = "plain"
+					if show && v.Value != nil {
+						value = *v.Value
+					}
+				}
+				rows = append(rows, []string{v.Name, kind, value, v.SHA256, v.UpdatedAt})
+			}
+			printer.New(cfg.Output).Table([]string{"Name", "Type", "Value", "SHA-256", "Updated"}, rows)
 			return nil
 		},
 	}
+	list.Flags().BoolVar(&show, "show", false, "print plain variables' values (a secret's value is never shown)")
+
+	var secret, plain bool
 	set := &cobra.Command{
-		Use: "set NAME=value...", Short: "Set variables (the others are kept); services get them at their next release",
-		Example: "  arianet paas env set APP_ENV=production LOG_LEVEL=info\n  arianet paas env set --service worker QUEUE=high",
-		Args:    cobra.MinimumNArgs(1),
+		Use: "set NAME=value...", Short: "Set variables (the others are kept); secret unless --plain",
+		Long: "Sets variables; the others are kept. Every value is a secret (never shown again) unless --plain is\n" +
+			"given. Services get them at their next release (arianet paas redeploy).",
+		Example: "  arianet paas env set DATABASE_URL=postgres://... --secret\n  arianet paas env set APP_ENV=production LOG_LEVEL=info --plain\n" +
+			"  arianet paas env set --service worker QUEUE=high",
+		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			env := map[string]string{}
+			if secret && plain {
+				return errors.New("give --secret or --plain, not both")
+			}
+			var pairs []envPair
 			for _, a := range args {
 				k, v, ok := strings.Cut(a, "=")
 				if !ok || strings.TrimSpace(k) == "" {
 					return fmt.Errorf("%q is not NAME=value", a)
 				}
-				env[strings.TrimSpace(k)] = v
+				pairs = append(pairs, envPair{strings.TrimSpace(k), v})
+			}
+			return s.putEnv(path, pairs, plain)
+		},
+	}
+	set.Flags().BoolVar(&secret, "secret", false, "store the values as secrets (the default)")
+	set.Flags().BoolVar(&plain, "plain", false, "store the values as plain variables (shown in the panel and by env list --show)")
+
+	var importPlain, importYes bool
+	imp := &cobra.Command{
+		Use: "import FILE", Short: "Set the variables of a .env file after a preview",
+		Long: "Reads NAME=value lines from FILE (- for standard input), prints what will be added or replaced, and\n" +
+			"sets them in one change after you confirm (--yes skips the question). Values are secrets unless --plain.",
+		Example: "  arianet paas env import .env\n  arianet paas env import .env.production --yes\n  cat .env | arianet paas env import - --yes",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			var b []byte
+			var err error
+			if args[0] == "-" {
+				b, err = io.ReadAll(cmd.InOrStdin())
+			} else {
+				b, err = os.ReadFile(args[0])
+			}
+			if err != nil {
+				return err
+			}
+			pairs, bad := parseDotEnv(string(b))
+			for _, line := range bad {
+				printer.Warn("Skipped, not NAME=value: " + line)
+			}
+			if len(pairs) == 0 {
+				return errors.New("no NAME=value lines in " + args[0])
 			}
 			app, err := s.resolveApp(nil)
 			if err != nil {
@@ -608,18 +735,43 @@ func (s *paas) envCmd() *cobra.Command {
 			if err != nil {
 				return nil
 			}
-			raw, err := paasSend(cc, "PUT", path(app), map[string]any{"env": env}, nil)
-			if err != nil {
+			var current []paasEnvVar
+			if _, err := paasGet(cc, path(app), nil, &current); err != nil {
 				return paasAPIError(err)
 			}
-			if jsonMode() {
-				printRawJSON(raw)
+			have := map[string]bool{}
+			for _, v := range current {
+				have[v.Name] = true
+			}
+			kind := "secret"
+			if importPlain {
+				kind = "plain"
+			}
+			rows := make([][]string, 0, len(pairs))
+			for _, p := range pairs {
+				action := "add"
+				if have[p.name] {
+					action = "replace"
+				}
+				value := "•••"
+				if importPlain {
+					value = p.value
+				}
+				rows = append(rows, []string{p.name, action, kind, value})
+			}
+			if !jsonMode() {
+				printer.New(cfg.Output).Table([]string{"Name", "Action", "Type", "Value"}, rows)
+			}
+			if !importYes && !confirm(fmt.Sprintf("Set %d variable(s) on %s?", len(pairs), app)) {
+				printer.Info("Cancelled.")
 				return nil
 			}
-			printer.Success(fmt.Sprintf("%d variable(s) set; services get them at their next release (arianet paas redeploy).", len(env)))
-			return nil
+			return s.putEnv(path, pairs, importPlain)
 		},
 	}
+	imp.Flags().BoolVar(&importPlain, "plain", false, "store the values as plain variables")
+	imp.Flags().BoolVarP(&importYes, "yes", "y", false, "skip the confirmation prompt")
+
 	var all, yes bool
 	unset := &cobra.Command{
 		Use: "unset NAME... | --all", Short: "Remove variables",
@@ -658,9 +810,35 @@ func (s *paas) envCmd() *cobra.Command {
 	}
 	unset.Flags().BoolVar(&all, "all", false, "remove every variable")
 	unset.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
-	g := subgroup("env", "The app's (or a service's) environment variables and secrets", nil, list, set, unset)
+	g := subgroup("env", "The app's (or a service's) environment variables and secrets", nil, list, set, imp, unset)
 	g.PersistentFlags().StringVar(&service, "service", "", "a service's own variables (they win over the app's); default the app's")
 	return g
+}
+
+// putEnv sets pairs in one change.
+func (s *paas) putEnv(path func(string) string, pairs []envPair, plain bool) error {
+	app, err := s.resolveApp(nil)
+	if err != nil {
+		return err
+	}
+	cc, err := s.client()
+	if err != nil {
+		return nil
+	}
+	raw, err := paasSend(cc, "PUT", path(app), envBody(pairs, plain), nil)
+	if err != nil {
+		return paasAPIError(err)
+	}
+	if jsonMode() {
+		printRawJSON(raw)
+		return nil
+	}
+	kind := "secret"
+	if plain {
+		kind = "plain"
+	}
+	printer.Success(fmt.Sprintf("%d %s variable(s) set; services get them at their next release (arianet paas redeploy).", len(pairs), kind))
+	return nil
 }
 
 // ─── scale ───────────────────────────────────────────────────────────────────

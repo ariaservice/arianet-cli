@@ -718,7 +718,7 @@ arianet paas deploy --template wordpress --app blog [--set wordpress.memory=1024
 arianet paas apps list | create <name> [--project <id>] | delete <name> [--yes]
 arianet paas status [app]
 arianet paas logs [--service web] [--build 17] [--since 6h] [--until 1h] [--contains error] [--limit 500] [--follow]
-arianet paas env list | set NAME=value... | unset NAME... | unset --all  [--service <name>]
+arianet paas env list [--show] | set NAME=value... [--secret|--plain] | import <.env|-> [--plain] [--yes] | unset NAME... | unset --all  [--service <name>]
 arianet paas scale [--service web] [--cpu 1000] [--memory 2048] [--min 0] [--max 3] [--always-on|--scale-to-zero] [--volume 20]
 arianet paas domains list | add <host> | verify <host> | remove <host>
 arianet paas templates list | show <slug>
@@ -730,6 +730,10 @@ arianet paas repository connect [--service web] --git-connection 17 --repo acme/
 arianet paas repository connect [--service web] --url https://github.com/acme/site [--token-file token.txt] [--branch main]
 arianet paas repository show | build [--ref dev] [--no-wait] | disconnect [--yes] | rotate-hook   [--service web]
 ```
+
+Variables are secrets by default: their value is never shown again, only its SHA-256. `--plain` stores a
+plain variable whose value the panel shows and `env list --show` prints. `env import` reads a .env file,
+previews every name as add or replace, and sets them in one change once you confirm.
 
 `deploy` takes the app from `.arianet/app.json` (written by the first deploy: `{"app": "<name>",
 "region": "...", "url": "..."}`, no secret), else `--app`, else the folder's name. It packs the

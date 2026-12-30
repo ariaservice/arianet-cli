@@ -127,6 +127,10 @@ func newPaaSFake(t *testing.T) *paasFake {
 			answer(200, `{"data":{"currency":"IRR","priced":true,"current_hour":6700,"today":80400,"month_to_date":1876000,"forecast_month":4891000,
 				"from":"2026-12-01T00:00:00Z","to":"2026-12-29T12:00:00Z","lines":[{"app":"shop","service":"web","resource":"cpu","sku":"apps.cpu_hour",
 				"count":280000,"count_unit":"mvcpu_hour","quantity":280,"unit":"vcpu_hour","unit_price":4500,"amount":1260000}]}}`)
+		case r.Method == http.MethodGet && path == "/apps/shop/env":
+			answer(200, `{"data":[{"name":"API_KEY","sha256":"aa11","secret":true,"updated_at":"2026-12-30T10:00:00Z"},
+				{"name":"MODE","sha256":"bb22","secret":false,"value":"production","updated_at":"2026-12-30T10:00:00Z"},
+				{"name":"OLD","sha256":"cc33","updated_at":"2026-12-01T10:00:00Z"}]}`)
 		case path == "/apps/shop/logs":
 			f.mu.Lock()
 			body := `{"data":[]}`
@@ -235,6 +239,9 @@ func TestPaaSRequests(t *testing.T) {
 		{[]string{"env", "list", "--app", "shop"}, []string{"GET /apps/shop/env"}},
 		{[]string{"env", "list", "--app", "shop", "--service", "web"}, []string{"GET /apps/shop/services/web/env"}},
 		{[]string{"env", "set", "--app", "shop", "A=1", "B=x=y"}, []string{"PUT /apps/shop/env map[env:map[A:1 B:x=y]]"}},
+		{[]string{"env", "set", "--app", "shop", "A=1", "--secret"}, []string{"PUT /apps/shop/env map[env:map[A:1]]"}},
+		{[]string{"env", "set", "--app", "shop", "MODE=prod", "B=", "--plain", "--service", "web"}, []string{
+			"PUT /apps/shop/services/web/env map[vars:[map[name:MODE secret:false value:prod] map[name:B secret:false value:]]]"}},
 		{[]string{"env", "unset", "--app", "shop", "A", "B"}, []string{"DELETE /apps/shop/env/A", "DELETE /apps/shop/env/B"}},
 		{[]string{"env", "unset", "--app", "shop", "--all", "--yes", "--service", "web"}, []string{"DELETE /apps/shop/services/web/env"}},
 		{[]string{"scale", "--app", "shop", "--cpu", "1000", "--memory", "1024", "--max", "3", "--always-on"}, []string{
@@ -434,5 +441,70 @@ func TestPaaSHelpers(t *testing.T) {
 	}
 	if _, err := paasTime("yesterday", now); err == nil {
 		t.Error("paasTime accepts nonsense")
+	}
+}
+
+func TestPaaSEnvListShowsPlainValuesOnlyWithShow(t *testing.T) {
+	newPaaSFake(t)
+	out := runCaptured(t, newPaaSCmd(), "env", "list", "--app", "shop")
+	for _, want := range []string{"API_KEY", "secret", "MODE", "plain", "OLD", "•••"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("env list lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "production") {
+		t.Errorf("env list shows a value without --show:\n%s", out)
+	}
+	out = runCaptured(t, newPaaSCmd(), "env", "list", "--app", "shop", "--show")
+	if !strings.Contains(out, "production") {
+		t.Errorf("env list --show lacks the plain value:\n%s", out)
+	}
+	if strings.Count(out, "•••") != 2 {
+		t.Errorf("env list --show must keep both secrets masked:\n%s", out)
+	}
+}
+
+func TestPaaSEnvImportPreviewsThenSetsInOneChange(t *testing.T) {
+	f := newPaaSFake(t)
+	file := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(file, []byte("# db\nexport API_KEY='k2'\nNEW=\"a b\"\nnot a pair\nNEW=c\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.take()
+	out := runCaptured(t, newPaaSCmd(), "env", "import", file, "--app", "shop", "--yes")
+	got := f.take()
+	want := []string{"GET /apps/shop/env", "PUT /apps/shop/env map[env:map[API_KEY:k2 NEW:c]]"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("import requests\n got: %q\nwant: %q", got, want)
+	}
+	for _, want := range []string{"API_KEY", "replace", "NEW", "add", "not a pair"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("import preview lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "k2") {
+		t.Errorf("import preview shows a secret value:\n%s", out)
+	}
+	runCaptured(t, newPaaSCmd(), "env", "import", file, "--app", "shop", "--yes", "--plain")
+	if got := f.take(); len(got) != 2 || got[1] != "PUT /apps/shop/env map[vars:[map[name:API_KEY secret:false value:k2] map[name:NEW secret:false value:c]]]" {
+		t.Errorf("import --plain requests: %q", got)
+	}
+}
+
+func TestPaaSEnvSetRefusesBothFlags(t *testing.T) {
+	f := newPaaSFake(t)
+	f.take()
+	if _, err := runErrCaptured(t, newPaaSCmd(), "env", "set", "--app", "shop", "A=1", "--plain", "--secret"); err == nil || !strings.Contains(err.Error(), "not both") {
+		t.Errorf("err %v", err)
+	}
+	if got := f.take(); len(got) != 0 {
+		t.Errorf("requests sent: %q", got)
+	}
+}
+
+func TestParseDotEnv(t *testing.T) {
+	pairs, bad := parseDotEnv("A=1\r\n\n# c\nexport B = \"x=y\" \n1BAD=2\nNOEQ\nA=3\n")
+	if fmt.Sprint(pairs) != "[{A 3} {B x=y}]" || fmt.Sprint(bad) != "[1BAD=2 NOEQ]" {
+		t.Errorf("pairs %v bad %v", pairs, bad)
 	}
 }

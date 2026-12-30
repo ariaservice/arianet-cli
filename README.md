@@ -731,7 +731,15 @@ arianet paas metrics [--hours 24]
 arianet paas addons list | add <addon> [--size large] [--wire web] [--redeploy] [--from web --command ... --schedule ...] [--dry-run] [--yes]
 arianet paas logs [--service web] [--build 17] [--since 6h] [--until 1h] [--contains error] [--limit 500] [--follow]
 arianet paas logs --live [--service web] [--tail 500]
-arianet paas env list [--show] | set NAME=value... [--secret|--plain] | import <.env|-> [--plain] [--yes] | unset NAME... | unset --all  [--service <name>]
+arianet paas env list [--show] | set NAME=value... [--secret|--plain] [--scope run|build|both] | import <.env|-> [--plain] [--scope ...] [--yes] | unset NAME... | unset --all  [--service <name>]
+arianet paas env resolved [app] [service]              # every variable a service gets, its source, scope and resolved value
+arianet paas env-groups list | create <group> | show <group> [--show] | delete <group> [--yes] | linked [app]
+arianet paas env-groups set <group> NAME=value... [--plain] [--scope run|build|both] | unset <group> NAME...
+arianet paas env-groups link [app] <group> | unlink [app] <group>
+arianet paas registry list | add <name> --host ghcr.io --username <user> --token-stdin | rm <name> [--yes]
+arianet paas services create|update <svc> [--registry-credential ghcr] [--health-timeout 5] [--health-start 300] [--liveness-path /livez] [--shutdown-seconds 20] [--overlap-seconds 30] [--autoscale-cpu 70] [--autoscale-memory 80] [--no-autoscale]
+arianet paas drains list [app] | add [app] --name dd --kind http|loki|syslog --url <url> [--header K=V] [--service web] | update [app] <drain> [...] [--enabled=false] | rm [app] <drain> | test [app] <drain>
+arianet paas logs download [app] [--service web] [--since 2d] [--until 1d] [--out file|-]
 arianet paas scale [--service web] [--cpu 1000] [--memory 2048] [--min 0] [--max 3] [--always-on|--scale-to-zero] [--volume 20] [--dry-run]
 arianet paas domains list | add <host> | verify <host> | dns-check <host> | auto-dns <host> [--yes] | remove <host>
 arianet paas domains add '*.shop.example.com'          # wildcard: every name one level under it (records added by hand)
@@ -760,6 +768,13 @@ build is listed as `skipped` (`paths_unchanged`) and nothing is released.
 Variables are secrets by default: their value is never shown again, only its SHA-256. `--plain` stores a
 plain variable whose value the panel shows and `env list --show` prints. `env import` reads a .env file,
 previews every name as add or replace, and sets them in one change once you confirm.
+A variable's `--scope` is `run` (the running service, the default), `build` (the build only, as a build
+argument) or `both`. A value may refer to another service's variable as `${{service.NAME}}` (e.g.
+`${{db.PASSWORD}}`) or to a platform value as `${{ARIANET_APP_URL}}`; references resolve at deploy time and
+`env resolved` shows the result. Variable groups (`env-groups`) are shared by the apps they are linked to and
+are the lowest layer (group < app < service < platform). A registry credential's token is read from standard
+input with `--token-stdin` and never shown again. Log drains forward the app's lines to an HTTPS endpoint,
+a Loki server or syslog over TLS within seconds; their header values are never shown again.
 
 `deploy` takes the app from `.arianet/app.json` (written by the first deploy: `{"app": "<name>",
 "region": "...", "url": "..."}`, no secret), else `--app`, else the folder's name. It packs the

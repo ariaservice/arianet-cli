@@ -343,8 +343,8 @@ func printEstimate(e paasEstimate) {
 
 func newPaaSCmd() *cobra.Command {
 	p := &product{name: "arianet paas", prefix: api.PaaSPrefix,
-		scopes: "baas:projects:read (list, status, access, quota, estimate, builders, services list/show, instances, logs, metrics, env list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds, previews list), " +
-			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/update/build/disconnect/rotate-hook, previews enable/disable/delete; " +
+		scopes: "baas:projects:read (list, status, access, quota, estimate, builders, services list/show, instances, logs, metrics, logs download, env list/resolved, env-groups list/show/linked, registry list, drains list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds, previews list), " +
+			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, env-groups create/delete/set/unset/link/unlink, registry add/rm, drains add/update/rm/test, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/update/build/disconnect/rotate-hook, previews enable/disable/delete; " +
 			"repository connect --git-connection also needs git:connections:use)",
 		base: func() string { return os.Getenv(EnvBaaSAPIBase) }}
 	s := &paas{p: p}
@@ -377,6 +377,9 @@ arianet apps is the same command.`, "apps")
 		s.statusCmd(),
 		s.logsCmd(),
 		s.envCmd(),
+		s.envGroupsCmd(),
+		s.registryCmd(),
+		s.drainsCmd(),
 		s.scaleCmd(),
 		s.domainsCmd(),
 		s.templatesCmd(),
@@ -579,15 +582,35 @@ type paasEnvVar struct {
 	SHA256    string  `json:"sha256"`
 	Secret    *bool   `json:"secret"`
 	Value     *string `json:"value"`
+	Scope     string  `json:"scope"`
 	UpdatedAt string  `json:"updated_at"`
+}
+
+// envScope is a variable's scope as listed (APIs before scopes list none: run).
+func (v paasEnvVar) envScope() string {
+	if v.Scope == "" {
+		return "run"
+	}
+	return v.Scope
+}
+
+// paasEnvScopes are the scopes a variable can have: run (the running
+// service only, the default), build (the build only) or both.
+var paasEnvScopes = map[string]bool{"run": true, "build": true, "both": true}
+
+func checkEnvScope(scope string) error {
+	if scope != "" && !paasEnvScopes[scope] {
+		return fmt.Errorf("--scope is run, build or both, not %q", scope)
+	}
+	return nil
 }
 
 func (v paasEnvVar) secret() bool { return v.Secret == nil || *v.Secret }
 
 // envBody is the PUT body: the map form stores every value as a secret (every
-// API version takes it); plain values need the per-variable form.
-func envBody(pairs []envPair, plain bool) map[string]any {
-	if !plain {
+// API version takes it); plain values and a scope need the per-variable form.
+func envBody(pairs []envPair, plain bool, scope string) map[string]any {
+	if !plain && scope == "" {
 		env := make(map[string]string, len(pairs))
 		for _, p := range pairs {
 			env[p.name] = p.value
@@ -596,7 +619,11 @@ func envBody(pairs []envPair, plain bool) map[string]any {
 	}
 	vars := make([]map[string]any, 0, len(pairs))
 	for _, p := range pairs {
-		vars = append(vars, map[string]any{"name": p.name, "value": p.value, "secret": false})
+		v := map[string]any{"name": p.name, "value": p.value, "secret": !plain}
+		if scope != "" {
+			v["scope"] = scope
+		}
+		vars = append(vars, v)
 	}
 	return map[string]any{"vars": vars}
 }
@@ -681,25 +708,35 @@ func (s *paas) envCmd() *cobra.Command {
 						value = *v.Value
 					}
 				}
-				rows = append(rows, []string{v.Name, kind, value, v.SHA256, v.UpdatedAt})
+				rows = append(rows, []string{v.Name, kind, v.envScope(), value, v.SHA256, v.UpdatedAt})
 			}
-			printer.New(cfg.Output).Table([]string{"Name", "Type", "Value", "SHA-256", "Updated"}, rows)
+			printer.New(cfg.Output).Table([]string{"Name", "Type", "Scope", "Value", "SHA-256", "Updated"}, rows)
 			return nil
 		},
 	}
 	list.Flags().BoolVar(&show, "show", false, "print plain variables' values (a secret's value is never shown)")
 
 	var secret, plain bool
+	var scope string
 	set := &cobra.Command{
 		Use: "set NAME=value...", Short: "Set variables (the others are kept); secret unless --plain",
 		Long: "Sets variables; the others are kept. Every value is a secret (never shown again) unless --plain is\n" +
-			"given. Services get them at their next release (arianet paas redeploy).",
+			"given. Services get them at their next release (arianet paas redeploy).\n\n" +
+			"--scope says where a variable reaches: run (the running service, the default), build (the build only,\n" +
+			"as a build argument) or both.\n\n" +
+			"A value may refer to another service's variable as ${{service.NAME}} (e.g. ${{db.PASSWORD}}) or to a\n" +
+			"platform value as ${{ARIANET_APP_URL}}; references resolve at deploy time, and a change to a referenced\n" +
+			"variable redeploys the services that use it. arianet paas env resolved shows the result.",
 		Example: "  arianet paas env set DATABASE_URL=postgres://... --secret\n  arianet paas env set APP_ENV=production LOG_LEVEL=info --plain\n" +
-			"  arianet paas env set --service worker QUEUE=high",
+			"  arianet paas env set --service worker QUEUE=high\n  arianet paas env set NPM_TOKEN=... --scope build\n" +
+			"  arianet paas env set --service web 'DB_PASSWORD=${{db.PASSWORD}}'",
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if secret && plain {
 				return errors.New("give --secret or --plain, not both")
+			}
+			if err := checkEnvScope(scope); err != nil {
+				return err
 			}
 			var pairs []envPair
 			for _, a := range args {
@@ -709,13 +746,15 @@ func (s *paas) envCmd() *cobra.Command {
 				}
 				pairs = append(pairs, envPair{strings.TrimSpace(k), v})
 			}
-			return s.putEnv(path, pairs, plain)
+			return s.putEnv(path, pairs, plain, scope)
 		},
 	}
 	set.Flags().BoolVar(&secret, "secret", false, "store the values as secrets (the default)")
 	set.Flags().BoolVar(&plain, "plain", false, "store the values as plain variables (shown in the panel and by env list --show)")
+	set.Flags().StringVar(&scope, "scope", "", "where the values reach: run (the running service, default), build or both")
 
 	var importPlain, importYes bool
+	var importScope string
 	imp := &cobra.Command{
 		Use: "import FILE", Short: "Set the variables of a .env file after a preview",
 		Long: "Reads NAME=value lines from FILE (- for standard input), prints what will be added or replaced, and\n" +
@@ -779,11 +818,15 @@ func (s *paas) envCmd() *cobra.Command {
 				printer.Info("Cancelled.")
 				return nil
 			}
-			return s.putEnv(path, pairs, importPlain)
+			if err := checkEnvScope(importScope); err != nil {
+				return err
+			}
+			return s.putEnv(path, pairs, importPlain, importScope)
 		},
 	}
 	imp.Flags().BoolVar(&importPlain, "plain", false, "store the values as plain variables")
 	imp.Flags().BoolVarP(&importYes, "yes", "y", false, "skip the confirmation prompt")
+	imp.Flags().StringVar(&importScope, "scope", "", "where the values reach: run (default), build or both")
 
 	var all, yes bool
 	unset := &cobra.Command{
@@ -823,13 +866,14 @@ func (s *paas) envCmd() *cobra.Command {
 	}
 	unset.Flags().BoolVar(&all, "all", false, "remove every variable")
 	unset.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
-	g := subgroup("env", "The app's (or a service's) environment variables and secrets", nil, list, set, imp, unset)
+	g := subgroup("env", "The app's (or a service's) environment variables and secrets", nil, list, set, imp, unset,
+		s.envResolvedCmd(&service))
 	g.PersistentFlags().StringVar(&service, "service", "", "a service's own variables (they win over the app's); default the app's")
 	return g
 }
 
 // putEnv sets pairs in one change.
-func (s *paas) putEnv(path func(string) string, pairs []envPair, plain bool) error {
+func (s *paas) putEnv(path func(string) string, pairs []envPair, plain bool, scope string) error {
 	app, err := s.resolveApp(nil)
 	if err != nil {
 		return err
@@ -838,7 +882,7 @@ func (s *paas) putEnv(path func(string) string, pairs []envPair, plain bool) err
 	if err != nil {
 		return nil
 	}
-	raw, err := paasSend(cc, "PUT", path(app), envBody(pairs, plain), nil)
+	raw, err := paasSend(cc, "PUT", path(app), envBody(pairs, plain, scope), nil)
 	if err != nil {
 		return paasAPIError(err)
 	}
@@ -849,6 +893,9 @@ func (s *paas) putEnv(path func(string) string, pairs []envPair, plain bool) err
 	kind := "secret"
 	if plain {
 		kind = "plain"
+	}
+	if scope != "" {
+		kind += " " + scope
 	}
 	printer.Success(fmt.Sprintf("%d %s variable(s) set; services get them at their next release (arianet paas redeploy).", len(pairs), kind))
 	return nil
@@ -1513,7 +1560,8 @@ last hour), --contains filters by text, --follow keeps printing new lines until 
   arianet paas logs --live --service web --tail 200
   arianet paas logs --service web --since 6h --contains error
   arianet paas logs --build 17
-  arianet paas logs --follow`,
+  arianet paas logs --follow
+  arianet paas logs download --since 2d`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if live {
@@ -1620,6 +1668,7 @@ last hour), --contains filters by text, --follow keeps printing new lines until 
 	f.BoolVarP(&follow, "follow", "f", false, "keep printing new lines until interrupted")
 	f.BoolVar(&live, "live", false, "the running instances' latest lines of --service (default web)")
 	f.IntVar(&tail, "tail", 500, "with --live: lines per instance")
+	cmd.AddCommand(s.logsDownloadCmd())
 	return cmd
 }
 

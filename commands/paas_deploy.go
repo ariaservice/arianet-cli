@@ -294,7 +294,7 @@ func parseTemplateSets(sets []string) (map[string]map[string]any, error) {
 func (s *paas) deployCmd() *cobra.Command {
 	var service, dir, template string
 	var dryRun, noWait, yes bool
-	var sets []string
+	var sets, without, with []string
 	cmd := &cobra.Command{
 		Use:   "deploy",
 		Short: "Deploy the app in this folder (no Dockerfile needed), or one from a template",
@@ -312,12 +312,14 @@ The build's output is printed as it runs, then the service is started and the UR
 --dry-run shows what would be sent and, for an existing app, the project file's plan and price.
 
 --template creates the app from a one-click template instead (arianet paas templates list): every
-service is priced first; --set changes a service's resources, e.g. --set web.cpu=1000 --set db.volume=20.`,
+service is priced first; --set changes a service's resources, e.g. --set web.cpu=1000 --set db.volume=20;
+--without leaves an optional part out and --with adds one the template leaves out by default.`,
 		Example: `  cd myApp && arianet paas deploy
   arianet paas deploy --app shop --dir ./backend
   arianet paas deploy --dry-run
   arianet paas deploy --template wordpress --app blog
-  arianet paas deploy --template wordpress --app blog --set wordpress.memory=1024 --set db.volume=10 --yes`,
+  arianet paas deploy --template wordpress --app blog --set wordpress.memory=1024 --set db.volume=10 --yes
+  arianet paas deploy --template laravel --app shop --without redis --yes`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if dir == "" {
@@ -342,10 +344,10 @@ service is priced first; --set changes a service's resources, e.g. --set web.cpu
 				return err
 			}
 			if template != "" {
-				return s.deployTemplate(abs, name, template, sets, dryRun, noWait, yes)
+				return s.deployTemplate(abs, name, template, templateChoice{sets: sets, without: splitList(without), with: splitList(with)}, dryRun, noWait, yes)
 			}
-			if len(sets) > 0 {
-				return errors.New("--set is for --template; change a service with arianet paas scale")
+			if len(sets) > 0 || len(without) > 0 || len(with) > 0 {
+				return errors.New("--set, --without and --with are for --template; change a service with arianet paas scale")
 			}
 			return s.deploySource(abs, name, service, dryRun, noWait)
 		},
@@ -358,6 +360,8 @@ service is priced first; --set changes a service's resources, e.g. --set web.cpu
 	f.StringVar(&template, "template", "", "create the app from a one-click template (arianet paas templates list)")
 	f.StringArrayVar(&sets, "set", nil, "with --template: a service's resource, <service>.<cpu|memory|volume|min|max|always-on>=<value> (repeatable)")
 	f.BoolVarP(&yes, "yes", "y", false, "with --template: create without asking after the price")
+	f.StringArrayVar(&without, "without", nil, "with --template: leave out an optional part (repeatable or comma separated)")
+	f.StringArrayVar(&with, "with", nil, "with --template: add a part the template leaves out by default (repeatable or comma separated)")
 	return cmd
 }
 
@@ -669,8 +673,13 @@ func (s *paas) waitRunning(cc *api.CloudClient, app string, deadline time.Time) 
 	}
 }
 
-func (s *paas) deployTemplate(dir, name, template string, sets []string, dry, noWait, yes bool) error {
-	overrides, err := parseTemplateSets(sets)
+// templateChoice is what deploy --template changes in the template.
+type templateChoice struct {
+	sets, without, with []string
+}
+
+func (s *paas) deployTemplate(dir, name, template string, choice templateChoice, dry, noWait, yes bool) error {
+	overrides, err := parseTemplateSets(choice.sets)
 	if err != nil {
 		return err
 	}
@@ -680,8 +689,18 @@ func (s *paas) deployTemplate(dir, name, template string, sets []string, dry, no
 	}
 	tpath := "/app-templates/" + url.PathEscape(template)
 	var t paasTemplate
+	changes := map[string]any{}
 	if len(overrides) > 0 {
-		_, err = paasSend(cc, "POST", tpath+"/estimate", map[string]any{"services": overrides}, &t)
+		changes["services"] = overrides
+	}
+	if len(choice.without) > 0 {
+		changes["without"] = choice.without
+	}
+	if len(choice.with) > 0 {
+		changes["with"] = choice.with
+	}
+	if len(changes) > 0 {
+		_, err = paasSend(cc, "POST", tpath+"/estimate", changes, &t)
 	} else {
 		_, err = paasGet(cc, tpath, nil, &t)
 	}
@@ -698,8 +717,8 @@ func (s *paas) deployTemplate(dir, name, template string, sets []string, dry, no
 		return nil
 	}
 	body := map[string]any{"name": name, "template": template}
-	if len(overrides) > 0 {
-		body["services"] = overrides
+	for k, v := range changes {
+		body[k] = v
 	}
 	var r paasProjectResult
 	if _, err := paasSend(cc, "POST", "/apps/from-template", body, &r); err != nil {

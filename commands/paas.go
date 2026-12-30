@@ -343,8 +343,8 @@ func printEstimate(e paasEstimate) {
 
 func newPaaSCmd() *cobra.Command {
 	p := &product{name: "arianet paas", prefix: api.BaaSPrefix,
-		scopes: "baas:view (list, status, logs, env list, domains list, templates, costs, releases, builds), " +
-			"baas:apps:manage (deploy, create, delete, env set/unset, scale, domains add/verify/remove, pause, resume, redeploy, rollback, repository connect/build/disconnect/rotate-hook; " +
+		scopes: "baas:projects:read (list, status, access, estimate, builders, services list/show, instances, logs, metrics, env list, domains list/dns-check, templates, addons list, project plan, costs, releases, builds), " +
+			"baas:apps:manage (deploy, create, delete, link-project, services create/update/delete, starter, project apply, addons add, env set/unset, scale, domains add/verify/auto-dns/remove, pause, resume, redeploy, rollback, repository connect/build/disconnect/rotate-hook; " +
 			"repository connect --git-connection also needs git:connections:use)",
 		base: func() string { return os.Getenv(EnvBaaSAPIBase) }}
 	s := &paas{p: p}
@@ -385,6 +385,16 @@ arianet apps is the same command.`, "apps")
 		s.rollbackCmd(),
 		s.buildsCmd(),
 		s.repositoryCmd(),
+		s.accessCmd(),
+		s.estimateCmd(),
+		s.buildersCmd(),
+		s.linkCmd(),
+		s.servicesCmd(),
+		s.instancesCmd(),
+		s.starterCmd(),
+		s.projectCmd(),
+		s.metricsCmd(),
+		s.addonsCmd(),
 		s.serviceActionCmd("pause", "Stop a service (no instances); its volume and releases are kept, only the volume is billed", "/pause", "paused"),
 		s.serviceActionCmd("resume", "Start a paused service again", "/resume", "resumed"),
 		s.serviceActionCmd("redeploy", "Apply a service again with its live release (a restart)", "/redeploy", "being redeployed"),
@@ -668,14 +678,16 @@ func (s *paas) envCmd() *cobra.Command {
 func (s *paas) scaleCmd() *cobra.Command {
 	var service string
 	var cpu, mem, minI, maxI, vol int64
-	var alwaysOn, scaleToZero bool
+	var alwaysOn, scaleToZero, dryRun bool
 	cmd := &cobra.Command{
 		Use:   "scale",
 		Short: "Change a service's CPU, memory, instances, always-on and volume; prints the new price",
 		Long: `Change a service's resources. Only the flags given change. A scale-to-zero web service stops when
 idle and is billed only while it runs; --always-on keeps at least one instance. A volume grows,
-never shrinks, and a service with a volume runs one instance.`,
+never shrinks, and a service with a volume runs one instance. The new price is printed after the
+change; --dry-run prints the price of the new settings and changes nothing.`,
 		Example: `  arianet paas scale --cpu 1000 --memory 2048
+  arianet paas scale --cpu 1000 --memory 2048 --dry-run
   arianet paas scale --service web --min 1 --max 3 --always-on
   arianet paas scale --service db --volume 20`,
 		Args: cobra.NoArgs,
@@ -720,6 +732,29 @@ never shrinks, and a service with a volume runs one instance.`,
 			if err != nil {
 				return nil
 			}
+			if dryRun {
+				var cur paasService
+				if _, err := paasGet(cc, servicePath(app, service), nil, &cur); err != nil {
+					return paasAPIError(err)
+				}
+				next := map[string]any{"name": cur.Name, "kind": cur.Kind, "cpu_millis": cur.CPUMillis, "memory_mb": cur.MemoryMB,
+					"instances_min": cur.InstancesMin, "instances_max": cur.InstancesMax, "always_on": cur.AlwaysOn, "volume_gb": cur.VolumeGB}
+				for k, v := range body {
+					next[k] = v
+				}
+				var est paasEstimate
+				raw, err := paasSend(cc, "POST", "/apps/estimate", map[string]any{"services": []map[string]any{next}}, &est)
+				if err != nil {
+					return paasAPIError(err)
+				}
+				if jsonMode() {
+					printRawJSON(raw)
+					return nil
+				}
+				printer.Info(fmt.Sprintf("Service %s with the new settings (nothing changed):", service))
+				printEstimate(est)
+				return nil
+			}
 			var sv paasService
 			raw, err := paasSend(cc, "PATCH", servicePath(app, service), body, &sv)
 			if err != nil {
@@ -749,6 +784,7 @@ never shrinks, and a service with a volume runs one instance.`,
 	f.BoolVar(&alwaysOn, "always-on", false, "keep at least one instance running (billed every hour)")
 	f.BoolVar(&scaleToZero, "scale-to-zero", false, "stop when idle, billed only while running (web services)")
 	f.Int64Var(&vol, "volume", 0, "the persistent volume's size in GB (grows, never shrinks)")
+	f.BoolVar(&dryRun, "dry-run", false, "print the price of the new settings; change nothing")
 	return cmd
 }
 
@@ -866,10 +902,12 @@ func (s *paas) domainsCmd() *cobra.Command {
 		return inner(cmd, args)
 	}
 	remove.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
-	return subgroup("domains", "Custom domains: add, verify (CNAME + TXT), remove", []string{"domain"},
+	dns := s.domainDNSCmds()
+	return subgroup("domains", "Custom domains: add, verify (CNAME + TXT), automatic DNS, remove", []string{"domain"},
 		list,
 		one("add <hostname>", "Connect a custom domain and print the CNAME and TXT records to add", "  arianet paas domains add www.example.com", "POST", "", ""),
 		one("verify <hostname>", "Check the domain's records now", "  arianet paas domains verify www.example.com", "POST", "/verify", ""),
+		dns[0], dns[1],
 		remove)
 }
 
@@ -1257,20 +1295,25 @@ func (l paasLogLine) text() string {
 
 func (s *paas) logsCmd() *cobra.Command {
 	var service, build, since, until, contains string
-	var limit int
-	var follow bool
+	var limit, tail int
+	var follow, live bool
 	cmd := &cobra.Command{
 		Use:   "logs",
 		Short: "The app's logs (a service's or a build's): history by time and text, or --follow",
 		Long: `Print the app's log lines, oldest first: every service's stdout and stderr and the builds' output,
 kept as the plan says. --service or --build narrows them, --since/--until pick the time (default the
-last hour), --contains filters by text, --follow keeps printing new lines until interrupted.`,
+last hour), --contains filters by text, --follow keeps printing new lines until interrupted.
+--live prints the last --tail lines of each running instance of --service straight from it.`,
 		Example: `  arianet paas logs
+  arianet paas logs --live --service web --tail 200
   arianet paas logs --service web --since 6h --contains error
   arianet paas logs --build 17
   arianet paas logs --follow`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if live {
+				return s.liveLogs(service, tail)
+			}
 			if limit < 1 || limit > 5000 {
 				return errors.New("--limit is 1 to 5000")
 			}
@@ -1370,6 +1413,8 @@ last hour), --contains filters by text, --follow keeps printing new lines until 
 	f.StringVar(&contains, "contains", "", "only lines containing this text")
 	f.IntVar(&limit, "limit", 500, "lines (1-5000): the latest")
 	f.BoolVarP(&follow, "follow", "f", false, "keep printing new lines until interrupted")
+	f.BoolVar(&live, "live", false, "the running instances' latest lines of --service (default web)")
+	f.IntVar(&tail, "tail", 500, "with --live: lines per instance")
 	return cmd
 }
 

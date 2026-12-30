@@ -709,18 +709,29 @@ needed: the language is detected on the platform; your own Dockerfile wins, `ari
 overrides), from a GitHub/GitLab repository or from an image, at `https://<app>.paas.arianet.app`
 and your own domains. Services are billed per hour for the CPU, memory and volume they reserve
 (a scale-to-zero web service only while it runs) plus egress, from the wallet; `costs` prints the
-invoice's lines. Token scopes: `baas:view` (reads) and `baas:apps:manage` (every change).
+invoice's lines. Token scopes: `baas:projects:read` (reads) and `baas:apps:manage` (every change).
 
 ```bash
 cd myApp && arianet paas deploy               # create the app (named after the folder) and deploy
 arianet paas deploy [--app shop] [--dir .] [--service web] [--dry-run] [--no-wait]
-arianet paas deploy --template wordpress --app blog [--set wordpress.memory=1024 --set db.volume=10] [--yes]
+arianet paas deploy --template wordpress --app blog [--set wordpress.memory=1024 --set db.volume=10] [--without redis] [--with cron] [--yes]
 arianet paas apps list | create <name> [--project <id>] | delete <name> [--yes]
+arianet paas link-project [app] --project <id> | --unlink
 arianet paas status [app]
+arianet paas access                                   # available here, limits and what is in use
+arianet paas estimate [--kind web] [--cpu 500] [--memory 512] [--min 0] [--max 1] [--always-on] [--volume 0]
+arianet paas services list | show <svc> | create <svc> [--kind web|worker|cron] [--image redis:7] [--port 8080] [--schedule "0 3 * * *"] ... | update <svc> [flags] | delete <svc> [--yes]
+arianet paas instances [--service web]
+arianet paas starter [--service web] [--no-wait]       # build the starter project again
+arianet paas builders
+arianet paas project plan | apply [--file arianet.yaml] [--yes]
+arianet paas metrics [--hours 24]
+arianet paas addons list | add <addon> [--size large] [--wire web] [--redeploy] [--from web --command ... --schedule ...] [--dry-run] [--yes]
 arianet paas logs [--service web] [--build 17] [--since 6h] [--until 1h] [--contains error] [--limit 500] [--follow]
+arianet paas logs --live [--service web] [--tail 500]
 arianet paas env list | set NAME=value... | unset NAME... | unset --all  [--service <name>]
-arianet paas scale [--service web] [--cpu 1000] [--memory 2048] [--min 0] [--max 3] [--always-on|--scale-to-zero] [--volume 20]
-arianet paas domains list | add <host> | verify <host> | remove <host>
+arianet paas scale [--service web] [--cpu 1000] [--memory 2048] [--min 0] [--max 3] [--always-on|--scale-to-zero] [--volume 20] [--dry-run]
+arianet paas domains list | add <host> | verify <host> | dns-check <host> | auto-dns <host> [--yes] | remove <host>
 arianet paas templates list | show <slug>
 arianet paas costs [--all]
 arianet paas releases [--service web] | rollback <release-id> [--service web]

@@ -7277,7 +7277,7 @@
           "Images"
         ],
         "summary": "Sign a link to copy a custom image to another region",
-        "description": "A link, good for 24 hours, that streams an available custom image out of its region. To copy the image, import that link in the other region (POST /images with url and the same os_type and boot_mode): the other region fetches it from this one. Whoever holds the link can download the image; it stops working when the image is deleted.",
+        "description": "A link, good for 24 hours, that streams an available custom image out of its region. To copy the image, import that link in the other region (POST /images with url and the same os_type and boot_mode): the other region fetches it from this one. Whoever holds the link can download the image; it stops working when the image is deleted. Out of a region nothing abroad reaches (iran-1), a copy is pushed instead: open an upload of size in the other region, sign a ticket there (POST /images/{id}/actions/upload-ticket) and give it to this region (POST /images/{id}/actions/push).",
         "responses": {
           "200": {
             "description": "OK.",
@@ -7323,6 +7323,18 @@
                         },
                         "disk_gb": {
                           "type": "integer"
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "disk",
+                            "iso"
+                          ]
+                        },
+                        "size": {
+                          "type": "integer",
+                          "format": "int64",
+                          "description": "The image data's exact length in bytes: the upload.size of a pushed copy (0 when the datacenter could not say)."
                         }
                       }
                     }
@@ -7342,6 +7354,285 @@
           },
           "409": {
             "description": "The image is not available yet (image_not_ready)."
+          }
+        }
+      }
+    },
+    "/images/{id}/actions/upload-ticket": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "post": {
+        "operationId": "createCustomImageUploadTicket",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Sign a ticket another region pushes a custom image's file to",
+        "description": "For a custom image created with upload that still waits for its file: a link, good for 48 hours, that takes the file in pieces without a token (GET and PUT /public/image-uploads/{token}). Give it to the region the image is copied from (POST /images/{id}/actions/push there). Whoever holds the ticket can send this image's file.",
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "expires_at",
+                        "size",
+                        "piece_size"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "expires_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "size": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "piece_size": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The image is imported from a URL (not_an_upload) or no longer waits for its file (upload_closed)."
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/images/{id}/actions/push": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "post": {
+        "operationId": "pushCustomImage",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Send a custom image to another region's upload ticket",
+        "description": "Copies an available custom image to another region that this one reaches but that does not reach it: this region sends the image to the ticket the destination signed, in pieces, sending a failed piece again and going on where the destination stands after an interruption. Progress is the returned action's; the destination's import action then checks and stores the image.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "url"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "The ticket of POST /images/{id}/actions/upload-ticket in the destination region."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "action_id"
+                  ],
+                  "properties": {
+                    "action_id": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The image is not available yet (image_not_ready), or is already being sent (push_in_progress)."
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/public/image-uploads/{token}": {
+      "parameters": [
+        {
+          "name": "token",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getImageUploadByTicket",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Where an upload stands, by its ticket",
+        "description": "GET /images/{id}/upload for the image an upload ticket names (the ticket is the credential; no token).",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImageUpload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "Too many refused tickets from this address."
+          }
+        }
+      },
+      "put": {
+        "operationId": "uploadImagePieceByTicket",
+        "tags": [
+          "Images"
+        ],
+        "summary": "Send a piece of a custom image's file, by its ticket",
+        "description": "PUT /images/{id}/upload for the image an upload ticket names (the ticket is the credential; no token). Used by another region to push a copy.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "The piece's first byte in the file."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Piece stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ImageUpload"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "The piece does not continue the upload (code wrong_offset, with received: send from there), or another piece is still arriving (upload_busy), or the image no longer waits for its file (upload_closed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "received": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "411": {
+            "description": "No Content-Length."
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          },
+          "429": {
+            "description": "Too many refused tickets from this address."
           }
         }
       }

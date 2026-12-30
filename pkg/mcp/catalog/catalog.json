@@ -22,7 +22,7 @@
     "ssh-keys:write"
    ],
    "spec": "specs/api.yaml",
-   "spec_sha256": "9f99e9c9da03d5ee785f987b5ab7371d4059a5d6b0bc136dbc59296b8bc72df5"
+   "spec_sha256": "bb21a9abfa12b817586652e9e9d70c6a1633260ce1186d45f6ecddd8492faf60"
   },
   {
    "key": "cloud",
@@ -34,7 +34,7 @@
     "cloud:servers:write"
    ],
    "spec": "specs/cloud.json",
-   "spec_sha256": "f6eff15f9af37f29ffd5ddd55899931226af08503e1f1fb2214b8e6719dc007d"
+   "spec_sha256": "55242462c60e07f066a3be0e3c87dffbb964e96039b38b91036f9a932838a28c"
   },
   {
    "key": "hosting",
@@ -46,7 +46,7 @@
     "hosting:accounts:write"
    ],
    "spec": "specs/hosting.json",
-   "spec_sha256": "051fee0da32e1ac6426a0e3518a2319184cdad8d500a87a7d1f451a91232c0c0"
+   "spec_sha256": "1749eba42a6919a2c8844d70bc71cc81caa06ff26d3803131f053a7c16b791f2"
   },
   {
    "key": "vps",
@@ -58,7 +58,7 @@
     "vps:servers:write"
    ],
    "spec": "specs/vps.json",
-   "spec_sha256": "8aa1cc97b27d5a47feec70644da7bc07be3ebd2d29b890a6bbcb83f0244450ef"
+   "spec_sha256": "15a8aa51af84346269b8da8b008d3554d104f5d2385c7e1c46112039ed516eaf"
   },
   {
    "key": "baremetal",
@@ -70,7 +70,7 @@
     "baremetal:servers:write"
    ],
    "spec": "specs/baremetal.json",
-   "spec_sha256": "e100cec22d43680dc80e66e2717e8241b24fabfba949be74f464dd2dbcbd4d51"
+   "spec_sha256": "9e14d6c841de5e47d63f094494f2929afba42315ef35db3a60a66a0b0f3dddd9"
   },
   {
    "key": "sms",
@@ -85,7 +85,7 @@
     "sms:templates:write"
    ],
    "spec": "specs/sms.json",
-   "spec_sha256": "e208c2bdfbd51a1638cfcebd42149bdd7260271398984604d7bd516df92033c6"
+   "spec_sha256": "05135a5368e7cbcb515a4e78cafd68a28f767d33a88f31694a26b5953cc2fd9d"
   },
   {
    "key": "baas",
@@ -104,7 +104,7 @@
     "baas:git:manage"
    ],
    "spec": "specs/baas.json",
-   "spec_sha256": "0d52dd9f630bbfb0911d86cf644a8249aecbacfaa3561e56ef310378ab1d783a"
+   "spec_sha256": "89a2db38bcd11cff0b0b1886dc1ec7346b21989b59b1805a154cb946faa0999a"
   },
   {
    "key": "exec",
@@ -116,7 +116,7 @@
     "servers:exec"
    ],
    "spec": "specs/exec.json",
-   "spec_sha256": "43736587847d5888e0ccd10f5f8a1b1ebc26e10225e629215d427adca38900fb"
+   "spec_sha256": "62205dbae48f8c43e311ec784db43fed465b47ca33976ac67e80215773f95ce2"
   }
  ],
  "tools": [
@@ -2427,6 +2427,54 @@
     "required": [
      "id",
      "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_createCustomImageUploadTicket",
+   "product": "cloud",
+   "operation_id": "createCustomImageUploadTicket",
+   "method": "POST",
+   "path": "/images/{id}/actions/upload-ticket",
+   "title": "Sign a ticket another region pushes a custom image's file to",
+   "description": "Sign a ticket another region pushes a custom image's file to. For a custom image created with upload that still waits for its file: a link, good for 48 hours, that takes the file in pieces without a token (GET and PUT /public/image-uploads/{token}). Give it to the region the image is copied from (POST /images/{id}/actions/push there). Whoever holds the ticket can send this image's file.\n[cloud] API: POST /cloud/v1/images/{id}/actions/upload-ticket; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
     ],
     "type": "object"
    }
@@ -4781,7 +4829,7 @@
    "method": "POST",
    "path": "/images/{id}/actions/export",
    "title": "Sign a link to copy a custom image to another region",
-   "description": "Sign a link to copy a custom image to another region. A link, good for 24 hours, that streams an available custom image out of its region. To copy the image, import that link in the other region (POST /images with url and the same os_type and boot_mode): the other region fetches it from this one. Whoever holds the link can download the image; it stops working when the image is deleted.\n[cloud] API: POST /cloud/v1/images/{id}/actions/export; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
+   "description": "Sign a link to copy a custom image to another region. A link, good for 24 hours, that streams an available custom image out of its region. To copy the image, import that link in the other region (POST /images with url and the same os_type and boot_mode): the other region fetches it from this one. Whoever holds the link can download the image; it stops working when the image is deleted. Out of a region nothing abroad reaches (iran-1), a copy is pushed instead: open an upload…\n[cloud] API: POST /cloud/v1/images/{id}/actions/export; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
    "class": "write",
    "why": "POST changes state",
    "scopes": [
@@ -5394,6 +5442,45 @@
     },
     "required": [
      "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "cloud_getImageUploadByTicket",
+   "product": "cloud",
+   "operation_id": "getImageUploadByTicket",
+   "method": "GET",
+   "path": "/public/image-uploads/{token}",
+   "title": "Where an upload stands, by its ticket",
+   "description": "Where an upload stands, by its ticket. GET /images/{id}/upload for the image an upload ticket names (the ticket is the credential; no token).\n[cloud] API: GET /cloud/v1/public/image-uploads/{token}; token scope: one of cloud:servers:read, cloud:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "token",
+     "arg": "token",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "token": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
     ],
     "type": "object"
    }
@@ -8817,6 +8904,72 @@
    }
   },
   {
+   "name": "cloud_pushCustomImage",
+   "product": "cloud",
+   "operation_id": "pushCustomImage",
+   "method": "POST",
+   "path": "/images/{id}/actions/push",
+   "title": "Send a custom image to another region's upload ticket",
+   "description": "Send a custom image to another region's upload ticket. Copies an available custom image to another region that this one reaches but that does not reach it: this region sends the image to the ticket the destination signed, in pieces, sending a failed piece again and going on where the destination stands after an interruption. Progress is the returned action's; the destination's import action then checks and stores the image.\n[cloud] API: POST /cloud/v1/images/{id}/actions/push; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "properties": {
+       "url": {
+        "description": "The ticket of POST /images/{id}/actions/upload-ticket in the destination region.",
+        "format": "uri",
+        "type": "string"
+       }
+      },
+      "required": [
+       "url"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Resource id.",
+      "minimum": 1,
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "cloud_replaceFirewall",
    "product": "cloud",
    "operation_id": "replaceFirewall",
@@ -10409,6 +10562,72 @@
    }
   },
   {
+   "name": "cloud_uploadImagePieceByTicket",
+   "product": "cloud",
+   "operation_id": "uploadImagePieceByTicket",
+   "method": "PUT",
+   "path": "/public/image-uploads/{token}",
+   "title": "Send a piece of a custom image's file, by its ticket",
+   "description": "Send a piece of a custom image's file, by its ticket. PUT /images/{id}/upload for the image an upload ticket names (the ticket is the credential; no token). Used by another region to push a copy.\n[cloud] API: PUT /cloud/v1/public/image-uploads/{token}; token scope: one of cloud:servers:read, cloud:servers:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "scopes": [
+    "cloud:servers:read",
+    "cloud:servers:write"
+   ],
+   "params": [
+    {
+     "name": "token",
+     "arg": "token",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "offset",
+     "arg": "offset",
+     "in": "query",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/octet-stream",
+    "required": true,
+    "binary": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body_file": {
+      "description": "Path of a local file sent as the request body (application/octet-stream).",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "offset": {
+      "description": "The piece's first byte in the file.",
+      "format": "int64",
+      "minimum": 0,
+      "type": "integer"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "token": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "offset",
+     "body_file"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "cloud_volumeAction",
    "product": "cloud",
    "operation_id": "volumeAction",
@@ -10532,8 +10751,8 @@
    "operation_id": "accountOperation",
    "method": "POST",
    "path": "/accounts/{id}/actions/{op}",
-   "title": "change_plan {plan_id}, renew a lapsed term, or reset {password}: the account wiped back to a fresh one (same server, us…",
-   "description": "change_plan {plan_id}, renew a lapsed term, or reset {password}: the account wiped back to a fresh one (same server, username, domain, plan and paid term; files, mail, databases and DNS zone deleted; no charge; never for a reseller). On a reseller change_plan (to another reseller plan) and renew also need hosting:reseller:manage\n[hosting] API: POST /hosting/v1/accounts/{id}/actions/{op}; token scope: hosting:accounts:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
+   "title": "change_plan {plan_id?, term?} (a higher plan, a longer term, or both; either omitted is the account's own; see GET /acc…",
+   "description": "change_plan {plan_id?, term?} (a higher plan, a longer term, or both; either omitted is the account's own; see GET /accounts/{id}/plan-change for what each costs), renew a lapsed term, or reset {password}: the account wiped back to a fresh one (same server, username, domain, plan and paid term; files, mail, databases and DNS zone deleted; no charge; never for a reseller). On a reseller change_plan (to another reseller plan) and renew also need hosting:reseller:manage\n[hosting] API: POST /hosting/v1/accounts/{id}/actions/{op}; token scope: hosting:accounts:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
    "class": "billable",
    "destructive": true,
    "why": "answers 402 (insufficient balance)",
@@ -10576,8 +10795,20 @@
         "type": "string"
        },
        "plan_id": {
+        "description": "change_plan: the plan to move to; omitted, the account's own.",
         "format": "int64",
         "type": "integer"
+       },
+       "term": {
+        "description": "change_plan: the billing term to move to, never a shorter one; omitted, the account's own. A new term starts at once.",
+        "enum": [
+         "weekly",
+         "monthly",
+         "quarterly",
+         "semiannually",
+         "yearly"
+        ],
+        "type": "string"
        }
       },
       "type": "object"
@@ -11855,6 +12086,94 @@
    }
   },
   {
+   "name": "hosting_getAddonDomains",
+   "product": "hosting",
+   "operation_id": "getAddonDomains",
+   "method": "GET",
+   "path": "/accounts/{id}/addon-domains",
+   "title": "The account's addon domains: what its plan includes, the extras bought and paid for, what it uses, and the quantities i…",
+   "description": "The account's addon domains: what its plan includes, the extras bought and paid for, what it uses, and the quantities it can buy with their prices\n[hosting] API: GET /hosting/v1/accounts/{id}/addon-domains; token scope: one of hosting:accounts:read, hosting:accounts:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "hosting:accounts:read",
+    "hosting:accounts:write"
+   ],
+   "permission": "hosting:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Hosting account id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "hosting_getAppRuntimes",
+   "product": "hosting",
+   "operation_id": "getAppRuntimes",
+   "method": "GET",
+   "path": "/accounts/{id}/runtimes",
+   "title": "Node.js and Python apps: which the account may run and the versions the server offers",
+   "description": "Node.js and Python apps: which the account may run and the versions the server offers\n[hosting] API: GET /hosting/v1/accounts/{id}/runtimes; token scope: one of hosting:accounts:read, hosting:accounts:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "hosting:accounts:read",
+    "hosting:accounts:write"
+   ],
+   "permission": "hosting:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Hosting account id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "hosting_getBackups",
    "product": "hosting",
    "operation_id": "getBackups",
@@ -12120,6 +12439,50 @@
        "1"
       ],
       "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "hosting_getPlanChange",
+   "product": "hosting",
+   "operation_id": "getPlanChange",
+   "method": "GET",
+   "path": "/accounts/{id}/plan-change",
+   "title": "What the account can move to: every plan and billing term, whether it is allowed and what it costs now (the same as wha…",
+   "description": "What the account can move to: every plan and billing term, whether it is allowed and what it costs now (the same as what change_plan charges). Not wrapped in data\n[hosting] API: GET /hosting/v1/accounts/{id}/plan-change; token scope: one of hosting:accounts:read, hosting:accounts:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "hosting:accounts:read",
+    "hosting:accounts:write"
+   ],
+   "permission": "hosting:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Hosting account id.",
+      "type": [
+       "string",
+       "integer"
+      ]
      },
      "region": {
       "description": "Regional install, e.g. iran-1 (default: the product's default).",
@@ -13327,12 +13690,13 @@
      "body": {
       "properties": {
        "target": {
-        "description": "reseller also needs hosting:reseller:manage.",
+        "description": "reseller also needs hosting:reseller:manage; terminal is the panel's browser terminal (the account's confined shell).",
         "enum": [
          "panel",
          "file_manager",
          "webmail",
-         "reseller"
+         "reseller",
+         "terminal"
         ],
         "type": "string"
        }
@@ -14592,6 +14956,154 @@
    }
   },
   {
+   "name": "hosting_setAddonDomains",
+   "product": "hosting",
+   "operation_id": "setAddonDomains",
+   "method": "PUT",
+   "path": "/accounts/{id}/addon-domains",
+   "title": "Set the number of extra addon domains. Raising it above what this term is paid for is charged for the rest of the term…",
+   "description": "Set the number of extra addon domains. Raising it above what this term is paid for is charged for the rest of the term (the difference only) and renews with the account; lowering it is at once and refunds nothing. An active shared account only; the account keeps every domain it has whatever the number\n[hosting] API: PUT /hosting/v1/accounts/{id}/addon-domains; token scope: hosting:accounts:write; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "may answer insufficient_balance",
+   "scopes": [
+    "hosting:accounts:write"
+   ],
+   "permission": "hosting:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "price": {
+    "tool": "hosting_listPlans"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "quantity": {
+        "format": "int64",
+        "minimum": 0,
+        "type": "integer"
+       }
+      },
+      "required": [
+       "quantity"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Hosting account id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "hosting_setAppRuntime",
+   "product": "hosting",
+   "operation_id": "setAppRuntime",
+   "method": "PUT",
+   "path": "/accounts/{id}/runtimes/{runtime}",
+   "title": "Switch Node.js or Python apps on or off for the account; answers every runtime. On cages the account first when it is n…",
+   "description": "Switch Node.js or Python apps on or off for the account; answers every runtime. On cages the account first when it is not\n[hosting] API: PUT /hosting/v1/accounts/{id}/runtimes/{runtime}; token scope: hosting:accounts:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "scopes": [
+    "hosting:accounts:write"
+   ],
+   "permission": "hosting:php:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "runtime",
+     "arg": "runtime",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "enabled": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "enabled"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Hosting account id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "runtime": {
+      "description": "The runtime.",
+      "enum": [
+       "nodejs",
+       "python"
+      ],
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "runtime",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "hosting_setBackups",
    "product": "hosting",
    "operation_id": "setBackups",
@@ -15564,6 +16076,62 @@
    }
   },
   {
+   "name": "vps_clearServerReverseDNS",
+   "product": "vps",
+   "operation_id": "clearServerReverseDNS",
+   "method": "DELETE",
+   "path": "/servers/{id}/reverse-dns",
+   "title": "Remove the PTR of one of the server's own addresses",
+   "description": "Remove the PTR of one of the server's own addresses\n[vps] API: DELETE /vps/v1/servers/{id}/reverse-dns; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "vps:rdns:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "ip",
+     "arg": "ip",
+     "in": "query",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Server id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "ip": {
+      "description": "One of the server's addresses (or {\"ip\"} in a JSON body).",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "ip"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "vps_createServer",
    "product": "vps",
    "operation_id": "createServer",
@@ -15618,7 +16186,7 @@
         "type": "string"
        },
        "password": {
-        "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind routeros or other, which takes no password.",
+        "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind other, and for routeros where the capabilities say…",
         "maxLength": 128,
         "minLength": 8,
         "type": "string"
@@ -16123,6 +16691,46 @@
    }
   },
   {
+   "name": "vps_getServerReverseDNS",
+   "product": "vps",
+   "operation_id": "getServerReverseDNS",
+   "method": "GET",
+   "path": "/servers/{id}/reverse-dns",
+   "title": "The reverse DNS (PTR) of the server's own public addresses, read live from the DNS. available false: the server's datac…",
+   "description": "The reverse DNS (PTR) of the server's own public addresses, read live from the DNS. available false: the server's datacenter or IP range has no reverse DNS (records is then empty)\n[vps] API: GET /vps/v1/servers/{id}/reverse-dns; needs an unrestricted token; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "permission": "vps:rdns:view",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "description": "Server id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "vps_getTraffic",
    "product": "vps",
    "operation_id": "getTraffic",
@@ -16477,7 +17085,7 @@
         "type": "string"
        },
        "password": {
-        "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind routeros or other, which takes no password.",
+        "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind other, and for routeros where the capabilities say…",
         "maxLength": 128,
         "minLength": 8,
         "type": "string"
@@ -16512,16 +17120,82 @@
    }
   },
   {
+   "name": "vps_renameServer",
+   "product": "vps",
+   "operation_id": "renameServer",
+   "method": "PATCH",
+   "path": "/servers/{id}",
+   "title": "Rename the server: the name the panel shows, any language, up to 64 characters. \"\" or the hostname goes back to the hos…",
+   "description": "Rename the server: the name the panel shows, any language, up to 64 characters. \"\" or the hostname goes back to the hostname; the machine's hostname is never changed\n[vps] API: PATCH /vps/v1/servers/{id}; token scope: vps:servers:write; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PATCH changes state",
+   "scopes": [
+    "vps:servers:write"
+   ],
+   "permission": "vps:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "description": "The new name.",
+        "maxLength": 64,
+        "type": "string"
+       }
+      },
+      "required": [
+       "name"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Server id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "vps_resetServerPassword",
    "product": "vps",
    "operation_id": "resetServerPassword",
    "method": "POST",
    "path": "/servers/{id}/reset-password",
    "title": "Set the root password. Without one it is generated and returned once in this answer. An image of kind routeros or other…",
-   "description": "Set the root password. Without one it is generated and returned once in this answer. An image of kind routeros or other has none (422 unsupported_image: use the console)\n[vps] API: POST /vps/v1/servers/{id}/reset-password; token scope: vps:servers:write; DESTRUCTIVE: needs the user's confirmation.",
-   "class": "destructive",
+   "description": "Set the root password. Without one it is generated and returned once in this answer. An image of kind routeros or other has no reset (422 unsupported_image): a RouterOS password is set at order or reinstall only\n[vps] API: POST /vps/v1/servers/{id}/reset-password; token scope: vps:servers:write; COSTS MONEY: shows the price and needs the user's explicit yes; also destructive.",
+   "class": "billable",
    "destructive": true,
-   "why": "its name or permission removes, replaces or resets",
+   "why": "its description mentions a charge",
    "scopes": [
     "vps:servers:write"
    ],
@@ -16538,6 +17212,9 @@
     "content_type": "application/json"
    },
    "reveal": true,
+   "price": {
+    "tool": "vps_listPlans"
+   },
    "input_schema": {
     "additionalProperties": false,
     "properties": {
@@ -16545,7 +17222,7 @@
       "additionalProperties": false,
       "properties": {
        "password": {
-        "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Ignored for an image of kind routeros or other, which takes no password.",
+        "description": "8-128 printable ASCII characters with upper and lower case letters and a digit. Refused (unsupported_image) for an image of kind routeros or other.",
         "maxLength": 128,
         "minLength": 8,
         "type": "string"
@@ -16766,6 +17443,139 @@
     "required": [
      "id",
      "op"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "vps_setServerProtection",
+   "product": "vps",
+   "operation_id": "setServerProtection",
+   "method": "PUT",
+   "path": "/servers/{id}/protection",
+   "title": "Turn the service lock on or off. While on, the server cannot be deleted, reinstalled, resized or restored; a suspended…",
+   "description": "Turn the service lock on or off. While on, the server cannot be deleted, reinstalled, resized or restored; a suspended server can still be unlocked\n[vps] API: PUT /vps/v1/servers/{id}/protection; token scope: vps:servers:write; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "scopes": [
+    "vps:servers:write"
+   ],
+   "permission": "vps:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "enabled": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "enabled"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Server id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "vps_setServerReverseDNS",
+   "product": "vps",
+   "operation_id": "setServerReverseDNS",
+   "method": "PUT",
+   "path": "/servers/{id}/reverse-dns",
+   "title": "Set the PTR of one of the server's own addresses. The name must be a fully qualified hostname that already resolves (A/…",
+   "description": "Set the PTR of one of the server's own addresses. The name must be a fully qualified hostname that already resolves (A/AAAA) to the address\n[vps] API: PUT /vps/v1/servers/{id}/reverse-dns; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "PUT changes state",
+   "permission": "vps:rdns:manage",
+   "params": [
+    {
+     "name": "id",
+     "arg": "id",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "ip": {
+        "description": "One of the server's addresses; any other answers 404.",
+        "type": "string"
+       },
+       "ptr": {
+        "description": "Fully qualified hostname, e.g. mail.example.com.",
+        "maxLength": 253,
+        "type": "string"
+       }
+      },
+      "required": [
+       "ip",
+       "ptr"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "id": {
+      "description": "Server id.",
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "body"
     ],
     "type": "object"
    }
@@ -17766,6 +18576,31 @@
     "baremetal:servers:write"
    ],
    "permission": "baremetal:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "baremetal_listPublicPlans",
+   "product": "baremetal",
+   "operation_id": "listPublicPlans",
+   "method": "GET",
+   "path": "/public/plans",
+   "title": "The public price list: every priced server model with its starting price, cheapest first",
+   "description": "The public price list: every priced server model with its starting price, cheapest first. No session needed. Limited per client address; cacheable for 5 minutes (Cache-Control: public, max-age=300).\n[baremetal] API: GET /baremetal/v1/public/plans; token scope: one of baremetal:servers:read, baremetal:servers:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baremetal:servers:read",
+    "baremetal:servers:write"
+   ],
    "input_schema": {
     "additionalProperties": false,
     "properties": {
@@ -19261,6 +20096,34 @@
    }
   },
   {
+   "name": "sms_listReadyTemplates",
+   "product": "sms",
+   "operation_id": "listReadyTemplates",
+   "method": "GET",
+   "path": "/templates/ready",
+   "title": "Arianet's ready templates",
+   "description": "Arianet's ready templates. Service texts written and approved by Arianet, sent by any account by their code (e.g. ready.otp) with POST /verify/lookup; no review of their own. Each message is charged like any other.\n[sms] API: GET /sms/v1/templates/ready; token scope: one of sms:messages:read, sms:messages:write, sms:lines:read, sms:templates:read, sms:templates:write; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "sms:messages:read",
+    "sms:messages:write",
+    "sms:lines:read",
+    "sms:templates:read",
+    "sms:templates:write"
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
    "name": "sms_postApplication",
    "product": "sms",
    "operation_id": "postApplication",
@@ -19445,7 +20308,7 @@
    "method": "POST",
    "path": "/messages",
    "title": "Send an approved template to up to 100 recipients (only for accounts staff opened for direct sending; otherwise 403 dir…",
-   "description": "Send an approved template to up to 100 recipients (only for accounts staff opened for direct sending; otherwise 403 direct_send_disabled - use /verify/lookup)\n[sms] API: POST /sms/v1/messages; token scope: sms:messages:write; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "description": "Send an approved template to up to 100 recipients (only for accounts staff opened for direct sending; otherwise 403 direct_send_disabled - use /verify/lookup). From an advertising line granted to the account: an advert as free text (body), with «لغو۱۱», 09:00-20:00 Tehran time\n[sms] API: POST /sms/v1/messages; token scope: sms:messages:write; COSTS MONEY: shows the price and needs the user's explicit yes.",
    "class": "billable",
    "why": "its permission sms:messages:send spends money",
    "scopes": [
@@ -19464,6 +20327,11 @@
     "properties": {
      "body": {
       "properties": {
+       "body": {
+        "description": "advertising lines only: the advert text. Must carry the opt-out footer «لغو۱۱» (422 opt_out_footer_missing); sent only inside the daily window, 09:00-20:00 Teh…",
+        "maxLength": 2000,
+        "type": "string"
+       },
        "client_reference": {
         "description": "idempotency reference; the Idempotency-Key header is used when absent",
         "type": "string"
@@ -19484,7 +20352,7 @@
         "type": "string"
        },
        "template_id": {
-        "description": "an approved template's id or name; required (free text is not accepted)",
+        "description": "an approved template's id or name; required on service lines (free text is not accepted there). On an advertising line, optional: the account's own template",
         "oneOf": [
          {
           "type": "integer"
@@ -19505,7 +20373,6 @@
       },
       "required": [
        "recipients",
-       "template_id",
        "from"
       ],
       "type": "object"
@@ -19950,6 +20817,127 @@
      "id",
      "name",
      "version"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_addAppComponent",
+   "product": "baas",
+   "operation_id": "addAppComponent",
+   "method": "POST",
+   "path": "/apps/{app}/components",
+   "title": "Add a part to an app: its service and volume, its image imported, its variables set on the services you chose (restarte…",
+   "description": "Add a part to an app: its service and volume, its image imported, its variables set on the services you chose (restarted only with redeploy). Remove one with DELETE /apps/{app}/services/{service}\n[baas] API: POST /baas/v1/apps/{app}/components; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "addon": {
+        "description": "The add-on's key (GET /app-addons).",
+        "type": "string"
+       },
+       "command": {
+        "description": "A worker or cron job: what it runs.",
+        "type": "string"
+       },
+       "from": {
+        "description": "A worker or cron job: the service whose image it runs (and whose variables it gets).",
+        "type": "string"
+       },
+       "name": {
+        "description": "The new service's name (default: the add-on's, with -2, -3... when taken).",
+        "type": "string"
+       },
+       "redeploy": {
+        "description": "Restart the wired services so they read the variables now (else at their next deploy).",
+        "type": "boolean"
+       },
+       "resources": {
+        "additionalProperties": false,
+        "properties": {
+         "always_on": {
+          "type": "boolean"
+         },
+         "cpu_millis": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "instances_max": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "instances_min": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "memory_mb": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "starter": {
+          "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+          "type": "string"
+         },
+         "volume_gb": {
+          "format": "int64",
+          "type": "integer"
+         }
+        },
+        "type": "object"
+       },
+       "schedule": {
+        "description": "A cron job: when (cron syntax).",
+        "type": "string"
+       },
+       "wire": {
+        "description": "The app's services that get the add-on's variables.",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "addon"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "body"
     ],
     "type": "object"
    }
@@ -20802,6 +21790,59 @@
    }
   },
   {
+   "name": "baas_autoAppDomainDNS",
+   "product": "baas",
+   "operation_id": "autoAppDomainDNS",
+   "method": "POST",
+   "path": "/apps/{app}/domains/{hostname}/dns/auto",
+   "title": "Write the domain's records into its Arianet DNS or connected DNS account zone (dns_auto.records), then check it at once",
+   "description": "Write the domain's records into its Arianet DNS or connected DNS account zone (dns_auto.records), then check it at once\n[baas] API: POST /baas/v1/apps/{app}/domains/{hostname}/dns/auto; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "hostname",
+     "arg": "hostname",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "hostname": {
+      "description": "The custom domain.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "hostname"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_autoProjectDomainDNS",
    "product": "baas",
    "operation_id": "autoProjectDomainDNS",
@@ -21145,6 +22186,59 @@
    }
   },
   {
+   "name": "baas_checkAppDomainDNS",
+   "product": "baas",
+   "operation_id": "checkAppDomainDNS",
+   "method": "POST",
+   "path": "/apps/{app}/domains/{hostname}/dns/check",
+   "title": "Look for the domain's zone again (after connecting a DNS account or moving the zone); writes nothing",
+   "description": "Look for the domain's zone again (after connecting a DNS account or moving the zone); writes nothing\n[baas] API: POST /baas/v1/apps/{app}/domains/{hostname}/dns/check; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "hostname",
+     "arg": "hostname",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "hostname": {
+      "description": "The custom domain.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "hostname"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_checkProjectDomain",
    "product": "baas",
    "operation_id": "checkProjectDomain",
@@ -21269,6 +22363,72 @@
     },
     "required": [
      "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_completeGitConnection",
+   "product": "baas",
+   "operation_id": "completeGitConnection",
+   "method": "POST",
+   "path": "/git/connections/oauth/complete",
+   "title": "Finish linking with what the host sent the callback page (any state you started in this account)",
+   "description": "Finish linking with what the host sent the callback page (any state you started in this account)\n[baas] API: POST /baas/v1/git/connections/oauth/complete; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "git:connections:manage",
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "error": {
+        "description": "The host's refusal (access_denied).",
+        "type": "string"
+       },
+       "error_description": {
+        "type": "string"
+       },
+       "installation_id": {
+        "type": "string"
+       },
+       "setup_action": {
+        "enum": [
+         "install",
+         "update",
+         "request"
+        ],
+        "type": "string"
+       },
+       "state": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "state"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
      "body"
     ],
     "type": "object"
@@ -21682,6 +22842,19 @@
      "body": {
       "additionalProperties": false,
       "properties": {
+       "env": {
+        "additionalProperties": {
+         "additionalProperties": {
+          "maxLength": 65536,
+          "type": "string"
+         },
+         "properties": {},
+         "type": "object"
+        },
+        "description": "Per service name: variables to set over the template's (a value you change, an input it asks for, or one you add). Never logged.",
+        "properties": {},
+        "type": "object"
+       },
        "name": {
         "maxLength": 40,
         "type": "string"
@@ -21713,6 +22886,10 @@
            "format": "int64",
            "type": "integer"
           },
+          "starter": {
+           "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+           "type": "string"
+          },
           "volume_gb": {
            "format": "int64",
            "type": "integer"
@@ -21726,6 +22903,20 @@
        },
        "template": {
         "type": "string"
+       },
+       "with": {
+        "description": "Optional parts off by default (default_on false) to include.",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "without": {
+        "description": "Optional parts of the template to leave out (a service's optional); the others' variables naming them go too and the part's fallback values are set (e.g. Larav…",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
        }
       },
       "required": [
@@ -21870,7 +23061,23 @@
         "minimum": 1,
         "type": "integer"
        },
+       "release_command": {
+        "description": "Run before each release goes live (\"\" removes it).",
+        "maxLength": 2048,
+        "type": "string"
+       },
        "schedule": {
+        "type": "string"
+       },
+       "starter": {
+        "description": "A starter project for a source-built service (\"\" removes it).",
+        "enum": [
+         "",
+         "laravel",
+         "django",
+         "fastapi",
+         "nextjs"
+        ],
         "type": "string"
        },
        "volume_gb": {
@@ -24335,8 +25542,8 @@
    "operation_id": "deleteAppDomain",
    "method": "DELETE",
    "path": "/apps/{app}/domains/{hostname}",
-   "title": "Disconnect a custom domain",
-   "description": "Disconnect a custom domain\n[baas] API: DELETE /baas/v1/apps/{app}/domains/{hostname}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "title": "Disconnect a custom domain (and the records Arianet wrote for it, while unchanged)",
+   "description": "Disconnect a custom domain (and the records Arianet wrote for it, while unchanged)\n[baas] API: DELETE /baas/v1/apps/{app}/domains/{hostname}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
    "class": "destructive",
    "destructive": true,
    "why": "DELETE removes",
@@ -25133,6 +26340,58 @@
     "required": [
      "id",
      "secret"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deleteGitConnection",
+   "product": "baas",
+   "operation_id": "deleteGitConnection",
+   "method": "DELETE",
+   "path": "/git/connections/{conn}",
+   "title": "Unlink a connection (its token is revoked at the host). While something deploys with it the answer is 409 git_account_i…",
+   "description": "Unlink a connection (its token is revoked at the host). While something deploys with it the answer is 409 git_account_in_use with used_by; call again with confirm=true to unlink, and those deployments stop (status unlinked)\n[baas] API: DELETE /baas/v1/git/connections/{conn}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "DELETE removes",
+   "permission": "git:connections:manage",
+   "params": [
+    {
+     "name": "conn",
+     "arg": "conn",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "confirm",
+     "arg": "confirm",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "confirm": {
+      "description": "Unlink although something deploys with it.",
+      "type": "boolean"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "conn": {
+      "description": "Git connection id (yours, or one shared with the account).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conn"
     ],
     "type": "object"
    }
@@ -26082,6 +27341,61 @@
     "required": [
      "id",
      "hook"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_deployAppStarter",
+   "product": "baas",
+   "operation_id": "deployAppStarter",
+   "method": "POST",
+   "path": "/apps/{app}/services/{service}/starter",
+   "title": "Deploy the service's starter project again as its next release (it replaces the code that runs, as any deploy does). An…",
+   "description": "Deploy the service's starter project again as its next release (it replaces the code that runs, as any deploy does). Answers the queued build (cause starter)\n[baas] API: POST /baas/v1/apps/{app}/services/{service}/starter; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "permission": "baas:apps:manage",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "service",
+     "arg": "service",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "service": {
+      "description": "The service's name within the app.",
+      "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "service"
     ],
     "type": "object"
    }
@@ -27579,6 +28893,19 @@
      "body": {
       "additionalProperties": false,
       "properties": {
+       "env": {
+        "additionalProperties": {
+         "additionalProperties": {
+          "maxLength": 65536,
+          "type": "string"
+         },
+         "properties": {},
+         "type": "object"
+        },
+        "description": "Per service name: variables to set over the template's (a value you change, an input it asks for, or one you add). Never logged.",
+        "properties": {},
+        "type": "object"
+       },
        "services": {
         "additionalProperties": {
          "additionalProperties": false,
@@ -27602,6 +28929,10 @@
            "format": "int64",
            "type": "integer"
           },
+          "starter": {
+           "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+           "type": "string"
+          },
           "volume_gb": {
            "format": "int64",
            "type": "integer"
@@ -27612,6 +28943,20 @@
         "description": "Per service name: the resources to change.",
         "properties": {},
         "type": "object"
+       },
+       "with": {
+        "description": "Optional parts off by default (default_on false) to include.",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "without": {
+        "description": "Optional parts of the template to leave out (a service's optional); the others' variables naming them go too and the part's fallback values are set (e.g. Larav…",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
        }
       },
       "type": "object"
@@ -31577,6 +32922,28 @@
    }
   },
   {
+   "name": "baas_listAccountGitProviders",
+   "product": "baas",
+   "operation_id": "listAccountGitProviders",
+   "method": "GET",
+   "path": "/git/providers",
+   "title": "The git hosts and whether each links with one click in this region",
+   "description": "The git hosts and whether each links with one click in this region\n[baas] API: GET /baas/v1/git/providers; needs an unrestricted token; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "permission": "git:connections:use",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_listActions",
    "product": "baas",
    "operation_id": "listActions",
@@ -31612,6 +32979,68 @@
       "minimum": 1,
       "type": "integer"
      },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppAddons",
+   "product": "baas",
+   "operation_id": "listAppAddons",
+   "method": "GET",
+   "path": "/app-addons",
+   "title": "The parts an app may add (MariaDB, PostgreSQL, Redis, MongoDB, a worker or a cron job), each priced",
+   "description": "The parts an app may add (MariaDB, PostgreSQL, Redis, MongoDB, a worker or a cron job), each priced\n[baas] API: GET /baas/v1/app-addons; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listAppBuilders",
+   "product": "baas",
+   "operation_id": "listAppBuilders",
+   "method": "GET",
+   "path": "/app-builders",
+   "title": "How a service built from your code may be built, each with its words and mark",
+   "description": "How a service built from your code may be built, each with its words and mark\n[baas] API: GET /baas/v1/app-builders; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
      "region": {
       "description": "Regional install, e.g. iran-1 (default: the product's default).",
       "type": "string"
@@ -31894,8 +33323,8 @@
    "operation_id": "listAppTemplates",
    "method": "GET",
    "path": "/app-templates",
-   "title": "The one-click templates: CMSs, tools, frameworks and databases",
-   "description": "The one-click templates: CMSs, tools, frameworks and databases\n[baas] API: GET /baas/v1/app-templates; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
+   "title": "The one-click templates: CMSs, tools, frameworks and databases, with the categories' and the services' roles' words and…",
+   "description": "The one-click templates: CMSs, tools, frameworks and databases, with the categories' and the services' roles' words and marks\n[baas] API: GET /baas/v1/app-templates; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; read-only.",
    "class": "read",
    "why": "GET reads",
    "scopes": [
@@ -33318,6 +34747,131 @@
     "required": [
      "id"
     ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitConnectionBranches",
+   "product": "baas",
+   "operation_id": "listGitConnectionBranches",
+   "method": "GET",
+   "path": "/git/connections/{conn}/branches",
+   "title": "A repository's branches through the connection, the default one marked",
+   "description": "A repository's branches through the connection, the default one marked\n[baas] API: GET /baas/v1/git/connections/{conn}/branches; needs an unrestricted token; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "permission": "git:connections:use",
+   "params": [
+    {
+     "name": "conn",
+     "arg": "conn",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "repo",
+     "arg": "repo",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "conn": {
+      "description": "Git connection id (yours, or one shared with the account).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "conn"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitConnectionRepos",
+   "product": "baas",
+   "operation_id": "listGitConnectionRepos",
+   "method": "GET",
+   "path": "/git/connections/{conn}/repos",
+   "title": "Repositories the connection may connect, most recently active first (30 a page)",
+   "description": "Repositories the connection may connect, most recently active first (30 a page)\n[baas] API: GET /baas/v1/git/connections/{conn}/repos; needs an unrestricted token; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "permission": "git:connections:use",
+   "params": [
+    {
+     "name": "conn",
+     "arg": "conn",
+     "in": "path",
+     "required": true
+    },
+    {
+     "name": "q",
+     "arg": "q",
+     "in": "query"
+    },
+    {
+     "name": "page",
+     "arg": "page",
+     "in": "query"
+    }
+   ],
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "conn": {
+      "description": "Git connection id (yours, or one shared with the account).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "page": {
+      "format": "int64",
+      "minimum": 1,
+      "type": "integer"
+     },
+     "q": {
+      "maxLength": 100,
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conn"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_listGitConnections",
+   "product": "baas",
+   "operation_id": "listGitConnections",
+   "method": "GET",
+   "path": "/git/connections",
+   "title": "The account's git connections you may use: yours and those other members shared, with what deploys with each. Linked on…",
+   "description": "The account's git connections you may use: yours and those other members shared, with what deploys with each. Linked once, picked in every service (BaaS sites, the App Platform, ...)\n[baas] API: GET /baas/v1/git/connections; needs an unrestricted token; read-only.",
+   "class": "read",
+   "why": "GET reads",
+   "permission": "git:connections:use",
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
     "type": "object"
    }
   },
@@ -35311,6 +36865,138 @@
    }
   },
   {
+   "name": "baas_planAppComponent",
+   "product": "baas",
+   "operation_id": "planAppComponent",
+   "method": "POST",
+   "path": "/apps/{app}/components/plan",
+   "title": "What adding a part would do: the service, its price and each variable it would set (secrets not shown); nothing changes",
+   "description": "What adding a part would do: the service, its price and each variable it would set (secrets not shown); nothing changes\n[baas] API: POST /baas/v1/apps/{app}/components/plan; token scope: one of baas:projects:read, baas:projects:manage, baas:storage:manage, baas:auth-users:manage, baas:functions:manage, baas:sites:manage, baas:git:manage; COSTS MONEY: shows the price and needs the user's explicit yes.",
+   "class": "billable",
+   "why": "changes a plan",
+   "scopes": [
+    "baas:projects:read",
+    "baas:projects:manage",
+    "baas:storage:manage",
+    "baas:auth-users:manage",
+    "baas:functions:manage",
+    "baas:sites:manage",
+    "baas:git:manage"
+   ],
+   "permission": "baas:view",
+   "params": [
+    {
+     "name": "app",
+     "arg": "app",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "price": {
+    "tool": "baas_listPlans"
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "app": {
+      "description": "The app's name (its hostname label).",
+      "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+      "type": "string"
+     },
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "addon": {
+        "description": "The add-on's key (GET /app-addons).",
+        "type": "string"
+       },
+       "command": {
+        "description": "A worker or cron job: what it runs.",
+        "type": "string"
+       },
+       "from": {
+        "description": "A worker or cron job: the service whose image it runs (and whose variables it gets).",
+        "type": "string"
+       },
+       "name": {
+        "description": "The new service's name (default: the add-on's, with -2, -3... when taken).",
+        "type": "string"
+       },
+       "redeploy": {
+        "description": "Restart the wired services so they read the variables now (else at their next deploy).",
+        "type": "boolean"
+       },
+       "resources": {
+        "additionalProperties": false,
+        "properties": {
+         "always_on": {
+          "type": "boolean"
+         },
+         "cpu_millis": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "instances_max": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "instances_min": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "memory_mb": {
+          "format": "int64",
+          "type": "integer"
+         },
+         "starter": {
+          "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+          "type": "string"
+         },
+         "volume_gb": {
+          "format": "int64",
+          "type": "integer"
+         }
+        },
+        "type": "object"
+       },
+       "schedule": {
+        "description": "A cron job: when (cron syntax).",
+        "type": "string"
+       },
+       "wire": {
+        "description": "The app's services that get the add-on's variables.",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "addon"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "app",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_planAppProject",
    "product": "baas",
    "operation_id": "planAppProject",
@@ -36240,6 +37926,18 @@
        },
        "branch": {
         "description": "Default main.",
+        "type": "string"
+       },
+       "git_account_id": {
+        "description": "Deploy with this account git connection (yours or shared; null removes it). Needs git:connections:use too.",
+        "format": "int64",
+        "type": [
+         "integer",
+         "null"
+        ]
+       },
+       "repo": {
+        "description": "With git_account_id: the repository's path (owner/name, group/sub/name) instead of repo_url.",
         "type": "string"
        },
        "repo_url": {
@@ -38335,19 +40033,41 @@
      },
      "body": {
       "additionalProperties": false,
+      "description": "Give env, vars or both.",
       "properties": {
        "env": {
         "additionalProperties": {
          "type": "string"
         },
-        "description": "Name to value; 1-200 at once, 64 KiB a value.",
+        "description": "Name to value, every one stored as a secret; 1-200 at once, 64 KiB a value.",
         "properties": {},
         "type": "object"
+       },
+       "vars": {
+        "description": "Per-variable form; give env, vars or both.",
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "secret": {
+           "description": "Default true. A secret's value is never shown again.",
+           "type": "boolean"
+          },
+          "value": {
+           "description": "The new value; leave it out to change only the secret flag (a secret cannot become plain without a value).",
+           "type": "string"
+          }
+         },
+         "required": [
+          "name"
+         ],
+         "type": "object"
+        },
+        "type": "array"
        }
       },
-      "required": [
-       "env"
-      ],
       "type": "object"
      },
      "confirm_token": {
@@ -38405,19 +40125,41 @@
      },
      "body": {
       "additionalProperties": false,
+      "description": "Give env, vars or both.",
       "properties": {
        "env": {
         "additionalProperties": {
          "type": "string"
         },
-        "description": "Name to value; 1-200 at once, 64 KiB a value.",
+        "description": "Name to value, every one stored as a secret; 1-200 at once, 64 KiB a value.",
         "properties": {},
         "type": "object"
+       },
+       "vars": {
+        "description": "Per-variable form; give env, vars or both.",
+        "items": {
+         "additionalProperties": false,
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "secret": {
+           "description": "Default true. A secret's value is never shown again.",
+           "type": "boolean"
+          },
+          "value": {
+           "description": "The new value; leave it out to change only the secret flag (a secret cannot become plain without a value).",
+           "type": "string"
+          }
+         },
+         "required": [
+          "name"
+         ],
+         "type": "object"
+        },
+        "type": "array"
        }
       },
-      "required": [
-       "env"
-      ],
       "type": "object"
      },
      "confirm_token": {
@@ -39495,6 +41237,69 @@
    }
   },
   {
+   "name": "baas_startGitConnection",
+   "product": "baas",
+   "operation_id": "startGitConnection",
+   "method": "POST",
+   "path": "/git/connections/oauth/start",
+   "title": "Start linking a GitHub or GitLab account to the Arianet account: send the browser to authorize_url; the host comes back…",
+   "description": "Start linking a GitHub or GitLab account to the Arianet account: send the browser to authorize_url; the host comes back to the panel's callback page with code and state (one-time, 10 minutes, bound to you)\n[baas] API: POST /baas/v1/git/connections/oauth/start; needs an unrestricted token; changes state: needs the user's confirmation.",
+   "class": "write",
+   "why": "POST changes state",
+   "permission": "git:connections:manage",
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "intent": {
+        "description": "install: GitHub's app installation page (then authorization); authorize: sign in only; add_account: GitHub's account picker first.",
+        "enum": [
+         "authorize",
+         "install",
+         "add_account"
+        ],
+        "type": "string"
+       },
+       "provider": {
+        "enum": [
+         "github",
+         "gitlab"
+        ],
+        "type": "string"
+       },
+       "return_to": {
+        "description": "The panel path to go back to afterwards (starts with /).",
+        "maxLength": 512,
+        "type": "string"
+       }
+      },
+      "required": [
+       "provider"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
    "name": "baas_startGitOAuth",
    "product": "baas",
    "operation_id": "startGitOAuth",
@@ -40044,7 +41849,23 @@
         "minimum": 1,
         "type": "integer"
        },
+       "release_command": {
+        "description": "Run before each release goes live (\"\" removes it).",
+        "maxLength": 2048,
+        "type": "string"
+       },
        "schedule": {
+        "type": "string"
+       },
+       "starter": {
+        "description": "A starter project for a source-built service (\"\" removes it).",
+        "enum": [
+         "",
+         "laravel",
+         "django",
+         "fastapi",
+         "nextjs"
+        ],
         "type": "string"
        },
        "volume_gb": {
@@ -40890,6 +42711,66 @@
     },
     "required": [
      "id",
+     "body"
+    ],
+    "type": "object"
+   }
+  },
+  {
+   "name": "baas_updateGitConnection",
+   "product": "baas",
+   "operation_id": "updateGitConnection",
+   "method": "PATCH",
+   "path": "/git/connections/{conn}",
+   "title": "Share a connection with the account's members (or stop): its linker or the account owner",
+   "description": "Share a connection with the account's members (or stop): its linker or the account owner\n[baas] API: PATCH /baas/v1/git/connections/{conn}; needs an unrestricted token; DESTRUCTIVE: needs the user's confirmation.",
+   "class": "destructive",
+   "destructive": true,
+   "why": "its name or permission removes, replaces or resets",
+   "permission": "git:connections:manage",
+   "params": [
+    {
+     "name": "conn",
+     "arg": "conn",
+     "in": "path",
+     "required": true
+    }
+   ],
+   "body": {
+    "content_type": "application/json",
+    "required": true
+   },
+   "input_schema": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "additionalProperties": false,
+      "properties": {
+       "shared": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "shared"
+      ],
+      "type": "object"
+     },
+     "confirm_token": {
+      "description": "Only after the user approved the exact action this tool's first answer showed: that answer's token.",
+      "type": "string"
+     },
+     "conn": {
+      "description": "Git connection id (yours, or one shared with the account).",
+      "pattern": "^[0-9]+$",
+      "type": "string"
+     },
+     "region": {
+      "description": "Regional install, e.g. iran-1 (default: the product's default).",
+      "type": "string"
+     }
+    },
+    "required": [
+     "conn",
      "body"
     ],
     "type": "object"
@@ -41807,7 +43688,7 @@
       "type": "string"
      },
      "product": {
-      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central servi…",
       "enum": [
        "cloud",
        "vps"
@@ -41902,7 +43783,7 @@
     "additionalProperties": false,
     "properties": {
      "product": {
-      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central servi…",
       "enum": [
        "cloud",
        "vps"
@@ -41976,7 +43857,7 @@
       "type": "integer"
      },
      "product": {
-      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central servi…",
       "enum": [
        "cloud",
        "vps"
@@ -42036,7 +43917,7 @@
       "type": "string"
      },
      "product": {
-      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central servi…",
       "enum": [
        "cloud",
        "vps"
@@ -42127,7 +44008,7 @@
       "type": "string"
      },
      "product": {
-      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a server of /api/v1/servers.",
+      "description": "cloud: a cloud server (/cloud/v1/servers); vps: a VPS, of /api/v1/servers or of a VPS region such as iran-1 (/vps/v1/servers). Run Command is one central servi…",
       "enum": [
        "cloud",
        "vps"

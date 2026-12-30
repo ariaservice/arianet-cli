@@ -272,6 +272,18 @@
             "description": "Where the web service answers: https://\u003cname\u003e.\u003capps domain\u003e.",
             "format": "uri",
             "type": "string"
+          },
+          "web_state": {
+            "description": "In a single app's answer: what its address serves. live; building (its first release is being built); failed (its first build failed); awaiting_code (no code deployed: show the upload / repository actions); paused; none (no web service).",
+            "enum": [
+              "live",
+              "building",
+              "failed",
+              "awaiting_code",
+              "paused",
+              "none"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -288,6 +300,134 @@
         ],
         "type": "object"
       },
+      "AppAddon": {
+        "properties": {
+          "from_service": {
+            "description": "A worker or cron job: runs one of the app's services' image (from, command; a cron job's schedule).",
+            "type": "boolean"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "mariadb",
+              "postgresql",
+              "redis",
+              "mongodb",
+              "worker",
+              "cron"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fa": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fa",
+              "en"
+            ],
+            "type": "object"
+          },
+          "role": {
+            "description": "What the service is to the app: app (the web service), worker, database, cache or storage.",
+            "enum": [
+              "app",
+              "worker",
+              "database",
+              "cache",
+              "storage"
+            ],
+            "type": "string"
+          },
+          "service": {
+            "$ref": "#/components/schemas/AppService"
+          },
+          "sizes": {
+            "description": "Its size choices, each priced (none for a worker or cron job).",
+            "items": {
+              "properties": {
+                "cpu_millis": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "fits": {
+                  "description": "Within your account's per-service limits.",
+                  "type": "boolean"
+                },
+                "key": {
+                  "enum": [
+                    "small",
+                    "recommended",
+                    "large"
+                  ],
+                  "type": "string"
+                },
+                "memory_mb": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "monthly": {
+                  "description": "The service at this size a month, at its most instances (null while unpriced).",
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "cpu_millis",
+                "memory_mb",
+                "monthly",
+                "fits"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "properties": {
+              "en": {
+                "type": "string"
+              },
+              "fa": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fa",
+              "en"
+            ],
+            "type": "object"
+          },
+          "wire": {
+            "description": "The variables it offers to set on the app's other services.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "summary",
+          "role",
+          "icon",
+          "service",
+          "wire",
+          "from_service",
+          "sizes"
+        ],
+        "type": "object"
+      },
       "AppBuild": {
         "properties": {
           "builder": {
@@ -298,10 +438,11 @@
             ]
           },
           "cause": {
-            "description": "api: started by a call; push: a push to the repository's branch.",
+            "description": "api: started by a call; push: a push to the repository's branch; starter: the service's starter project.",
             "enum": [
               "api",
-              "push"
+              "push",
+              "starter"
             ],
             "type": "string"
           },
@@ -338,7 +479,7 @@
             ]
           },
           "error_code": {
-            "description": "fetch_failed, build_failed, build_timeout, push_failed, builder_unavailable, build_lost, ...",
+            "description": "fetch_failed, build_failed, build_timeout, push_failed, builder_unavailable, build_lost, release_failed (the release command failed: the previous release keeps running), ...",
             "type": [
               "string",
               "null"
@@ -424,6 +565,137 @@
           "source",
           "cause",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "AppComponentResult": {
+        "properties": {
+          "estimate": {
+            "$ref": "#/components/schemas/AppsEstimate"
+          },
+          "service": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AppService"
+              },
+              {
+                "properties": {
+                  "build_id": {
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "icon": {
+                    "description": "A brand mark's slug (wordpress, postgresql, nextjs, ...); null for a neutral mark.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "next": {
+                    "enum": [
+                      "source",
+                      "import"
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "role": {
+                    "description": "What the service is to the app: app (the web service), worker, database, cache or storage.",
+                    "enum": [
+                      "app",
+                      "worker",
+                      "database",
+                      "cache",
+                      "storage"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "role",
+                  "icon",
+                  "build_id",
+                  "next"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "wire": {
+            "items": {
+              "properties": {
+                "pending": {
+                  "description": "Set; they apply at the service's next deploy.",
+                  "type": "boolean"
+                },
+                "redeployed": {
+                  "description": "Restarted to read them.",
+                  "type": "boolean"
+                },
+                "service": {
+                  "description": "The service the variables are set on.",
+                  "type": "string"
+                },
+                "vars": {
+                  "items": {
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "replaces": {
+                        "description": "The service has this variable already; its value changes.",
+                        "type": "boolean"
+                      },
+                      "secret": {
+                        "description": "It holds a password (not shown).",
+                        "type": "boolean"
+                      },
+                      "value": {
+                        "description": "Shown unless it holds a secret.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "value",
+                      "secret",
+                      "replaces"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "service",
+                "vars",
+                "redeployed",
+                "pending"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "service",
+          "wire",
+          "estimate",
+          "warnings"
         ],
         "type": "object"
       },
@@ -560,6 +832,10 @@
       },
       "AppDomain": {
         "properties": {
+          "app": {
+            "description": "The app's name.",
+            "type": "string"
+          },
           "checked_at": {
             "description": "RFC 3339 time, UTC.",
             "format": "date-time",
@@ -572,6 +848,9 @@
             "description": "RFC 3339 time, UTC.",
             "format": "date-time",
             "type": "string"
+          },
+          "dns_auto": {
+            "$ref": "#/components/schemas/AppDomainDNS"
           },
           "error": {
             "description": "What is missing (pending) or went wrong (failed).",
@@ -633,7 +912,136 @@
           "hostname",
           "state",
           "records",
+          "dns_auto",
+          "app",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "AppDomainDNS": {
+        "properties": {
+          "available": {
+            "description": "The domain's zone is on Arianet DNS or a DNS account you connected, you may change it and nothing is in the way: POST .../dns/auto writes records (shown) with one click.",
+            "type": "boolean"
+          },
+          "configured": {
+            "description": "Arianet wrote the records (or they were already right); removing the domain removes only those, while unchanged.",
+            "type": "boolean"
+          },
+          "conflicts": {
+            "description": "Your records in the way.",
+            "items": {
+              "properties": {
+                "content": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "wanted_type": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "content",
+                "wanted_type"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "description": "Arianet can write custom domains' records in this region at all.",
+            "type": "boolean"
+          },
+          "message": {
+            "description": "Why not, in Persian.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "description": "Where the zone is.",
+            "enum": [
+              "arianet",
+              "cloudflare"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_label": {
+            "description": "The DNS account as you see it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "records": {
+            "description": "Exactly what one click writes (available).",
+            "items": {
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "CNAME",
+                    "TXT",
+                    "CAA"
+                  ],
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "null: never looked; available, configured; none: no zone Arianet can write (set the records yourself); not_delegated: the zone's nameservers do not point there yet; forbidden: you may not change the zone; conflict: a record of yours stands where one must go; failed: try again.",
+            "enum": [
+              "available",
+              "configured",
+              "none",
+              "not_delegated",
+              "forbidden",
+              "conflict",
+              "failed"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "zone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "available",
+          "configured",
+          "state",
+          "conflicts",
+          "records"
         ],
         "type": "object"
       },
@@ -642,19 +1050,28 @@
           "name": {
             "type": "string"
           },
+          "secret": {
+            "description": "A secret's value is never shown again; a plain variable's value is returned.",
+            "type": "boolean"
+          },
           "sha256": {
-            "description": "SHA-256 of the value (hex); the value is never shown.",
+            "description": "SHA-256 of the value (hex).",
             "type": "string"
           },
           "updated_at": {
             "description": "RFC 3339 time, UTC.",
             "format": "date-time",
             "type": "string"
+          },
+          "value": {
+            "description": "Only for a plain (not secret) variable.",
+            "type": "string"
           }
         },
         "required": [
           "name",
           "sha256",
+          "secret",
           "updated_at"
         ],
         "type": "object"
@@ -892,7 +1309,7 @@
                       "type": "string"
                     },
                     "build_id": {
-                      "description": "The image import queued for it.",
+                      "description": "The image import, or the starter's build, queued for it.",
                       "format": "int64",
                       "type": [
                         "integer",
@@ -906,11 +1323,32 @@
                       },
                       "type": "array"
                     },
+                    "icon": {
+                      "description": "Its brand mark's slug (null: a neutral mark).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "next": {
                       "description": "What it waits for: source (upload your code or connect a repository) or import (builds are not running in this region).",
                       "enum": [
                         "source",
                         "import"
+                      ],
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "role": {
+                      "description": "What the service is to the app.",
+                      "enum": [
+                        "app",
+                        "worker",
+                        "database",
+                        "cache",
+                        "storage"
                       ],
                       "type": [
                         "string",
@@ -996,8 +1434,49 @@
             "format": "date-time",
             "type": "string"
           },
+          "git_account": {
+            "description": "The account git connection it deploys with (#5898); unlinked: it was removed.",
+            "properties": {
+              "id": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "login": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "provider": {
+                "enum": [
+                  "github",
+                  "gitlab"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "needs_reauth",
+                  "unlinked"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "status"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "private": {
-            "description": "A token reads it.",
+            "description": "A token or a git connection reads it.",
             "type": "boolean"
           },
           "repo_url": {
@@ -1022,7 +1501,7 @@
                 "type": "string"
               },
               "url": {
-                "description": "Add it to the repository as a push webhook.",
+                "description": "Add it to the repository as a push webhook (unless webhook_registered).",
                 "format": "uri",
                 "type": "string"
               }
@@ -1032,6 +1511,10 @@
               "secret"
             ],
             "type": "object"
+          },
+          "webhook_registered": {
+            "description": "The service registered the push webhook on the host itself with the git connection.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1040,6 +1523,8 @@
           "auto_deploy",
           "private",
           "webhook",
+          "webhook_registered",
+          "git_account",
           "created_at",
           "updated_at"
         ],
@@ -1089,6 +1574,16 @@
               "null"
             ]
           },
+          "code_state": {
+            "description": "live: it has a release; building: its first release is being built; failed: its first build failed, nothing runs; awaiting_code: no code was given and nothing is being built.",
+            "enum": [
+              "live",
+              "building",
+              "failed",
+              "awaiting_code"
+            ],
+            "type": "string"
+          },
           "command": {
             "description": "The command the service starts with (overrides the image's).",
             "type": [
@@ -1105,6 +1600,10 @@
             "description": "RFC 3339 time, UTC.",
             "format": "date-time",
             "type": "string"
+          },
+          "deployed": {
+            "description": "The service has a release (code, the starter or an image, runs).",
+            "type": "boolean"
           },
           "has_env": {
             "type": "boolean"
@@ -1167,6 +1666,13 @@
               "null"
             ]
           },
+          "release_command": {
+            "description": "Run once with each new release's image before it goes live (migrations); a failure keeps the previous release.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "reserved": {
             "description": "The most it reserves: instances_max x the instance's size, and its volume.",
             "properties": {
@@ -1187,6 +1693,19 @@
           },
           "schedule": {
             "description": "cron: five-field cron syntax, UTC.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starter": {
+            "description": "A source-built service's starter project (laravel, django, fastapi, nextjs): built as release v1 while no code was given; your upload or repository makes the next release.",
+            "enum": [
+              "laravel",
+              "django",
+              "fastapi",
+              "nextjs"
+            ],
             "type": [
               "string",
               "null"
@@ -1250,6 +1769,23 @@
             ],
             "type": "string"
           },
+          "description_en": {
+            "type": "string"
+          },
+          "description_fa": {
+            "type": "string"
+          },
+          "featured": {
+            "description": "Shown first.",
+            "type": "boolean"
+          },
+          "icon": {
+            "description": "A brand mark's slug (wordpress, postgresql, nextjs, ...); null for a neutral mark.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -1257,7 +1793,19 @@
             "type": "string"
           },
           "summary": {
+            "description": "One line in English.",
             "type": "string"
+          },
+          "summary_fa": {
+            "description": "One line in Persian.",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Words the gallery's search matches.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "updated_at": {
             "description": "RFC 3339 time, UTC.",
@@ -1270,6 +1818,12 @@
           "name",
           "category",
           "summary",
+          "summary_fa",
+          "description_fa",
+          "description_en",
+          "icon",
+          "tags",
+          "featured",
           "updated_at"
         ],
         "type": "object"
@@ -1292,6 +1846,10 @@
                     },
                     {
                       "properties": {
+                        "default_on": {
+                          "description": "An optional part is in unless left out (false: out unless named in with).",
+                          "type": "boolean"
+                        },
                         "env": {
                           "description": "The variables it gets (random passwords and the other services' hosts are made on create).",
                           "items": {
@@ -1302,11 +1860,160 @@
                         "from_source": {
                           "description": "It is built from your code: upload it or connect a repository after create.",
                           "type": "boolean"
+                        },
+                        "icon": {
+                          "description": "A brand mark's slug (wordpress, postgresql, nextjs, ...); null for a neutral mark.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "included": {
+                          "description": "In with the choices asked; a part left out is listed (to be added back) but not priced.",
+                          "type": "boolean"
+                        },
+                        "note": {
+                          "description": "What leaving the part out changes.",
+                          "properties": {
+                            "en": {
+                              "type": "string"
+                            },
+                            "fa": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "fa",
+                            "en"
+                          ],
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "optional": {
+                          "description": "A part you may leave out (without).",
+                          "type": "boolean"
+                        },
+                        "public": {
+                          "description": "It has the app's public address; the others are reached inside the app only.",
+                          "type": "boolean"
+                        },
+                        "required": {
+                          "description": "The app itself: never left out.",
+                          "type": "boolean"
+                        },
+                        "role": {
+                          "description": "What the service is to the app: app (the web service), worker, database, cache or storage.",
+                          "enum": [
+                            "app",
+                            "worker",
+                            "database",
+                            "cache",
+                            "storage"
+                          ],
+                          "type": "string"
+                        },
+                        "sizes": {
+                          "description": "Its size choices (half, as the template says, double), each priced.",
+                          "items": {
+                            "properties": {
+                              "cpu_millis": {
+                                "format": "int64",
+                                "type": "integer"
+                              },
+                              "fits": {
+                                "description": "Within your account's per-service limits.",
+                                "type": "boolean"
+                              },
+                              "key": {
+                                "enum": [
+                                  "small",
+                                  "recommended",
+                                  "large"
+                                ],
+                                "type": "string"
+                              },
+                              "memory_mb": {
+                                "format": "int64",
+                                "type": "integer"
+                              },
+                              "monthly": {
+                                "description": "The service at this size a month, at its most instances (null while unpriced).",
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "cpu_millis",
+                              "memory_mb",
+                              "monthly",
+                              "fits"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "vars": {
+                          "description": "What each variable is.",
+                          "items": {
+                            "properties": {
+                              "kind": {
+                                "description": "generated: a random secret made on create (hidden); link: another service's address or credentials (service names it); app: the app's own address; value: a plain value you may change; input: you give it when creating.",
+                                "enum": [
+                                  "generated",
+                                  "link",
+                                  "app",
+                                  "value",
+                                  "input"
+                                ],
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "service": {
+                                "description": "The service a link connects to.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "value": {
+                                "description": "A plain value's text (kind value).",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "kind",
+                              "value",
+                              "service"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
                         }
                       },
                       "required": [
                         "env",
-                        "from_source"
+                        "from_source",
+                        "role",
+                        "icon",
+                        "optional",
+                        "required",
+                        "default_on",
+                        "included",
+                        "note",
+                        "public",
+                        "vars",
+                        "sizes"
                       ],
                       "type": "object"
                     }
@@ -1325,6 +2032,71 @@
               "services",
               "estimate",
               "warnings"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "AppTemplateListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AppTemplate"
+          },
+          {
+            "properties": {
+              "components": {
+                "description": "Its services in display order (the app, workers, then data services).",
+                "items": {
+                  "properties": {
+                    "icon": {
+                      "description": "A brand mark's slug (wordpress, postgresql, nextjs, ...); null for a neutral mark.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "description": "What the service is to the app: app (the web service), worker, database, cache or storage.",
+                      "enum": [
+                        "app",
+                        "worker",
+                        "database",
+                        "cache",
+                        "storage"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "role",
+                    "icon"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "min_monthly": {
+                "description": "The least it costs a month as the template says, optional parts left out (null while unpriced).",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "components",
+              "min_monthly",
+              "currency"
             ],
             "type": "object"
           }
@@ -3314,6 +4086,7 @@
               "domains_unavailable",
               "downloads_unavailable",
               "duplicate_batch",
+              "env_secret_value_required",
               "extension_managed",
               "extension_unavailable",
               "feature_preparing",
@@ -3324,6 +4097,7 @@
               "git_account_in_use",
               "git_account_not_found",
               "git_account_required",
+              "git_account_unlinked",
               "git_connected",
               "git_host_error",
               "git_host_not_allowed",
@@ -3361,6 +4135,7 @@
               "no_primary_key",
               "no_release",
               "no_repository",
+              "no_starter",
               "not_a_preview",
               "not_for_sale",
               "not_found",
@@ -3810,20 +4585,42 @@
       },
       "GitAccount": {
         "properties": {
+          "actor_id": {
+            "description": "The member who linked it.",
+            "format": "int64",
+            "type": "integer"
+          },
           "avatar_url": {
             "type": "string"
+          },
+          "can_manage": {
+            "description": "You may unlink it or change shared (its linker, or the account owner).",
+            "type": "boolean"
           },
           "created_at": {
             "description": "RFC 3339 time, UTC.",
             "format": "date-time",
             "type": "string"
           },
+          "host": {
+            "description": "The host signed in to (github.com).",
+            "type": "string"
+          },
           "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "installations": {
+            "description": "GitHub: the app's installations the identity reaches (0: install the app first).",
             "format": "int64",
             "type": "integer"
           },
           "login": {
             "type": "string"
+          },
+          "mine": {
+            "description": "You linked it.",
+            "type": "boolean"
           },
           "name": {
             "type": "string"
@@ -3835,6 +4632,10 @@
             ],
             "type": "string"
           },
+          "shared": {
+            "description": "The member who linked it lets the account's other members deploy with it.",
+            "type": "boolean"
+          },
           "status": {
             "description": "needs_reauth: revoked or expired; link it again.",
             "enum": [
@@ -3844,20 +4645,35 @@
             "type": "string"
           },
           "used_by": {
-            "description": "Projects whose connection deploys with it (it cannot be unlinked while any does).",
+            "description": "What deploys with it: BaaS projects and App Platform services.",
             "items": {
               "properties": {
+                "app": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "baas_project",
+                    "app_service"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
                 "project_id": {
                   "format": "int64",
                   "type": "integer"
                 },
                 "project_name": {
                   "type": "string"
+                },
+                "service": {
+                  "type": "string"
                 }
               },
               "required": [
-                "project_id",
-                "project_name"
+                "kind"
               ],
               "type": "object"
             },
@@ -3871,6 +4687,9 @@
           "name",
           "avatar_url",
           "status",
+          "shared",
+          "mine",
+          "can_manage",
           "created_at",
           "used_by"
         ],
@@ -4051,11 +4870,12 @@
             ]
           },
           "status": {
-            "description": "needs_reauth: the linked git account was revoked or expired; deploys fail with git_reauth_required.",
+            "description": "needs_reauth: the linked git account was revoked or expired; deploys fail with git_reauth_required. unlinked: the account git connection it deployed with was removed; deploys fail with git_account_unlinked until another connection or a token is set.",
             "enum": [
               "active",
               "error",
-              "needs_reauth"
+              "needs_reauth",
+              "unlinked"
             ],
             "type": "string"
           },
@@ -7058,10 +7878,10 @@
         "x-permission": "baas:view"
       }
     },
-    "/app-templates": {
+    "/app-addons": {
       "get": {
         "description": "Requires the `baas:view` permission.",
-        "operationId": "listAppTemplates",
+        "operationId": "listAppAddons",
         "responses": {
           "200": {
             "content": {
@@ -7070,7 +7890,7 @@
                   "properties": {
                     "data": {
                       "items": {
-                        "$ref": "#/components/schemas/AppTemplate"
+                        "$ref": "#/components/schemas/AppAddon"
                       },
                       "type": "array"
                     }
@@ -7114,7 +7934,252 @@
             "session": []
           }
         ],
-        "summary": "The one-click templates: CMSs, tools, frameworks and databases",
+        "summary": "The parts an app may add (MariaDB, PostgreSQL, Redis, MongoDB, a worker or a cron job), each priced",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/app-builders": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppBuilders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "properties": {
+                          "icon": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              },
+                              "fa": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "fa",
+                              "en"
+                            ],
+                            "type": "object"
+                          },
+                          "slug": {
+                            "enum": [
+                              "auto",
+                              "node",
+                              "python",
+                              "php",
+                              "go",
+                              "static",
+                              "dockerfile"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name",
+                          "icon"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "How a service built from your code may be built, each with its words and mark",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
+    "/app-templates": {
+      "get": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "listAppTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "categories": {
+                      "description": "The categories in gallery order.",
+                      "items": {
+                        "properties": {
+                          "icon": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              },
+                              "fa": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "fa",
+                              "en"
+                            ],
+                            "type": "object"
+                          },
+                          "slug": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name",
+                          "icon"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AppTemplateListItem"
+                      },
+                      "type": "array"
+                    },
+                    "roles": {
+                      "description": "The services' roles in display order.",
+                      "items": {
+                        "properties": {
+                          "icon": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "properties": {
+                              "en": {
+                                "type": "string"
+                              },
+                              "fa": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "fa",
+                              "en"
+                            ],
+                            "type": "object"
+                          },
+                          "slug": {
+                            "description": "What the service is to the app: app (the web service), worker, database, cache or storage.",
+                            "enum": [
+                              "app",
+                              "worker",
+                              "database",
+                              "cache",
+                              "storage"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "slug",
+                          "name",
+                          "icon"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "categories",
+                    "roles"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The one-click templates: CMSs, tools, frameworks and databases, with the categories' and the services' roles' words and marks",
         "x-codes": [
           "apps_unavailable (403: the App Platform is not open to this account or region)",
           "identity_hold"
@@ -7218,6 +8283,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "env": {
+                    "additionalProperties": {
+                      "additionalProperties": {
+                        "maxLength": 65536,
+                        "type": "string"
+                      },
+                      "properties": {},
+                      "type": "object"
+                    },
+                    "description": "Per service name: variables to set over the template's (a value you change, an input it asks for, or one you add). Never logged.",
+                    "properties": {},
+                    "type": "object"
+                  },
                   "services": {
                     "additionalProperties": {
                       "additionalProperties": false,
@@ -7241,6 +8319,10 @@
                           "format": "int64",
                           "type": "integer"
                         },
+                        "starter": {
+                          "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+                          "type": "string"
+                        },
                         "volume_gb": {
                           "format": "int64",
                           "type": "integer"
@@ -7251,6 +8333,20 @@
                     "description": "Per service name: the resources to change.",
                     "properties": {},
                     "type": "object"
+                  },
+                  "with": {
+                    "description": "Optional parts off by default (default_on false) to include.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "without": {
+                    "description": "Optional parts of the template to leave out (a service's optional); the others' variables naming them go too and the part's fallback values are set (e.g. Laravel without its cache keeps sessions in files). A required part is refused.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "type": "object"
@@ -7726,6 +8822,19 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
+                  "env": {
+                    "additionalProperties": {
+                      "additionalProperties": {
+                        "maxLength": 65536,
+                        "type": "string"
+                      },
+                      "properties": {},
+                      "type": "object"
+                    },
+                    "description": "Per service name: variables to set over the template's (a value you change, an input it asks for, or one you add). Never logged.",
+                    "properties": {},
+                    "type": "object"
+                  },
                   "name": {
                     "maxLength": 40,
                     "type": "string"
@@ -7757,6 +8866,10 @@
                           "format": "int64",
                           "type": "integer"
                         },
+                        "starter": {
+                          "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+                          "type": "string"
+                        },
                         "volume_gb": {
                           "format": "int64",
                           "type": "integer"
@@ -7770,6 +8883,20 @@
                   },
                   "template": {
                     "type": "string"
+                  },
+                  "with": {
+                    "description": "Optional parts off by default (default_on false) to include.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "without": {
+                    "description": "Optional parts of the template to leave out (a service's optional); the others' variables naming them go too and the part's fallback values are set (e.g. Laravel without its cache keeps sessions in files). A required part is refused.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
                   }
                 },
                 "required": [
@@ -8443,6 +9570,326 @@
         "x-permission": "baas:view"
       }
     },
+    "/apps/{app}/components": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "addAppComponent",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "addon": {
+                    "description": "The add-on's key (GET /app-addons).",
+                    "type": "string"
+                  },
+                  "command": {
+                    "description": "A worker or cron job: what it runs.",
+                    "type": "string"
+                  },
+                  "from": {
+                    "description": "A worker or cron job: the service whose image it runs (and whose variables it gets).",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The new service's name (default: the add-on's, with -2, -3... when taken).",
+                    "type": "string"
+                  },
+                  "redeploy": {
+                    "description": "Restart the wired services so they read the variables now (else at their next deploy).",
+                    "type": "boolean"
+                  },
+                  "resources": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "always_on": {
+                        "type": "boolean"
+                      },
+                      "cpu_millis": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "instances_max": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "instances_min": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "memory_mb": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "starter": {
+                        "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+                        "type": "string"
+                      },
+                      "volume_gb": {
+                        "format": "int64",
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "schedule": {
+                    "description": "A cron job: when (cron syntax).",
+                    "type": "string"
+                  },
+                  "wire": {
+                    "description": "The app's services that get the add-on's variables.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "addon"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppComponentResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Add a part to an app: its service and volume, its image imported, its variables set on the services you chose (restarted only with redeploy). Remove one with DELETE /apps/{app}/services/{service}",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_input",
+          "kind_change",
+          "web_service_exists",
+          "service_limit",
+          "apps_resource_limit",
+          "app_deleting",
+          "service_name_taken"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/components/plan": {
+      "post": {
+        "description": "Requires the `baas:view` permission.",
+        "operationId": "planAppComponent",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "addon": {
+                    "description": "The add-on's key (GET /app-addons).",
+                    "type": "string"
+                  },
+                  "command": {
+                    "description": "A worker or cron job: what it runs.",
+                    "type": "string"
+                  },
+                  "from": {
+                    "description": "A worker or cron job: the service whose image it runs (and whose variables it gets).",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The new service's name (default: the add-on's, with -2, -3... when taken).",
+                    "type": "string"
+                  },
+                  "redeploy": {
+                    "description": "Restart the wired services so they read the variables now (else at their next deploy).",
+                    "type": "boolean"
+                  },
+                  "resources": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "always_on": {
+                        "type": "boolean"
+                      },
+                      "cpu_millis": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "instances_max": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "instances_min": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "memory_mb": {
+                        "format": "int64",
+                        "type": "integer"
+                      },
+                      "starter": {
+                        "description": "\"\" builds no starter project (the customer brings their own code); a starter's name picks it.",
+                        "type": "string"
+                      },
+                      "volume_gb": {
+                        "format": "int64",
+                        "type": "integer"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "schedule": {
+                    "description": "A cron job: when (cron syntax).",
+                    "type": "string"
+                  },
+                  "wire": {
+                    "description": "The app's services that get the add-on's variables.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "addon"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppComponentResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What adding a part would do: the service, its price and each variable it would set (secrets not shown); nothing changes",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "invalid_input",
+          "kind_change",
+          "web_service_exists",
+          "service_limit",
+          "apps_resource_limit",
+          "app_deleting",
+          "service_name_taken"
+        ],
+        "x-permission": "baas:view"
+      }
+    },
     "/apps/{app}/costs": {
       "get": {
         "description": "Requires the `baas:view` permission.",
@@ -8746,11 +10193,184 @@
             "session": []
           }
         ],
-        "summary": "Disconnect a custom domain",
+        "summary": "Disconnect a custom domain (and the records Arianet wrote for it, while unchanged)",
         "x-codes": [
           "apps_unavailable (403: the App Platform is not open to this account or region)",
           "identity_hold",
           "domains_unavailable (503)",
+          "dns_cleanup_unavailable (503)",
+          "not_found"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/domains/{hostname}/dns/auto": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "autoAppDomainDNS",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The custom domain.",
+            "in": "path",
+            "name": "hostname",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppDomain"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Write the domain's records into its Arianet DNS or connected DNS account zone (dns_auto.records), then check it at once",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "domains_unavailable (503)",
+          "auto_dns_unavailable (503)",
+          "domain_active",
+          "not_found"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
+    "/apps/{app}/domains/{hostname}/dns/check": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "checkAppDomainDNS",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The custom domain.",
+            "in": "path",
+            "name": "hostname",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppDomain"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Look for the domain's zone again (after connecting a DNS account or moving the zone); writes nothing",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "domains_unavailable (503)",
+          "auto_dns_unavailable (503)",
+          "domain_active",
           "not_found"
         ],
         "x-permission": "baas:apps:manage"
@@ -8993,19 +10613,41 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
+                "description": "Give env, vars or both.",
                 "properties": {
                   "env": {
                     "additionalProperties": {
                       "type": "string"
                     },
-                    "description": "Name to value; 1-200 at once, 64 KiB a value.",
+                    "description": "Name to value, every one stored as a secret; 1-200 at once, 64 KiB a value.",
                     "properties": {},
                     "type": "object"
+                  },
+                  "vars": {
+                    "description": "Per-variable form; give env, vars or both.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "secret": {
+                          "description": "Default true. A secret's value is never shown again.",
+                          "type": "boolean"
+                        },
+                        "value": {
+                          "description": "The new value; leave it out to change only the secret flag (a secret cannot become plain without a value).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   }
                 },
-                "required": [
-                  "env"
-                ],
                 "type": "object"
               }
             }
@@ -9720,7 +11362,23 @@
                     "minimum": 1,
                     "type": "integer"
                   },
+                  "release_command": {
+                    "description": "Run before each release goes live (\"\" removes it).",
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
                   "schedule": {
+                    "type": "string"
+                  },
+                  "starter": {
+                    "description": "A starter project for a source-built service (\"\" removes it).",
+                    "enum": [
+                      "",
+                      "laravel",
+                      "django",
+                      "fastapi",
+                      "nextjs"
+                    ],
                     "type": "string"
                   },
                   "volume_gb": {
@@ -10062,7 +11720,23 @@
                     "minimum": 1,
                     "type": "integer"
                   },
+                  "release_command": {
+                    "description": "Run before each release goes live (\"\" removes it).",
+                    "maxLength": 2048,
+                    "type": "string"
+                  },
                   "schedule": {
+                    "type": "string"
+                  },
+                  "starter": {
+                    "description": "A starter project for a source-built service (\"\" removes it).",
+                    "enum": [
+                      "",
+                      "laravel",
+                      "django",
+                      "fastapi",
+                      "nextjs"
+                    ],
                     "type": "string"
                   },
                   "volume_gb": {
@@ -10439,19 +12113,41 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
+                "description": "Give env, vars or both.",
                 "properties": {
                   "env": {
                     "additionalProperties": {
                       "type": "string"
                     },
-                    "description": "Name to value; 1-200 at once, 64 KiB a value.",
+                    "description": "Name to value, every one stored as a secret; 1-200 at once, 64 KiB a value.",
                     "properties": {},
                     "type": "object"
+                  },
+                  "vars": {
+                    "description": "Per-variable form; give env, vars or both.",
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "secret": {
+                          "description": "Default true. A secret's value is never shown again.",
+                          "type": "boolean"
+                        },
+                        "value": {
+                          "description": "The new value; leave it out to change only the secret flag (a secret cannot become plain without a value).",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   }
                 },
-                "required": [
-                  "env"
-                ],
                 "type": "object"
               }
             }
@@ -11354,6 +13050,18 @@
                     "description": "Default main.",
                     "type": "string"
                   },
+                  "git_account_id": {
+                    "description": "Deploy with this account git connection (yours or shared; null removes it). Needs git:connections:use too.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "repo": {
+                    "description": "With git_account_id: the repository's path (owner/name, group/sub/name) instead of repo_url.",
+                    "type": "string"
+                  },
                   "repo_url": {
                     "description": "An https clone URL.",
                     "format": "uri",
@@ -11425,7 +13133,11 @@
           "identity_hold",
           "invalid_repository",
           "invalid_branch",
-          "invalid_input"
+          "invalid_input",
+          "git_account_not_found",
+          "git_reauth_required",
+          "repository_unreachable",
+          "git_oauth_unavailable"
         ],
         "x-permission": "baas:apps:manage"
       }
@@ -11602,6 +13314,93 @@
         "x-permission": "baas:apps:manage"
       }
     },
+    "/apps/{app}/services/{service}/starter": {
+      "post": {
+        "description": "Requires the `baas:apps:manage` permission.",
+        "operationId": "deployAppStarter",
+        "parameters": [
+          {
+            "description": "The app's name (its hostname label).",
+            "in": "path",
+            "name": "app",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The service's name within the app.",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z][a-z0-9-]{0,30}[a-z0-9]$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppBuild"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Deploy the service's starter project again as its next release (it replaces the code that runs, as any deploy does). Answers the queued build (cause starter)",
+        "x-codes": [
+          "apps_unavailable (403: the App Platform is not open to this account or region)",
+          "identity_hold",
+          "builds_unavailable (503: builds are not running in this region)",
+          "app_deleting",
+          "no_starter (409: the service names no starter)",
+          "uploads_unavailable"
+        ],
+        "x-permission": "baas:apps:manage"
+      }
+    },
     "/apps/{app}/services/{service}/upload": {
       "post": {
         "description": "Requires the `baas:apps:manage` permission.",
@@ -11699,6 +13498,757 @@
           "invalid_input"
         ],
         "x-permission": "baas:apps:manage"
+      }
+    },
+    "/git/connections": {
+      "get": {
+        "description": "Requires the `git:connections:use` permission.",
+        "operationId": "listGitConnections",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "connections": {
+                      "items": {
+                        "$ref": "#/components/schemas/GitAccount"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "connections"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The account's git connections you may use: yours and those other members shared, with what deploys with each. Linked once, picked in every service (BaaS sites, the App Platform, ...)",
+        "x-codes": [
+          "git_unavailable",
+          "git_oauth_unavailable",
+          "git_account_not_found",
+          "git_reauth_required",
+          "git_host_unavailable",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:use"
+      }
+    },
+    "/git/connections/oauth/complete": {
+      "post": {
+        "description": "Requires the `git:connections:manage` permission.",
+        "operationId": "completeGitConnection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "description": "The host's refusal (access_denied).",
+                    "type": "string"
+                  },
+                  "error_description": {
+                    "type": "string"
+                  },
+                  "installation_id": {
+                    "type": "string"
+                  },
+                  "setup_action": {
+                    "enum": [
+                      "install",
+                      "update",
+                      "request"
+                    ],
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "connection": {
+                      "$ref": "#/components/schemas/GitAccount"
+                    },
+                    "return_to": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "connection",
+                    "return_to"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Finish linking with what the host sent the callback page (any state you started in this account)",
+        "x-codes": [
+          "oauth_state_invalid",
+          "oauth_denied",
+          "oauth_exchange_failed",
+          "git_host_unavailable",
+          "git_oauth_unavailable",
+          "identity_hold",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:manage"
+      }
+    },
+    "/git/connections/oauth/start": {
+      "post": {
+        "description": "Requires the `git:connections:manage` permission.",
+        "operationId": "startGitConnection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "intent": {
+                    "description": "install: GitHub's app installation page (then authorization); authorize: sign in only; add_account: GitHub's account picker first.",
+                    "enum": [
+                      "authorize",
+                      "install",
+                      "add_account"
+                    ],
+                    "type": "string"
+                  },
+                  "provider": {
+                    "enum": [
+                      "github",
+                      "gitlab"
+                    ],
+                    "type": "string"
+                  },
+                  "return_to": {
+                    "description": "The panel path to go back to afterwards (starts with /).",
+                    "maxLength": 512,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "provider"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "authorize_url": {
+                      "format": "uri",
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "format": "int64",
+                      "type": "integer"
+                    },
+                    "state": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "authorize_url",
+                    "state",
+                    "expires_in"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Start linking a GitHub or GitLab account to the Arianet account: send the browser to authorize_url; the host comes back to the panel's callback page with code and state (one-time, 10 minutes, bound to you)",
+        "x-codes": [
+          "git_oauth_unavailable",
+          "git_unavailable",
+          "rate_limit_exceeded",
+          "identity_hold",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:manage"
+      }
+    },
+    "/git/connections/{conn}": {
+      "delete": {
+        "description": "Requires the `git:connections:manage` permission.",
+        "operationId": "deleteGitConnection",
+        "parameters": [
+          {
+            "description": "Git connection id (yours, or one shared with the account).",
+            "in": "path",
+            "name": "conn",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirm",
+            "required": false,
+            "schema": {
+              "description": "Unlink although something deploys with it.",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Unlink a connection (its token is revoked at the host). While something deploys with it the answer is 409 git_account_in_use with used_by; call again with confirm=true to unlink, and those deployments stop (status unlinked)",
+        "x-codes": [
+          "git_account_not_found",
+          "git_account_in_use",
+          "identity_hold",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:manage"
+      },
+      "patch": {
+        "description": "Requires the `git:connections:manage` permission.",
+        "operationId": "updateGitConnection",
+        "parameters": [
+          {
+            "description": "Git connection id (yours, or one shared with the account).",
+            "in": "path",
+            "name": "conn",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "shared": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "shared"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "connection": {
+                      "$ref": "#/components/schemas/GitAccount"
+                    }
+                  },
+                  "required": [
+                    "connection"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Share a connection with the account's members (or stop): its linker or the account owner",
+        "x-codes": [
+          "git_unavailable",
+          "git_oauth_unavailable",
+          "git_account_not_found",
+          "git_reauth_required",
+          "git_host_unavailable",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:manage"
+      }
+    },
+    "/git/connections/{conn}/branches": {
+      "get": {
+        "description": "Requires the `git:connections:use` permission.",
+        "operationId": "listGitConnectionBranches",
+        "parameters": [
+          {
+            "description": "Git connection id (yours, or one shared with the account).",
+            "in": "path",
+            "name": "conn",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repo",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "branches": {
+                      "items": {
+                        "properties": {
+                          "default": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "default"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "branches"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "A repository's branches through the connection, the default one marked",
+        "x-codes": [
+          "git_unavailable",
+          "git_oauth_unavailable",
+          "git_account_not_found",
+          "git_reauth_required",
+          "git_host_unavailable",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:use"
+      }
+    },
+    "/git/connections/{conn}/repos": {
+      "get": {
+        "description": "Requires the `git:connections:use` permission.",
+        "operationId": "listGitConnectionRepos",
+        "parameters": [
+          {
+            "description": "Git connection id (yours, or one shared with the account).",
+            "in": "path",
+            "name": "conn",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]+$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "next_page": {
+                      "format": "int64",
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "repos": {
+                      "items": {
+                        "$ref": "#/components/schemas/GitRepo"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "repos",
+                    "next_page"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Repositories the connection may connect, most recently active first (30 a page)",
+        "x-codes": [
+          "git_unavailable",
+          "git_oauth_unavailable",
+          "git_account_not_found",
+          "git_reauth_required",
+          "git_host_unavailable",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:use"
+      }
+    },
+    "/git/providers": {
+      "get": {
+        "description": "Requires the `git:connections:use` permission.",
+        "operationId": "listAccountGitProviders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "providers": {
+                      "items": {
+                        "properties": {
+                          "install_url": {
+                            "description": "GitHub: the app's installation page.",
+                            "format": "uri",
+                            "type": "string"
+                          },
+                          "oauth": {
+                            "type": "boolean"
+                          },
+                          "provider": {
+                            "enum": [
+                              "github",
+                              "gitlab"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "provider",
+                          "oauth"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "providers"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The git hosts and whether each links with one click in this region",
+        "x-codes": [
+          "git_unavailable",
+          "git_oauth_unavailable",
+          "git_account_not_found",
+          "git_reauth_required",
+          "git_host_unavailable",
+          "forbidden"
+        ],
+        "x-permission": "git:connections:use"
       }
     },
     "/openapi.json": {
@@ -25404,6 +27954,13 @@
                         "node"
                       ],
                       "type": "string"
+                    },
+                    "framework_icon": {
+                      "description": "The framework's brand mark, a slug such as nextjs or vite (null: none).",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "has_config": {
                       "type": "boolean"

@@ -1090,8 +1090,7 @@ paths:
         Credits and reversals are reported apart. `wallet` sums the period's top-ups, credits, refunds to
         the bank and other debits; a month-end invoice payment records usage already deducted hour by hour,
         so it is counted but never added. `runway` is the balance, the last 24 hours of metered spend and
-        the days the balance lasts at that rate. Amounts are in the currency's own unit (rial for IRR;
-        1 Toman = 10 rial).
+        the days the balance lasts at that rate. Amounts are in the currency's own unit (rial for IRR).
       operationId: getBillingUsage
       parameters:
         - { name: from, in: query, description: "Start: a date (a whole Tehran calendar day) or an ISO 8601 instant.", schema: { type: string, example: "2026-11-01" } }

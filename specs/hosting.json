@@ -15,6 +15,43 @@
     "schemas": {
       "Account": {
         "properties": {
+          "addon_domains": {
+            "description": "Addon domains in short (GET /accounts/{id} only).",
+            "properties": {
+              "allowed": {
+                "description": "Addon domains the account may have: included + quantity; null: no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "included": {
+                "description": "Addon domains the plan includes (its max_domains); null: no limit.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "quantity": {
+                "description": "Extra addon domains bought.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "supported": {
+                "description": "Extra addon domains can be bought for this account (prices aside).",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "supported",
+              "included",
+              "quantity",
+              "allowed"
+            ],
+            "type": "object"
+          },
           "auto_renew": {
             "type": "boolean"
           },
@@ -249,7 +286,7 @@
       "Action": {
         "properties": {
           "command": {
-            "description": "reseller_account_*: a reseller's operation on one of its customer accounts, on the reseller's account; result names it (username, domain, package, reason). backup and reseller_account_backup: result also has op (enable, disable, manual, restore, download, restore_deleted), snapshot, scope and file.",
+            "description": "reseller_account_*: a reseller's operation on one of its customer accounts, on the reseller's account; result names it (username, domain, package, reason). backup and reseller_account_backup: result also has op (enable, disable, manual, restore, download, restore_deleted), snapshot, scope and file. addon_domains: a change of the extra addon domains, result.quantity the new quantity; addon_domains_apply: the account's addon domain cap set again on its panel (no charge, started by the service).",
             "enum": [
               "create",
               "suspend",
@@ -269,7 +306,9 @@
               "reseller_account_unsuspend",
               "change_domain",
               "reseller_account_domain",
-              "reseller_account_backup"
+              "reseller_account_backup",
+              "addon_domains",
+              "addon_domains_apply"
             ],
             "type": "string"
           },
@@ -342,6 +381,166 @@
         ],
         "type": "object"
       },
+      "AddonDomains": {
+        "properties": {
+          "allowed": {
+            "description": "Addon domains the account may have now: included + quantity; null: no limit. An account over it keeps every domain it has, it only cannot add another.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "included": {
+            "description": "Addon domains the plan includes (max_domains); null: no limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "max_quantity": {
+            "description": "The most extras that can be bought for its term (0 when none).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "options": {
+            "description": "Every quantity from 0 to max_quantity with its price per term (SKU hosting.domains.\u003cregion\u003e.\u003cquantity\u003e.\u003cterm\u003e); empty when not supported.",
+            "items": {
+              "properties": {
+                "due_now": {
+                  "description": "What moving to this quantity now is estimated to cost: the difference above the paid quantity for the rest of the term (0.00 at or below it). Display only.",
+                  "properties": {
+                    "amount": {
+                      "description": "Decimal string.",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "description": "ISO 4217.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "properties": {
+                    "amount": {
+                      "description": "Decimal string.",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "description": "ISO 4217.",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "amount",
+                    "currency"
+                  ],
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "quantity": {
+                  "format": "int64",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "quantity",
+                "price",
+                "due_now"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "paid_quantity": {
+            "description": "Extra addon domains the current term is paid for: raising up to it costs nothing, above it only the difference for the rest of the term. Lowering never refunds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "period_ends_at": {
+            "description": "RFC 3339 time, UTC.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "description": "Extra addon domains bought.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Action"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supported": {
+            "description": "Extra addon domains can be bought now; unavailable_reason says why not.",
+            "type": "boolean"
+          },
+          "term": {
+            "type": "string"
+          },
+          "unavailable_reason": {
+            "description": "plan_kind: a reseller or download account; panel: its panel cannot; unlimited_plan: its plan has no addon domain limit; weekly_term: extras are sold only with a monthly or longer term; not_on_sale: no price for its term now.",
+            "enum": [
+              "plan_kind",
+              "panel",
+              "unlimited_plan",
+              "weekly_term",
+              "not_on_sale"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used": {
+            "description": "Addon domains it has (its main domain not counted); null when its panel did not say.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "supported",
+          "unavailable_reason",
+          "included",
+          "quantity",
+          "paid_quantity",
+          "allowed",
+          "used",
+          "max_quantity",
+          "options",
+          "term",
+          "period_ends_at",
+          "running",
+          "can_manage"
+        ],
+        "type": "object"
+      },
       "Alert": {
         "properties": {
           "data": {
@@ -395,6 +594,58 @@
           "ip",
           "note",
           "added_at"
+        ],
+        "type": "object"
+      },
+      "AppRuntimes": {
+        "properties": {
+          "runtimes": {
+            "items": {
+              "properties": {
+                "default_version": {
+                  "description": "The server's default version, null when it did not say.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "enabled": {
+                  "description": "The account may run apps on it (cPanel's Setup Node.js App / Setup Python App).",
+                  "type": "boolean"
+                },
+                "key": {
+                  "enum": [
+                    "nodejs",
+                    "python"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "description": "Display name: Node.js, Python.",
+                  "type": "string"
+                },
+                "versions": {
+                  "description": "Versions the server offers, oldest first: Node.js by major (\"22\"), Python by major.minor (\"3.11\"). Empty when the server did not say.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "key",
+                "name",
+                "enabled",
+                "versions",
+                "default_version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "runtimes"
         ],
         "type": "object"
       },
@@ -575,7 +826,7 @@
       },
       "BlockEvidence": {
         "additionalProperties": true,
-        "description": "Why the guard blocked the IP, from the site's access log over the window.",
+        "description": "Why the IP was blocked: for attack_watch, from the site's access log over the window; for lfd, the firewall's reason and what was traced to this account.",
         "properties": {
           "distinct_paths": {
             "type": "integer"
@@ -602,8 +853,27 @@
             },
             "type": "array"
           },
+          "hits": {
+            "description": "modsec: ModSecurity denials on this account's sites.",
+            "type": "integer"
+          },
           "last_at": {
             "type": "integer"
+          },
+          "logins": {
+            "description": "login reasons: this account's logins that failed.",
+            "items": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "login": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           },
           "methods": {
             "description": "[value, count] pairs, most frequent first.",
@@ -645,6 +915,21 @@
           "per_minute_peak": {
             "type": "integer"
           },
+          "permanent": {
+            "description": "lfd only: stays until lifted.",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "lfd only: ModSecurity denials, failed mail / FTP / cPanel logins, or repeated temporary blocks.",
+            "enum": [
+              "modsec",
+              "mail_login",
+              "ftp_login",
+              "panel_login",
+              "repeated"
+            ],
+            "type": "string"
+          },
           "requests": {
             "type": "integer"
           },
@@ -654,6 +939,24 @@
               "request_flood"
             ],
             "type": "string"
+          },
+          "rules": {
+            "description": "modsec: the rules that fired, most frequent first.",
+            "items": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "msg": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
           },
           "statuses": {
             "description": "[value, count] pairs, most frequent first.",
@@ -675,6 +978,25 @@
           "threshold": {
             "type": "integer"
           },
+          "trigger": {
+            "description": "lfd only: the firewall's trigger (mod_security, smtpauth, imapd, pop3d, ftpd, cpanel, PERMBLOCK).",
+            "type": "string"
+          },
+          "uris": {
+            "description": "modsec: the addresses requested.",
+            "items": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "uri": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
           "user_agents": {
             "description": "[value, count] pairs, most frequent first.",
             "items": {
@@ -691,6 +1013,14 @@
               "type": "array"
             },
             "type": "array"
+          },
+          "where": {
+            "description": "lfd only: a temporary or a permanent firewall deny.",
+            "enum": [
+              "temp",
+              "deny"
+            ],
+            "type": "string"
           },
           "window_s": {
             "type": "integer"
@@ -709,7 +1039,7 @@
             "type": "string"
           },
           "domain": {
-            "description": "The site it flooded.",
+            "description": "The site (or mailbox domain) it concerns.",
             "type": "string"
           },
           "evidence": {
@@ -730,7 +1060,7 @@
             ]
           },
           "lifted_by": {
-            "description": "owner, or expired.",
+            "description": "owner, expired, or allowlist (a firewall block lifted because the IP is on the allowlist).",
             "type": [
               "string",
               "null"
@@ -740,6 +1070,14 @@
             "description": "Blocked for another account's site too: only support can lift it.",
             "type": "boolean"
           },
+          "source": {
+            "description": "attack_watch: the request-flood guard; lfd: the server firewall, traced to this account's own sites (ModSecurity) or logins (mail, FTP, cPanel).",
+            "enum": [
+              "attack_watch",
+              "lfd"
+            ],
+            "type": "string"
+          },
           "until": {
             "format": "date-time",
             "type": "string"
@@ -747,6 +1085,7 @@
         },
         "required": [
           "id",
+          "source",
           "ip",
           "domain",
           "blocked_at",
@@ -766,6 +1105,14 @@
             "description": "The account's own password (control panel login, FTP, SSH) can be changed: POST /accounts/{id}/password.",
             "type": "boolean"
           },
+          "addon_domains": {
+            "description": "The account's panel can hold an addon domain cap of its own: extra addon domains can be bought (a shared account; see GET /accounts/{id}/addon-domains for the plan and term).",
+            "type": "boolean"
+          },
+          "app_runtimes": {
+            "description": "Node.js and Python apps can be switched on or off: /accounts/{id}/runtimes. Only where the server runs CloudLinux; never for a reseller or a download host.",
+            "type": "boolean"
+          },
           "backups": {
             "description": "The account's server keeps nightly backups of it: GET /accounts/{id}/backups.",
             "type": "boolean"
@@ -775,6 +1122,10 @@
             "type": "boolean"
           },
           "change_plan": {
+            "type": "boolean"
+          },
+          "change_term": {
+            "description": "The account can move to a longer billing term (with or without a higher plan): POST /accounts/{id}/actions/change_plan with term; GET /accounts/{id}/plan-change lists what each costs.",
             "type": "boolean"
           },
           "cloudlinux": {
@@ -1140,6 +1491,30 @@
         ],
         "type": "object"
       },
+      "DomainOnAccountDetails": {
+        "description": "Only with domain_on_account (arianet-infra-tasks#4671): the new main domain is already an addon domain, alias (parked domain, domain pointer) or subdomain of the same account. Remove it in the control panel, then change the main domain.",
+        "properties": {
+          "kind": {
+            "description": "What the domain already is on the account's control panel; empty when the panel did not say.",
+            "enum": [
+              "addon",
+              "alias",
+              "subdomain",
+              ""
+            ],
+            "type": "string"
+          },
+          "own_folder": {
+            "description": "The domain's site has a folder of its own (an addon domain): made the main domain, the account would serve its main folder instead, so the site has to be moved first.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "own_folder"
+        ],
+        "type": "object"
+      },
       "EndOfTerm": {
         "description": "What happens if the current term ends unrenewed. Present for an active account whether auto-renew is on or off, and for one suspended for a lapsed term; null when nothing is scheduled (pending, terminated, or suspended for abuse or by staff). Each step can come up to the renewal interval (minutes) after its time.",
         "properties": {
@@ -1177,6 +1552,7 @@
               "account_terminated",
               "action_failed",
               "action_in_progress",
+              "addon_domains_unchanged",
               "allowlist_full",
               "already",
               "already_adopted",
@@ -1195,6 +1571,7 @@
               "core_unavailable",
               "datacenter_closed",
               "domain_exists_on_server",
+              "domain_on_account",
               "domain_taken",
               "downgrade_not_allowed",
               "enabled",
@@ -1212,6 +1589,7 @@
               "invalid_input",
               "invalid_kind",
               "invalid_state",
+              "jupiter",
               "key",
               "limit_reached",
               "method_not_allowed",
@@ -1230,6 +1608,7 @@
               "plan_unavailable",
               "pmem",
               "rate_limit_exceeded",
+              "rate_limited",
               "redis_needs_cagefs",
               "redis_not_running",
               "redis_off",
@@ -1239,24 +1618,36 @@
               "reseller_resource_limit",
               "reseller_unlimited_not_allowed",
               "retained_claimed",
+              "runtime_needs_cagefs",
+              "server_full",
               "server_in_use",
               "server_unreachable",
               "shared",
               "shell_disabled",
               "shell_not_confined",
+              "shorter_term_not_allowed",
               "sold_out",
               "status",
               "suspended_by_provider",
+              "terminal_needs_jupiter",
               "traffic_unavailable",
               "unauthorized",
               "unavailable",
+              "unblock_limit",
               "unlimited",
               "username_taken"
             ],
             "type": "string"
           },
           "details": {
-            "$ref": "#/components/schemas/LimitDetails"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitDetails"
+              },
+              {
+                "$ref": "#/components/schemas/DomainOnAccountDetails"
+              }
+            ]
           },
           "error": {
             "description": "English, for people. Branch on code.",
@@ -1774,6 +2165,153 @@
           "cpu_cores",
           "features",
           "terms"
+        ],
+        "type": "object"
+      },
+      "PlanChangeQuote": {
+        "properties": {
+          "current": {
+            "properties": {
+              "period_ends_at": {
+                "description": "RFC 3339 time, UTC.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "plan_id": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "term": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "plan_id",
+              "term",
+              "period_ends_at"
+            ],
+            "type": "object"
+          },
+          "options": {
+            "description": "One per plan the account can be on (active, same datacenter, kind and IP type, its own included) and term that plan is sold for.",
+            "items": {
+              "properties": {
+                "addons": {
+                  "description": "The paid add-ons that move with it, each charged the same way under its own SKU (addon_domains only when the term changes).",
+                  "items": {
+                    "properties": {
+                      "due_now": {
+                        "description": "Decimal string, in currency.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "kind": {
+                        "enum": [
+                          "backup",
+                          "redis",
+                          "addon_domains"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "due_now"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "allowed": {
+                  "description": "The account can move to this plan and term now (money aside).",
+                  "type": "boolean"
+                },
+                "currency": {
+                  "description": "ISO 4217.",
+                  "type": "string"
+                },
+                "due_now": {
+                  "description": "What moving now costs: plan_due plus every add-on's. The term unchanged: the price difference for the rest of the term. The term changed: the new term in full less what is left of the paid one, never below 0. Null when not allowed or a price is missing.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "period_ends_at": {
+                  "description": "When the paid period ends after the move: the current end when the term is unchanged, else a full new term from now. RFC 3339 time, UTC.",
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plan_due": {
+                  "description": "The plan's own part of due_now.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "plan_id": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "price": {
+                  "description": "The plan's full price for the term (decimal string); null when not on sale.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "description": "Why not: current (the plan and term it has), downgrade (a lower plan), shorter_term, not_sold (no price for this term now). Null when allowed.",
+                  "enum": [
+                    "current",
+                    "downgrade",
+                    "shorter_term",
+                    "not_sold"
+                  ],
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "term": {
+                  "enum": [
+                    "weekly",
+                    "monthly",
+                    "quarterly",
+                    "semiannually",
+                    "yearly"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plan_id",
+                "term",
+                "allowed",
+                "reason",
+                "price",
+                "currency",
+                "due_now",
+                "plan_due",
+                "addons",
+                "period_ends_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "options"
         ],
         "type": "object"
       },
@@ -2884,6 +3422,14 @@
               "null"
             ]
           },
+          "addon_domains_used": {
+            "description": "Addon domains the account has, its main domain not counted; null when its panel did not say, and for a reseller.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "bandwidth": {
             "properties": {
               "limit_mb": {
@@ -3472,8 +4018,20 @@
                     "type": "string"
                   },
                   "plan_id": {
+                    "description": "change_plan: the plan to move to; omitted, the account's own.",
                     "format": "int64",
                     "type": "integer"
+                  },
+                  "term": {
+                    "description": "change_plan: the billing term to move to, never a shorter one; omitted, the account's own. A new term starts at once.",
+                    "enum": [
+                      "weekly",
+                      "monthly",
+                      "quarterly",
+                      "semiannually",
+                      "yearly"
+                    ],
+                    "type": "string"
                   }
                 },
                 "type": "object"
@@ -3534,14 +4092,183 @@
             "session": []
           }
         ],
-        "summary": "change_plan {plan_id}, renew a lapsed term, or reset {password}: the account wiped back to a fresh one (same server, username, domain, plan and paid term; files, mail, databases and DNS zone deleted; no charge; never for a reseller). On a reseller change_plan (to another reseller plan) and renew also need hosting:reseller:manage",
+        "summary": "change_plan {plan_id?, term?} (a higher plan, a longer term, or both; either omitted is the account's own; see GET /accounts/{id}/plan-change for what each costs), renew a lapsed term, or reset {password}: the account wiped back to a fresh one (same server, username, domain, plan and paid term; files, mail, databases and DNS zone deleted; no charge; never for a reseller). On a reseller change_plan (to another reseller plan) and renew also need hosting:reseller:manage",
         "x-codes": [
           "feature_unavailable",
           "downgrade_not_allowed (change_plan to a lower plan: a cheaper price for the term, or the same price and less disk)",
+          "shorter_term_not_allowed (change_plan to a shorter term)",
+          "invalid_input (change_plan: no change, or a term the plan is not sold for)",
+          "insufficient_balance (402)",
           "account_suspended",
           "account_pending",
           "action_in_progress",
           "reset_incomplete (action error)"
+        ],
+        "x-permission": "hosting:manage"
+      }
+    },
+    "/accounts/{id}/addon-domains": {
+      "get": {
+        "description": "Requires the `hosting:view` permission.",
+        "operationId": "getAddonDomains",
+        "parameters": [
+          {
+            "description": "Hosting account id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AddonDomains"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The account's addon domains: what its plan includes, the extras bought and paid for, what it uses, and the quantities it can buy with their prices",
+        "x-permission": "hosting:view"
+      },
+      "put": {
+        "description": "Requires the `hosting:manage` permission.",
+        "operationId": "setAddonDomains",
+        "parameters": [
+          {
+            "description": "Hosting account id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "quantity": {
+                    "format": "int64",
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "quantity"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "action": {
+                      "$ref": "#/components/schemas/Action"
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Set the number of extra addon domains. Raising it above what this term is paid for is charged for the rest of the term (the difference only) and renews with the account; lowering it is at once and refunds nothing. An active shared account only; the account keeps every domain it has whatever the number",
+        "x-codes": [
+          "feature_unavailable (reseller, download, unlimited plan, weekly term or panel)",
+          "addon_domains_unchanged (409)",
+          "invalid_input (422: quantity out of range)",
+          "insufficient_balance (402)",
+          "order_unavailable (not on sale)",
+          "account_suspended",
+          "action_in_progress"
         ],
         "x-permission": "hosting:manage"
       }
@@ -5185,12 +5912,14 @@
         "x-codes": [
           "feature_unavailable",
           "invalid_input (not a domain, or the current one)",
-          "domain_taken",
+          "domain_taken (409: hosted here, or on the server under another account)",
+          "domain_on_account (409: already an addon domain, alias or subdomain of this account; details)",
           "invalid_state (not active)",
           "insufficient_balance (402)",
           "order_unavailable (no price)",
           "action_in_progress",
-          "domain_taken (action error)"
+          "domain_taken (action error)",
+          "domain_on_account (action error)"
         ],
         "x-permission": "hosting:manage"
       }
@@ -5816,7 +6545,7 @@
     },
     "/accounts/{id}/firewall/unblock": {
       "post": {
-        "description": "Requires the `hosting:manage` permission. Only a block the guard raised for this account's own sites and still in force: 404 block_not_found otherwise; 409 block_shared when the same IP is blocked for another account's site too, 409 block_foreign when the server's firewall holds it for another reason (support can lift those). unblocked false: it had already expired. The guard may block it again if the flood goes on; allow it to stop that. Logged in the activity log.",
+        "description": "Requires the `hosting:manage` permission. Only a block raised for this account's own sites and still in force: 404 block_not_found otherwise; 409 block_shared when the same IP is blocked for another account's site too, 409 block_foreign when the server's firewall holds it for another reason (support can lift those). A firewall block (source lfd: ModSecurity or failed logins traced to this account) is lifted the same way, temporary or permanent; at most a few a day per account: 429 unblock_limit. unblocked false: it had already expired. The guard may block it again if the flood goes on; allow it to stop that. Logged in the activity log.",
         "operationId": "unblockIP",
         "parameters": [
           {
@@ -5935,12 +6664,13 @@
               "schema": {
                 "properties": {
                   "target": {
-                    "description": "reseller also needs hosting:reseller:manage.",
+                    "description": "reseller also needs hosting:reseller:manage; terminal is the panel's browser terminal (the account's confined shell).",
                     "enum": [
                       "panel",
                       "file_manager",
                       "webmail",
-                      "reseller"
+                      "reseller",
+                      "terminal"
                     ],
                     "type": "string"
                   }
@@ -6015,6 +6745,11 @@
           }
         ],
         "summary": "A one-time login link into the control panel",
+        "x-codes": [
+          "shell_disabled (terminal: SSH access is off)",
+          "shell_not_confined (terminal)",
+          "terminal_needs_jupiter (terminal: the cPanel account uses a theme without a terminal, e.g. Meridian)"
+        ],
         "x-permission": "hosting:panel:access"
       }
     },
@@ -6562,6 +7297,70 @@
           "invalid_input"
         ],
         "x-permission": "hosting:php:manage"
+      }
+    },
+    "/accounts/{id}/plan-change": {
+      "get": {
+        "description": "Requires the `hosting:view` permission.",
+        "operationId": "getPlanChange",
+        "parameters": [
+          {
+            "description": "Hosting account id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanChangeQuote"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "What the account can move to: every plan and billing term, whether it is allowed and what it costs now (the same as what change_plan charges). Not wrapped in data",
+        "x-codes": [
+          "feature_unavailable (its panel cannot change plan)"
+        ],
+        "x-permission": "hosting:view"
       }
     },
     "/accounts/{id}/redis": {
@@ -7881,6 +8680,7 @@
           "not_found (not one of the reseller's customer accounts)",
           "invalid_input",
           "domain_taken",
+          "domain_on_account (details)",
           "invalid_state (suspended)",
           "insufficient_balance (402)",
           "order_unavailable (no price)",
@@ -8917,6 +9717,180 @@
         ],
         "summary": "CPU, memory, processes and disk I/O over time, with how often a limit was hit",
         "x-permission": "hosting:view"
+      }
+    },
+    "/accounts/{id}/runtimes": {
+      "get": {
+        "description": "Requires the `hosting:view` permission. Read also on a suspended account.",
+        "operationId": "getAppRuntimes",
+        "parameters": [
+          {
+            "description": "Hosting account id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppRuntimes"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Node.js and Python apps: which the account may run and the versions the server offers",
+        "x-permission": "hosting:view"
+      }
+    },
+    "/accounts/{id}/runtimes/{runtime}": {
+      "put": {
+        "description": "Requires the `hosting:php:manage` permission.",
+        "operationId": "setAppRuntime",
+        "parameters": [
+          {
+            "description": "Hosting account id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The runtime.",
+            "in": "path",
+            "name": "runtime",
+            "required": true,
+            "schema": {
+              "enum": [
+                "nodejs",
+                "python"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "enabled"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AppRuntimes"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Switch Node.js or Python apps on or off for the account; answers every runtime. On cages the account first when it is not",
+        "x-codes": [
+          "runtime_needs_cagefs",
+          "invalid_input"
+        ],
+        "x-permission": "hosting:php:manage"
       }
     },
     "/accounts/{id}/shell": {

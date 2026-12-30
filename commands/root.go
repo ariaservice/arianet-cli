@@ -225,15 +225,11 @@ func describeError(err error) (string, []string) {
 			"Check your token with: arianet configure show",
 			"Create a new one at https://cloud.ariaservice.net/users/api-tokens",
 		}
-	case "INSUFFICIENT_SCOPE":
-		return apiErr.Message, []string{"Create a token that includes the required scope at https://cloud.ariaservice.net/users/api-tokens"}
-	case "FORBIDDEN":
-		// Not the cloud hint for every product: a BaaS Sites call refused for a missing
-		// baas:sites:manage was told about cloud:servers:* scopes.
-		return apiErr.Message, []string{
-			"Your token may lack the scope this command needs: `--help` on the command names it.",
-			"Create a token that includes it at https://cloud.ariaservice.net/users/api-tokens",
-		}
+	case "INSUFFICIENT_SCOPE", "FORBIDDEN":
+		// The scopes of this command, changing the same token's access instead of making a new
+		// one, and upgrading an old CLI first (one that still called /baas/v1/apps after the App
+		// Platform moved to /paas/v1 was refused with «You do not have permission to do this.»).
+		return apiErr.Message, refusedHints()
 	case "IDENTITY_NEEDED":
 		return apiErr.Message, []string{"Verify your identity in the Arianet panel at https://panel.ariaservice.net/users/identify, then try again."}
 	case "IP_NOT_ALLOWED":

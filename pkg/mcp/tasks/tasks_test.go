@@ -252,8 +252,15 @@ func TestCreateBaaSProjectNeedsPanelApprovalAndRunsItOnce(t *testing.T) {
 	if sc["approval_required"] != true || api.called("POST /baas/v1/projects") {
 		t.Fatalf("expected an approval and no order: %s", text(first))
 	}
-	if len(panel.requests) != 1 || *panel.requests[0].Amount != 250000 || !strings.Contains(panel.requests[0].Summary, "shop") {
+	// The wire amount stays in Toman (backend contract: the daily spend
+	// cap); what the customer and the AI client read is rial.
+	if len(panel.requests) != 1 || *panel.requests[0].Amount != 250000 || !strings.Contains(panel.requests[0].Summary, "shop") ||
+		!strings.Contains(panel.requests[0].Summary, "2,500,000 ریال") || strings.Contains(panel.requests[0].Summary, "تومان") ||
+		!strings.Contains(panel.requests[0].PriceText, "2,500,000 rial") {
 		t.Fatalf("panel request %+v", panel.requests)
+	}
+	if sc["amount_rial"] != float64(2500000) || sc["amount_toman"] != nil {
+		t.Fatalf("structured amount: %v", sc)
 	}
 	apr := sc["approval_id"].(string)
 	if !strings.Contains(text(first), "https://panel.example.test/users/ai-connections/approvals/"+apr) {
@@ -515,7 +522,8 @@ func TestCloudCreateServerIsPricedFromThePlanTimesCount(t *testing.T) {
 		t.Fatal("ordered before the approval")
 	}
 	if r.Title != "ساخت سرور ابری" || strings.Contains(r.PriceText, "{") || !strings.Contains(r.PriceText, "پلن S1") ||
-		!strings.Contains(r.PriceText, "۱٬۵۲۲٬۱۹۶") && !strings.Contains(r.PriceText, "1,522,196") || !strings.Contains(r.PriceText, "2 عدد") {
+		!strings.Contains(r.PriceText, "15,221,960 ریال") || !strings.Contains(r.PriceText, "ساعتی 20,852 ریال") ||
+		!strings.Contains(r.PriceText, "30,443,920 ریال") || strings.Contains(r.PriceText, "تومان") || !strings.Contains(r.PriceText, "2 عدد") {
 		t.Fatalf("approval text: %q / %q", r.Title, r.PriceText)
 	}
 }
@@ -660,18 +668,20 @@ func TestDeployStatusOfAFailedBuildHasTheLog(t *testing.T) {
 
 // An hourly server takes only its first hours at once, so that is the
 // amount the connection's daily spend cap counts, not the monthly price
-// (arianet-infra-tasks#1663: CX33 at 3.77M Toman a month was refused under
-// a 1M Toman cap although ordering it takes ~6,000 Toman).
+// (arianet-infra-tasks#1663: CX33 at 37.7M rial a month was refused under
+// a 10M rial cap although ordering it takes ~60,000 rial). want is the wire
+// amount, in Toman by backend contract; the summary shows rial.
 func TestCreateServerHourlyPlanCountsTheFirstChargeAgainstTheCap(t *testing.T) {
 	cases := []struct {
 		name, plan string
 		want       int64
 		fa         string
+		firstFa    string
 	}{
-		{"1 hour", `{"data":{"id":568,"name":"CX33","cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, "۱ ساعت اول"},
-		{"48 hours", `{"data":{"id":9,"name":"L1","cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 289503, "۴۸ ساعت اول"},
-		{"old API without hours", `{"data":{"id":568,"name":"CX33","cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 3765103, ""},
-		{"monthly plan", `{"data":{"id":7,"name":"M1","cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"","monthly":"8,500,000"}]}}`, 850000, ""},
+		{"1 hour", `{"data":{"id":568,"name":"CX33","cycle":"hourly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 6032, "۱ ساعت اول", "هنگام سفارش 60,313 ریال"},
+		{"48 hours", `{"data":{"id":9,"name":"L1","cycle":"hourly","minimum_usage_hours":48,"prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 289503, "۴۸ ساعت اول", "هنگام سفارش 2,895,024 ریال"},
+		{"old API without hours", `{"data":{"id":568,"name":"CX33","cycle":"hourly","prices":[{"code":"IRR","hourly":"60,313","monthly":"37,651,028"}]}}`, 3765103, "", ""},
+		{"monthly plan", `{"data":{"id":7,"name":"M1","cycle":"monthly","minimum_usage_hours":1,"prices":[{"code":"IRR","hourly":"","monthly":"8,500,000"}]}}`, 850000, "", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -688,8 +698,14 @@ func TestCreateServerHourlyPlanCountsTheFirstChargeAgainstTheCap(t *testing.T) {
 			if c.fa != "" && (!strings.Contains(r.Summary, strings.NewReplacer("۱", "1", "۴", "4", "۸", "8").Replace(c.fa)) && !strings.Contains(r.Summary, c.fa)) {
 				t.Errorf("summary does not name the first hours: %q", r.Summary)
 			}
-			if c.fa != "" && !strings.Contains(r.Summary, "۳٬۷۶۵٬۱۰۳") && !strings.Contains(r.Summary, "3,765,103") {
+			if c.fa != "" && !strings.Contains(r.Summary, "37,651,028 ریال") {
 				t.Errorf("summary lost the monthly price: %q", r.Summary)
+			}
+			if c.firstFa != "" && !strings.Contains(r.Summary, c.firstFa) {
+				t.Errorf("summary lost the first charge in rial: %q", r.Summary)
+			}
+			if strings.Contains(r.Summary, "تومان") || strings.Contains(r.PriceText, "Toman") {
+				t.Errorf("approval text not in rial: %q / %q", r.Summary, r.PriceText)
 			}
 		})
 	}

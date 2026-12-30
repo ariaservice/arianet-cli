@@ -142,6 +142,32 @@ func newPaaSFake(t *testing.T) *paasFake {
 			}
 			f.mu.Unlock()
 			answer(200, body)
+		case path == "/apps/access":
+			answer(200, `{"data":{"available":true,"region":true,"domain":"paas.arianet.app","limits":{"max_apps":5,"max_services":20},"usage":{"apps":1,"services":2}}}`)
+		case path == "/apps/shop/metrics":
+			answer(200, `{"data":{"live":[{"instance":"web-abc","service":"web","cpu_millis":120,"memory_mb":180}],
+				"series":[{"hour":"2026-12-30T10:00:00Z","service":"web","requests":100,"errors":2,"latency_ms_avg":40,"egress_bytes":2048,"cpu_millis_avg":100,"memory_mb_avg":170,"instances_avg":1}]}}`)
+		case strings.HasSuffix(path, "/instances"):
+			answer(200, `{"data":{"service":"web","status":"running","desired":1,"ready":1,"reason":null,"message":null,
+				"instances":[{"name":"web-abc","ready":true,"restarts":0,"started_at":"2026-12-30T10:00:00Z","reason":null}]}}`)
+		case path == "/apps/shop/services/web/logs":
+			answer(200, `{"data":[{"instance":"web-abc","log":"listening on 8080\n"}]}`)
+		case r.Method == http.MethodGet && path == "/apps/shop/services/web":
+			answer(200, `{"data":`+paasSvcJSON+`}`)
+		case path == "/app-addons":
+			answer(200, `{"data":[{"key":"redis","name":{"fa":"ردیس","en":"Redis"},"summary":{"fa":"","en":"Cache"},"role":"cache",
+				"from_service":false,"sizes":[{"key":"small","cpu_millis":250,"memory_mb":256,"monthly":900000,"fits":true},
+				{"key":"large","cpu_millis":1000,"memory_mb":1024,"monthly":3600000,"fits":true}]}]}`)
+		case strings.HasSuffix(path, "/components/plan") || strings.HasSuffix(path, "/components"):
+			answer(200, `{"data":{"service":`+strings.TrimSuffix(paasSvcJSON, "}")+`,"next":null},
+				"wire":[{"service":"web","vars":[{"name":"REDIS_URL","value":null,"secret":true,"replaces":false}],"redeployed":true,"pending":false}],
+				"estimate":`+paasEstimateJSON+`,"warnings":[]}}`)
+		case strings.HasSuffix(path, "/dns/check") || strings.HasSuffix(path, "/dns/auto"):
+			answer(200, `{"data":{"hostname":"www.example.com","state":"pending","error":null,"records":[],
+				"dns_auto":{"enabled":true,"available":true,"configured":false,"state":"available","provider":"arianet","provider_label":"Arianet DNS",
+				"zone":"example.com","message":null,"conflicts":[],"records":[{"type":"CNAME","name":"www.example.com","value":"shop.paas.arianet.app"}]}}}`)
+		case strings.HasSuffix(path, "/starter"):
+			answer(202, `{"data":{"id":23,"service_id":3,"status":"queued","source":"starter"}}`)
 		case strings.Contains(path, "/domains"):
 			if r.Method == http.MethodGet {
 				answer(200, `{"data":[]}`)
@@ -506,5 +532,87 @@ func TestParseDotEnv(t *testing.T) {
 	pairs, bad := parseDotEnv("A=1\r\n\n# c\nexport B = \"x=y\" \n1BAD=2\nNOEQ\nA=3\n")
 	if fmt.Sprint(pairs) != "[{A 3} {B x=y}]" || fmt.Sprint(bad) != "[1BAD=2 NOEQ]" {
 		t.Errorf("pairs %v bad %v", pairs, bad)
+	}
+}
+
+func TestPaaSMoreRequests(t *testing.T) {
+	f := newPaaSFake(t)
+	dir := t.TempDir()
+	yaml := filepath.Join(dir, "arianet.yaml")
+	if err := os.WriteFile(yaml, []byte("services:\n  web: {}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"access"}, []string{"GET /apps/access"}},
+		{[]string{"estimate", "--cpu", "1000", "--memory", "2048", "--max", "2", "--volume", "5"}, []string{
+			"POST /apps/estimate map[services:[map[always_on:false cpu_millis:1000 instances_max:2 instances_min:0 kind:web memory_mb:2048 name:web volume_gb:5]]]"}},
+		{[]string{"builders"}, []string{"GET /app-builders"}},
+		{[]string{"link-project", "shop", "--project", "12"}, []string{"PATCH /apps/shop map[project_id:12]"}},
+		{[]string{"link-project", "--app", "shop", "--unlink"}, []string{"PATCH /apps/shop map[project_id:0]"}},
+		{[]string{"services", "list", "--app", "shop"}, []string{"GET /apps/shop/services"}},
+		{[]string{"services", "show", "web", "--app", "shop"}, []string{"GET /apps/shop/services/web"}},
+		{[]string{"services", "create", "api", "--app", "shop", "--port", "8080", "--health-path", "/healthz"}, []string{
+			"POST /apps/shop/services map[build:map[builder:auto] health_path:/healthz kind:web name:api port:8080]"}},
+		{[]string{"services", "create", "cache", "--app", "shop", "--kind", "worker", "--image", "redis:7", "--memory", "256"}, []string{
+			"POST /apps/shop/services map[image:redis:7 kind:worker memory_mb:256 name:cache]"}},
+		{[]string{"services", "create", "nightly", "--app", "shop", "--kind", "cron", "--schedule", "0 3 * * *", "--command", "run"}, []string{
+			"POST /apps/shop/services map[build:map[builder:auto] command:run kind:cron name:nightly schedule:0 3 * * *]"}},
+		{[]string{"services", "update", "web", "--app", "shop", "--port", "3000", "--always-on=false", "--release-command", "migrate"}, []string{
+			"PATCH /apps/shop/services/web map[always_on:false port:3000 release_command:migrate]"}},
+		{[]string{"services", "update", "web", "--app", "shop", "--start-command", "node server.js"}, []string{
+			"GET /apps/shop/services/web", "PATCH /apps/shop/services/web map[build:map[builder:auto start_command:node server.js]]"}},
+		{[]string{"services", "delete", "cache", "--app", "shop", "--yes"}, []string{"DELETE /apps/shop/services/cache"}},
+		{[]string{"instances", "--app", "shop"}, []string{"GET /apps/shop/services/web/instances"}},
+		{[]string{"starter", "--app", "shop", "--no-wait"}, []string{"POST /apps/shop/services/web/starter"}},
+		{[]string{"logs", "--app", "shop", "--live", "--tail", "50"}, []string{"GET /apps/shop/services/web/logs?tail=50"}},
+		{[]string{"metrics", "--app", "shop", "--hours", "48"}, []string{"GET /apps/shop/metrics?hours=48"}},
+		{[]string{"project", "plan", "--app", "shop", "--file", yaml}, []string{"POST /apps/shop/project/plan application/yaml services:"}},
+		{[]string{"project", "apply", "--app", "shop", "--file", yaml, "--yes"}, []string{"POST /apps/shop/project application/yaml services:"}},
+		{[]string{"addons", "list"}, []string{"GET /app-addons"}},
+		{[]string{"addons", "add", "redis", "--app", "shop", "--size", "large", "--wire", "web,worker", "--redeploy", "--yes"}, []string{
+			"GET /app-addons",
+			"POST /apps/shop/components map[addon:redis redeploy:true resources:map[cpu_millis:1000 memory_mb:1024] wire:[web worker]]"}},
+		{[]string{"addons", "add", "cron", "--app", "shop", "--from", "web", "--command", "run", "--schedule", "* * * * *", "--dry-run"}, []string{
+			"POST /apps/shop/components/plan map[addon:cron command:run from:web schedule:* * * * *]"}},
+		{[]string{"domains", "dns-check", "www.example.com", "--app", "shop"}, []string{"POST /apps/shop/domains/www.example.com/dns/check"}},
+		{[]string{"domains", "auto-dns", "www.example.com", "--app", "shop", "--yes"}, []string{"POST /apps/shop/domains/www.example.com/dns/auto"}},
+		{[]string{"scale", "--app", "shop", "--cpu", "1000", "--dry-run"}, []string{
+			"GET /apps/shop/services/web",
+			"POST /apps/estimate map[services:[map[always_on:false cpu_millis:1000 instances_max:2 instances_min:0 kind:web memory_mb:512 name:web volume_gb:0]]]"}},
+		{[]string{"deploy", "--app", "shop", "--template", "wordpress", "--without", "redis", "--with", "cron,mail", "--dry-run"}, []string{
+			"POST /app-templates/wordpress/estimate map[with:[cron mail] without:[redis]]"}},
+	}
+	for _, c := range cases {
+		f.take()
+		runCaptured(t, newPaaSCmd(), c.args...)
+		if got := f.take(); strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+			t.Errorf("%s\n got: %q\nwant: %q", strings.Join(c.args, " "), got, c.want)
+		}
+	}
+}
+
+func TestPaaSMorePrints(t *testing.T) {
+	newPaaSFake(t)
+	for _, c := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"access"}, []string{"paas.arianet.app", "max_apps", "5"}},
+		{[]string{"metrics", "--app", "shop"}, []string{"web-abc", "120 m", "100", "40 ms", "2.0 KiB"}},
+		{[]string{"instances", "--app", "shop"}, []string{"1 of 1 ready", "web-abc"}},
+		{[]string{"logs", "--app", "shop", "--live"}, []string{"== web-abc ==", "listening on 8080"}},
+		{[]string{"addons", "list"}, []string{"redis", "Redis", "large 1 vCPU/1 GB 3,600,000"}},
+		{[]string{"addons", "add", "redis", "--app", "shop", "--yes"}, []string{"Added service web", "REDIS_URL", "redeployed"}},
+		{[]string{"domains", "dns-check", "www.example.com", "--app", "shop"}, []string{"Arianet DNS", "example.com", "CNAME"}},
+	} {
+		out := runCaptured(t, newPaaSCmd(), c.args...)
+		for _, w := range c.want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s lacks %q:\n%s", strings.Join(c.args, " "), w, out)
+			}
+		}
 	}
 }

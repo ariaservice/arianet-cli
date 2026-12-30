@@ -722,6 +722,7 @@ arianet paas access                                   # available here, limits a
 arianet paas quota [--app shop]                       # quotas: account, each app, one service, region room
 arianet paas estimate [--kind web] [--cpu 500] [--memory 512] [--min 0] [--max 1] [--always-on] [--volume 0]
 arianet paas services list | show <svc> | create <svc> [--kind web|worker|cron] [--image redis:7] [--port 8080] [--schedule "0 3 * * *"] ... | update <svc> [flags] | delete <svc> [--yes]
+arianet paas services update <svc> --watch-path 'api/**' --watch-path go.mod [--watch-path '!api/docs/**'] | --clear-watch-paths   # monorepo: build only when these change
 arianet paas instances [--service web]
 arianet paas starter [--service web] [--no-wait]       # build the starter project again
 arianet paas builders
@@ -733,6 +734,7 @@ arianet paas logs --live [--service web] [--tail 500]
 arianet paas env list [--show] | set NAME=value... [--secret|--plain] | import <.env|-> [--plain] [--yes] | unset NAME... | unset --all  [--service <name>]
 arianet paas scale [--service web] [--cpu 1000] [--memory 2048] [--min 0] [--max 3] [--always-on|--scale-to-zero] [--volume 20] [--dry-run]
 arianet paas domains list | add <host> | verify <host> | dns-check <host> | auto-dns <host> [--yes] | remove <host>
+arianet paas domains add '*.shop.example.com'          # wildcard: every name one level under it (records added by hand)
 arianet paas templates list | show <slug>
 arianet paas costs [--all]
 arianet paas releases [--service web] | rollback <release-id> [--service web]
@@ -741,7 +743,19 @@ arianet paas pause | resume | redeploy [--service web]
 arianet paas repository connect [--service web] --git-connection 17 --repo acme/shop [--branch main] [--deploy]   # webhook registered for you
 arianet paas repository connect [--service web] --url https://github.com/acme/site [--token-file token.txt] [--branch main]
 arianet paas repository show | build [--ref dev] [--no-wait] | disconnect [--yes] | rotate-hook   [--service web]
+arianet paas repository update [--service web] [--branch main] [--auto-deploy=false] [--commit-status=false]
+arianet paas previews [app]                            # preview environments of pull/merge requests, and the settings
+arianet paas previews enable [app] [--expire-days 7] | disable [app] [--yes] | delete [app] <pr> [--yes]
 ```
+
+Preview environments: with `previews enable`, every open pull/merge request to the branch the app
+deploys gets an app of its own, `<app>-pr-<n>` at `https://<app>-pr-<n>.paas.arianet.app`, at the
+smallest size, rebuilt on every commit and deleted when the request closes, when previews are
+turned off, or after `--expire-days` (1-30, default 7) without a commit; it is billed like any app.
+Each git build reports its state on its commit (`arianet/<app>/<service>`) unless
+`--commit-status=false`. A service with watch paths builds on a push only when a changed file
+matches one (`.gitignore` syntax, the last match wins, `!` excludes; at most 50); otherwise the
+build is listed as `skipped` (`paths_unchanged`) and nothing is released.
 
 Variables are secrets by default: their value is never shown again, only its SHA-256. `--plain` stores a
 plain variable whose value the panel shows and `env list --show` prints. `env import` reads a .env file,

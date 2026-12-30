@@ -180,6 +180,19 @@ func newPaaSFake(t *testing.T) *paasFake {
 				"zone":"example.com","message":null,"conflicts":[],"records":[{"type":"CNAME","name":"www.example.com","value":"shop.paas.arianet.app"}]}}}`)
 		case strings.HasSuffix(path, "/starter"):
 			answer(202, `{"data":{"id":23,"service_id":3,"status":"queued","source":"starter"}}`)
+		case r.Method == http.MethodGet && path == "/apps/shop/previews":
+			answer(200, `{"data":[{"id":9,"name":"shop-pr-12","region":"iran-1","status":"active","url":"https://shop-pr-12.paas.arianet.app",
+				"previews":{"enabled":false,"expire_days":7},"preview":{"parent_id":1,"pr":12,"branch":"feature/cart","commit":"0123456789abcdef",
+				"title":"New cart","author":"octo","commented":true,"updated_at":"2026-12-31T08:00:00Z"},"services":[]}],"settings":{"enabled":true,"expire_days":5}}`)
+		case r.Method == http.MethodPut && path == "/apps/shop/previews":
+			answer(200, `{"data":{"id":1,"name":"shop","previews":{"enabled":true,"expire_days":3},"preview":null}}`)
+		case r.Method == http.MethodGet && path == "/apps/shop/builds":
+			answer(200, `{"data":[{"id":31,"service_id":3,"status":"skipped","source":"git","error_code":"paths_unchanged","created_at":"2026-12-31T08:00:00Z"}]}`)
+		case strings.Contains(path, "/domains") && (strings.Contains(path, "*.") || strings.Contains(string(raw), "*.")):
+			answer(200, `{"data":{"hostname":"*.shop.example.com","state":"pending","error":null,"wildcard":true,"records":[
+				{"type":"CNAME","name":"*.shop.example.com","value":"shop.paas.arianet.app"},
+				{"type":"TXT","name":"_arianet-verify.shop.example.com","value":"arianet-verify=abc"},
+				{"type":"CNAME","name":"_acme-challenge.shop.example.com","value":"cd-4.acme.example"}]}}`)
 		case strings.Contains(path, "/domains"):
 			if r.Method == http.MethodGet {
 				answer(200, `{"data":[]}`)
@@ -684,5 +697,111 @@ func TestPaaSRequirements(t *testing.T) {
 		"POST /apps/shop/components map[addon:postgresql redeploy:true wire:[web] wire_values:map[DATABASE_URL:postgres://${addon.DB_USERNAME}]]"}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("requirements --fix sent\n%q\nwant\n%q", got, want)
+	}
+}
+
+// Preview environments, watch paths, commit statuses and wildcard domains
+// (arianet-infra-tasks#5973, #5982, #5979, #5983).
+func TestPaaSGitFeaturesRequests(t *testing.T) {
+	f := newPaaSFake(t)
+	cases := []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"previews", "--app", "shop"}, []string{"GET /apps/shop/previews"}},
+		{[]string{"previews", "shop"}, []string{"GET /apps/shop/previews"}},
+		{[]string{"previews", "list", "--app", "shop"}, []string{"GET /apps/shop/previews"}},
+		{[]string{"previews", "enable", "shop"}, []string{"PUT /apps/shop/previews map[enabled:true]"}},
+		{[]string{"previews", "enable", "--app", "shop", "--expire-days", "3"}, []string{"PUT /apps/shop/previews map[enabled:true expire_days:3]"}},
+		{[]string{"previews", "disable", "shop", "--yes"}, []string{"PUT /apps/shop/previews map[enabled:false]"}},
+		{[]string{"previews", "delete", "shop", "12", "--yes"}, []string{"DELETE /apps/shop/previews/12"}},
+		{[]string{"previews", "delete", "--app", "shop", "#12", "--yes"}, []string{"DELETE /apps/shop/previews/12"}},
+		{[]string{"services", "update", "web", "--app", "shop", "--watch-path", "api/**", "--watch-path", " go.mod ", "--watch-path", "!api/docs/**"}, []string{
+			"GET /apps/shop/services/web", "PATCH /apps/shop/services/web map[build:map[builder:auto watch_paths:[api/** go.mod !api/docs/**]]]"}},
+		{[]string{"services", "update", "web", "--app", "shop", "--clear-watch-paths"}, []string{
+			"GET /apps/shop/services/web", "PATCH /apps/shop/services/web map[build:map[builder:auto watch_paths:[]]]"}},
+		{[]string{"services", "create", "admin", "--app", "shop", "--watch-path", "admin/**"}, []string{
+			"POST /apps/shop/services map[build:map[builder:auto watch_paths:[admin/**]] kind:web name:admin]"}},
+		{[]string{"domains", "add", "*.Shop.example.com", "--app", "shop"}, []string{"POST /apps/shop/domains map[hostname:*.shop.example.com]"}},
+		{[]string{"domains", "verify", "*.shop.example.com", "--app", "shop"}, []string{"POST /apps/shop/domains/*.shop.example.com/verify"}},
+	}
+	for _, c := range cases {
+		f.take()
+		runCaptured(t, newPaaSCmd(), c.args...)
+		if got := f.take(); strings.Join(got, "\n") != strings.Join(c.want, "\n") {
+			t.Errorf("%s\n got: %q\nwant: %q", strings.Join(c.args, " "), got, c.want)
+		}
+	}
+}
+
+func TestPaaSGitFeaturesRefusals(t *testing.T) {
+	f := newPaaSFake(t)
+	long := strings.Repeat("a", 256)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"previews", "enable", "shop", "--expire-days", "31"}, "1-30"},
+		{[]string{"previews", "enable", "shop", "--expire-days", "0"}, "1-30"},
+		{[]string{"previews", "delete", "shop", "x", "--yes"}, "invalid pull/merge request"},
+		{[]string{"services", "update", "web", "--app", "shop", "--watch-path", "a", "--clear-watch-paths"}, "not both"},
+		{[]string{"services", "update", "web", "--app", "shop", "--watch-path", long}, "at most 255"},
+		{[]string{"domains", "add", "a.*.example.com", "--app", "shop"}, "invalid hostname"},
+	} {
+		if _, err := runErrCaptured(t, newPaaSCmd(), c.args...); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%v: err = %v, want %q", c.args, err, c.want)
+		}
+		if got := f.take(); len(got) > 1 || (len(got) == 1 && !strings.HasPrefix(got[0], "GET ")) {
+			t.Errorf("%v: sent %q", c.args, got)
+		}
+	}
+	many := []string{"services", "update", "web", "--app", "shop"}
+	for i := 0; i <= paasMaxWatchPaths; i++ {
+		many = append(many, "--watch-path", fmt.Sprintf("p%d/**", i))
+	}
+	if _, err := runErrCaptured(t, newPaaSCmd(), many...); err == nil || !strings.Contains(err.Error(), "at most 50") {
+		t.Errorf("51 watch paths: err = %v", err)
+	}
+}
+
+func TestPaaSGitFeaturesPrints(t *testing.T) {
+	newPaaSFake(t)
+	for _, c := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"previews", "--app", "shop"}, []string{"#12", "shop-pr-12", "feature/cart", "01234567", "New cart", "https://shop-pr-12.paas.arianet.app"}},
+		{[]string{"builds", "list", "--app", "shop"}, []string{"skipped", "paths_unchanged"}},
+		{[]string{"domains", "add", "*.shop.example.com", "--app", "shop"}, []string{"one level under shop.example.com", "_acme-challenge.shop.example.com",
+			"cd-4.acme.example", "_arianet-verify.shop.example.com", "domains verify '*.shop.example.com'"}},
+	} {
+		out := runCaptured(t, newPaaSCmd(), c.args...)
+		for _, w := range c.want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s lacks %q:\n%s", strings.Join(c.args, " "), w, out)
+			}
+		}
+	}
+}
+
+func TestPaaSRepositoryCommitStatus(t *testing.T) {
+	f := newGitConnFake(t, "table")
+	runCaptured(t, newPaaSCmd(), "repository", "connect", "--app", "shop", "--git-connection", "17", "--repo", "acme/shop", "--commit-status=false")
+	if got := f.take(); len(got) != 1 || got[0] != "PUT /apps/shop/services/web/repository map[commit_status:false git_account_id:17 repo:acme/shop]" {
+		t.Errorf("connect sent %q", got)
+	}
+	out := runCaptured(t, newPaaSCmd(), "repository", "update", "--app", "shop", "--commit-status=false")
+	if got := f.take(); len(got) != 1 || got[0] != "PUT /apps/shop/services/web/repository map[commit_status:false]" {
+		t.Errorf("update sent %q", got)
+	}
+	if !strings.Contains(out, "Commit statuses") {
+		t.Errorf("update output:\n%s", out)
+	}
+	runCaptured(t, newPaaSCmd(), "repository", "update", "--app", "shop", "--branch", "release", "--auto-deploy=false")
+	if got := f.take(); len(got) != 1 || got[0] != "PUT /apps/shop/services/web/repository map[auto_deploy:false branch:release]" {
+		t.Errorf("update sent %q", got)
+	}
+	if _, err := runErrCaptured(t, newPaaSCmd(), "repository", "update", "--app", "shop"); err == nil || !strings.Contains(err.Error(), "nothing to change") {
+		t.Errorf("update without flags: err = %v", err)
 	}
 }

@@ -29,7 +29,8 @@ type paasRepository struct {
 		URL    string `json:"url"`
 		Secret string `json:"secret"`
 	} `json:"webhook"`
-	WebhookRegistered bool `json:"webhook_registered"`
+	WebhookRegistered bool  `json:"webhook_registered"`
+	CommitStatus      *bool `json:"commit_status"`
 	GitAccount        *struct {
 		ID       int64  `json:"id"`
 		Provider string `json:"provider"`
@@ -42,6 +43,9 @@ type paasRepository struct {
 func printPaaSRepository(r paasRepository) {
 	rows := [][]string{{"Repository", printer.CleanLine(r.RepoURL)}, {"Branch", printer.CleanLine(r.Branch)},
 		{"Deploy on push", yesNo(r.AutoDeploy)}}
+	if r.CommitStatus != nil {
+		rows = append(rows, []string{"Commit statuses", yesNo(*r.CommitStatus)})
+	}
 	if r.GitAccount != nil {
 		rows = append(rows, []string{"Git connection", fmt.Sprintf("#%d %s %s (%s)", r.GitAccount.ID, r.GitAccount.Provider,
 			printer.CleanLine(r.GitAccount.Login), r.GitAccount.Status)})
@@ -113,6 +117,7 @@ func (s *paas) repositoryCmd() *cobra.Command {
 		repo, repoURL, branch            string
 		token, tokenFile                 string
 		autoDeploy, deploy, deployNoWait bool
+		commitStatus                     bool
 	)
 	connect := &cobra.Command{
 		Use:   "connect (--git-connection <id> --repo <owner/name> | --url <repository-url>) [--branch <name>]",
@@ -173,6 +178,9 @@ service runs. Needs the baas:apps:manage scope (and git:connections:use for --gi
 			if changed("auto-deploy") {
 				body["auto_deploy"] = autoDeploy
 			}
+			if changed("commit-status") {
+				body["commit_status"] = commitStatus
+			}
 			app, err := s.resolveApp(nil)
 			if err != nil {
 				return err
@@ -210,8 +218,68 @@ service runs. Needs the baas:apps:manage scope (and git:connections:use for --gi
 	connect.Flags().StringVar(&tokenFile, "token-file", "", "with --url: read a token for a private repository from this file (- for stdin)")
 	connect.Flags().StringVar(&token, "token", "", "with --url: the token as a value (stays in your shell's history: prefer --token-file)")
 	connect.Flags().BoolVar(&autoDeploy, "auto-deploy", true, "build on every push to the branch")
+	connect.Flags().BoolVar(&commitStatus, "commit-status", true, "report each build's state on its commit (arianet/<app>/<service>); --commit-status=false turns it off")
 	connect.Flags().BoolVar(&deploy, "deploy", false, "build the branch's head now and wait until the service runs")
 	connect.Flags().BoolVar(&deployNoWait, "no-wait", false, "with --deploy: start the build and return")
+
+	var (
+		upBranch               string
+		upAutoDeploy, upStatus bool
+	)
+	update := &cobra.Command{
+		Use:   "update [--branch <name>] [--auto-deploy=false] [--commit-status=false]",
+		Short: "Change the connected repository's branch, deploy on push or commit statuses (only the flags given)",
+		Long: `Change settings of the service's connected repository without connecting it again. --commit-status
+(on by default) reports each git build's state on its commit with the context arianet/<app>/<service>:
+pending while it builds, success once the release is live (or "Skipped" when no watched path changed),
+failure when it fails or is canceled, linked to the app's deployments in the panel.`,
+		Example: `  arianet paas repository update --commit-status=false
+  arianet paas repository update --service api --branch release --auto-deploy=false`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			changed := cmd.Flags().Changed
+			body := map[string]any{}
+			if changed("branch") {
+				b := strings.TrimSpace(upBranch)
+				if b == "" {
+					return errors.New("--branch needs a branch name")
+				}
+				body["branch"] = b
+			}
+			if changed("auto-deploy") {
+				body["auto_deploy"] = upAutoDeploy
+			}
+			if changed("commit-status") {
+				body["commit_status"] = upStatus
+			}
+			if len(body) == 0 {
+				return errors.New("nothing to change: give --branch, --auto-deploy or --commit-status")
+			}
+			app, err := s.resolveApp(nil)
+			if err != nil {
+				return err
+			}
+			cc, err := s.client()
+			if err != nil {
+				return nil
+			}
+			var r paasRepository
+			raw, err := paasSend(cc, "PUT", servicePath(app, service)+"/repository", body, &r)
+			if err != nil {
+				return paasAPIError(err)
+			}
+			if jsonMode() {
+				printRawJSON(raw)
+				return nil
+			}
+			printer.Success(fmt.Sprintf("Repository of service %s of %s changed.", service, app))
+			printPaaSRepository(r)
+			return nil
+		},
+	}
+	update.Flags().StringVar(&upBranch, "branch", "", "the branch to build")
+	update.Flags().BoolVar(&upAutoDeploy, "auto-deploy", true, "build on every push to the branch")
+	update.Flags().BoolVar(&upStatus, "commit-status", true, "report each build's state on its commit")
 
 	var buildRef string
 	var buildNoWait bool
@@ -286,7 +354,7 @@ service runs. Needs the baas:apps:manage scope (and git:connections:use for --gi
 	}
 
 	g := subgroup("repository", "Build a service from a GitHub or GitLab repository (with an account git connection or a URL)",
-		[]string{"repo", "git"}, show, connect, build, disconnect, rotate)
+		[]string{"repo", "git"}, show, connect, update, build, disconnect, rotate)
 	g.PersistentFlags().StringVar(&service, "service", "web", "the service")
 	return g
 }

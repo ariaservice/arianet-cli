@@ -396,6 +396,8 @@ arianet apps is the same command.`, "apps")
 		s.projectCmd(),
 		s.metricsCmd(),
 		s.addonsCmd(),
+		s.analyzeCmd(),
+		s.requirementsCmd(),
 		s.serviceActionCmd("pause", "Stop a service (no instances); its volume and releases are kept, only the volume is billed", "/pause", "paused"),
 		s.serviceActionCmd("resume", "Start a paused service again", "/resume", "resumed"),
 		s.serviceActionCmd("redeploy", "Apply a service again with its live release (a restart)", "/redeploy", "being redeployed"),

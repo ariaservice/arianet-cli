@@ -740,6 +740,7 @@ arianet paas registry list | add <name> --host ghcr.io --username <user> --token
 arianet paas services create|update <svc> [--registry-credential ghcr] [--health-timeout 5] [--health-start 300] [--liveness-path /livez] [--shutdown-seconds 20] [--overlap-seconds 30] [--autoscale-cpu 70] [--autoscale-memory 80] [--no-autoscale]
 arianet paas drains list [app] | add [app] --name dd --kind http|loki|syslog --url <url> [--header K=V] [--service web] | update [app] <drain> [...] [--enabled=false] | rm [app] <drain> | test [app] <drain>
 arianet paas logs download [app] [--service web] [--since 2d] [--until 1d] [--out file|-]
+arianet paas logs retention [app] [--days plan|30|90] [--yes]
 arianet paas scale [--service web] [--cpu 1000] [--memory 2048] [--min 0] [--max 3] [--always-on|--scale-to-zero] [--volume 20] [--dry-run]
 arianet paas domains list | add <host> | verify <host> | dns-check <host> | auto-dns <host> [--yes] | remove <host>
 arianet paas domains add '*.shop.example.com'          # wildcard: every name one level under it (records added by hand)
@@ -781,7 +782,9 @@ argument) or `both`. A value may refer to another service's variable as `${{serv
 `env resolved` shows the result. Variable groups (`env-groups`) are shared by the apps they are linked to and
 are the lowest layer (group < app < service < platform). A registry credential's token is read from standard
 input with `--token-stdin` and never shown again. Log drains forward the app's lines to an HTTPS endpoint,
-a Loki server or syslog over TLS within seconds; their header values are never shown again.
+a Loki server or syslog over TLS within seconds; their header values are never shown again. `logs retention`
+keeps an app's logs 30 or 90 days instead of the plan's days (free): the log kept beyond the plan's days is
+charged by the hour per GB at a volume's price (in rial), and `--days plan` goes back and stops the charge.
 
 `deploy` takes the app from `.arianet/app.json` (written by the first deploy: `{"app": "<name>",
 "region": "...", "url": "..."}`, no secret), else `--app`, else the folder's name. It packs the

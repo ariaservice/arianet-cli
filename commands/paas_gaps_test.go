@@ -66,6 +66,9 @@ func TestPaaSGapsRequests(t *testing.T) {
 			"PATCH /apps/shop/log-drains/dd map[url:https://other.example.com]"}},
 		{[]string{"drains", "rm", "shop", "dd", "--yes"}, []string{"DELETE /apps/shop/log-drains/dd"}},
 		{[]string{"drains", "test", "dd", "--app", "shop"}, []string{"POST /apps/shop/log-drains/dd/test"}},
+		{[]string{"logs", "retention", "shop"}, []string{"GET /apps/shop/log-retention"}},
+		{[]string{"logs", "retention", "--app", "shop", "--days", "90", "--yes"}, []string{"PUT /apps/shop/log-retention map[days:90]"}},
+		{[]string{"logs", "retention", "shop", "--days", "plan", "--yes"}, []string{"PUT /apps/shop/log-retention map[days:0]"}},
 		{[]string{"logs", "download", "shop", "--service", "web", "--since", "2026-12-30T00:00:00Z", "--until", "2026-12-31T00:00:00Z", "--out", "-"},
 			[]string{"GET /apps/shop/logs/download?service=web&since=2026-12-30T00%3A00%3A00Z&until=2026-12-31T00%3A00%3A00Z"}},
 	}
@@ -92,6 +95,7 @@ func TestPaaSGapsPrints(t *testing.T) {
 		{[]string{"registry", "list"}, []string{"ghcr", "ghcr.io", "acme", "x9z1", "shop/api"}, nil},
 		{[]string{"drains", "list", "--app", "shop"}, []string{"dd", "http", "https://intake.example.com", "web", "paused", "1234", "502 from destination"}, nil},
 		{[]string{"logs", "download", "--app", "shop", "--out", "-"}, []string{"line one", "line two"}, nil},
+		{[]string{"logs", "retention", "--app", "shop"}, []string{"kept 7 days", "121,180 rial per GB a month", "166 rial per GB-hour", "7, 30, 90"}, []string{"toman"}},
 	} {
 		out := runCaptured(t, newPaaSCmd(), c.args...)
 		for _, w := range c.want {
@@ -147,6 +151,7 @@ func TestPaaSGapsRefusals(t *testing.T) {
 		{"drains", "add", "--app", "shop", "--name", "dd", "--kind", "http"},
 		{"drains", "add", "--app", "shop", "--name", "dd", "--kind", "http", "--url", "https://x", "--header", "novalue"},
 		{"drains", "update", "dd", "--app", "shop"},
+		{"logs", "retention", "--app", "shop", "--days", "14", "--yes"},
 		{"drains", "update", "dd", "--app", "shop", "--service", "web", "--all-services"},
 		{"logs", "download", "--app", "shop", "--since", "yesterday"},
 	} {

@@ -747,6 +747,13 @@ arianet paas templates list | show <slug>
 arianet paas costs [--all]
 arianet paas releases [--service web] | rollback <release-id> [--service web]
 arianet paas builds list [--service web] | log <build-id> | cancel <build-id>
+arianet paas deploys [app] [--service web] [--limit 20]       # deploy timeline: stages, durations, why one failed
+arianet paas events [app] [--service web] [--limit 50] [--before <id>]
+arianet paas notifications [app]                               # channels, events, thresholds, webhook
+arianet paas notifications set [app] [--email on|off] [--sms on|off] [--web on|off] [--webhook on|off] [--webhook-url URL|""] [--event deploy_failed=on ...] [--cpu-percent 90] [--memory-percent 90]
+arianet paas notifications rotate-secret [app] [--yes] | test [app]
+arianet paas alerts [app] [--limit 20]
+arianet paas budget [app] | set [app] --monthly-rial 50000000 [--pause on|off] | remove [app]
 arianet paas pause | resume | redeploy [--service web]
 arianet paas repository connect [--service web] --git-connection 17 --repo acme/shop [--branch main] [--deploy]   # webhook registered for you
 arianet paas repository connect [--service web] --url https://github.com/acme/site [--token-file token.txt] [--branch main]
@@ -784,6 +791,15 @@ waits until the services run and prints the URL. With `arianet.yaml` (or `docker
 at the root, the file's services are created or changed first and the source goes to each service
 built from it; `--dry-run` prints the plan with each service's resources and price. Every other
 command works on the linked app or `--app <name>`.
+
+`deploys` prints one row per deploy with its stages (build, release command, rollout) and their
+durations; when one fails the previous release keeps running. `notifications` chooses where alerts
+go (email, SMS, the panel, a signed webhook for Slack/Discord or your own endpoint) and which
+events send one; webhook requests carry `X-Arianet-Signature: sha256=<HMAC-SHA256(secret,
+"<X-Arianet-Timestamp>.<raw body>")>`, and the signing secret is printed once (first URL, or
+`rotate-secret`). `budget` sets a monthly budget in rial for the app: alerts at 50%, 80% and 100%
+of the calendar month (UTC) and, with `--pause on`, its services are paused when it is reached
+(volumes are kept and still billed; resume after raising the budget).
 
 ### Git connections
 

@@ -38,6 +38,9 @@ type paasFake struct {
 	archive   map[string]string // the last upload: name -> "mode size"
 	buildPoll int               // GET /builds/{id} answers building this many times first
 	logs      []string          // GET /apps/shop/logs answers in turn (the last repeats)
+	// stream serves GET .../stream and .../logs/stream when set (an
+	// older server without it answers them as a plain JSON read).
+	stream func(w http.ResponseWriter, r *http.Request)
 }
 
 func (f *paasFake) take() []string {
@@ -85,6 +88,10 @@ func newPaaSFake(t *testing.T) *paasFake {
 		}
 		app := func() string {
 			return `{"id":1,"name":"shop","region":"iran-1","status":"active","url":"https://shop.paas.arianet.app","hostname":"shop.paas.arianet.app","services":` + f.services + `}`
+		}
+		if f.stream != nil && strings.HasSuffix(path, "/stream") {
+			f.stream(w, r)
+			return
 		}
 		switch {
 		case r.Method == http.MethodGet && path == "/apps/shop":
@@ -393,6 +400,8 @@ func TestPaaSDeployCreatesTheAppAndUploadsTheSource(t *testing.T) {
 		"POST /apps map[name:shop]",
 		"POST /apps/shop/services map[build:map[builder:auto] kind:web name:web]",
 		"POST /apps/shop/services/web/upload gzip",
+		// This server has no event stream: the build is read again instead.
+		"GET /apps/shop/stream?build=17",
 		"GET /apps/shop/builds/17/log", "GET /apps/shop/builds/17",
 		"GET /apps/shop/builds/17/log", "GET /apps/shop/builds/17",
 		"GET /apps/shop/builds/17/log", "GET /apps/shop/builds/17",

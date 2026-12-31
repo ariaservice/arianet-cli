@@ -1500,9 +1500,10 @@ func (s *paas) buildsCmd() *cobra.Command {
 		},
 	}
 	list.Flags().StringVar(&service, "service", "", "only this service's builds")
+	var followLog bool
 	logCmd := &cobra.Command{
-		Use: "log <build-id>", Short: "A build's output (fetch, build, push)",
-		Example: "  arianet paas builds log 17", Args: cobra.ExactArgs(1),
+		Use: "log <build-id>", Short: "A build's output (fetch, build, push); --follow prints it as it is written",
+		Example: "  arianet paas builds log 17\n  arianet paas builds log 17 --follow", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			app, err := s.resolveApp(nil)
 			if err != nil {
@@ -1510,6 +1511,22 @@ func (s *paas) buildsCmd() *cobra.Command {
 			}
 			cc, err := s.client()
 			if err != nil {
+				return nil
+			}
+			if followLog && !jsonMode() {
+				id, err := strconv.ParseInt(args[0], 10, 64)
+				if err != nil || id <= 0 {
+					return fmt.Errorf("%q is not a build id", args[0])
+				}
+				b, err := s.followBuild(cc, app, paasBuild{ID: id, Status: "building"}, time.Now().Add(paasWait))
+				if err != nil {
+					return paasAPIError(err)
+				}
+				msg := "Build " + args[0] + ": " + b.Status
+				if b.Error != nil && *b.Error != "" {
+					msg += ": " + *b.Error
+				}
+				printer.Info(msg)
 				return nil
 			}
 			var l struct {
@@ -1532,6 +1549,7 @@ func (s *paas) buildsCmd() *cobra.Command {
 			return nil
 		},
 	}
+	logCmd.Flags().BoolVarP(&followLog, "follow", "f", false, "print the output as it is written until the build ends (one event stream)")
 	cancel := &cobra.Command{
 		Use: "cancel <build-id>", Short: "Stop a build that has not ended",
 		Example: "  arianet paas builds cancel 17", Args: cobra.ExactArgs(1),
@@ -1717,6 +1735,19 @@ last hour), --contains filters by text, --follow keeps printing new lines until 
 			if !follow {
 				return nil
 			}
+			// New lines are pushed over one event stream from the last one
+			// printed; reading again is only for a server without it.
+			sq := url.Values{"since": {last.UTC().Format(time.RFC3339Nano)}}
+			for k, v := range map[string]string{"service": service, "build": build, "contains": contains} {
+				if v != "" {
+					sq.Set(k, v)
+				}
+			}
+			err = streamLogs(cc, app, sq, emit)
+			if !api.IsNoStream(err) {
+				return paasAPIError(err)
+			}
+			noStreamFallback("the logs", err)
 			for {
 				time.Sleep(paasLogPoll)
 				lines, _, err := read(last)

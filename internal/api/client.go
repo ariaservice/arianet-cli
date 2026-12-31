@@ -40,6 +40,7 @@ func New(baseURL, token string) *Client {
 		httpClient: &http.Client{
 			Timeout:       defaultTimeout,
 			CheckRedirect: refuseUnsafeRedirect,
+			Transport:     traceTransport{},
 		},
 	}
 }

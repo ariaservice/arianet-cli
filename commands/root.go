@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -112,8 +113,9 @@ func init() {
 	rootCmd.PersistentFlags().StringVarP(&outputFormat, "output", "o", "", "output format: table|json (default: table)")
 	rootCmd.PersistentFlags().StringVar(&tokenOverride, "token", "", "API token (overrides config and $ARIANET_TOKEN)")
 	rootCmd.PersistentFlags().StringVar(&apiURLOverride, "api-url", "", "API base URL (overrides config)")
+	rootCmd.PersistentFlags().BoolVar(&verbose, "verbose", false, "print each API request and answer, and how progress is followed, to stderr")
 
-	cobra.OnInitialize(initConfig)
+	cobra.OnInitialize(initConfig, initVerbose)
 
 	// Register all sub-commands
 	rootCmd.AddCommand(
@@ -141,6 +143,30 @@ func init() {
 }
 
 // initConfig loads the configuration once per run.
+// verbose is --verbose: every API request and answer, and notes such as
+// a stream that fell back to reading again, go to stderr.
+var verbose bool
+
+func initVerbose() {
+	if verbose {
+		api.Trace = os.Stderr
+	}
+}
+
+// verbosef writes a note to stderr with --verbose.
+func verbosef(format string, a ...any) {
+	if verbose {
+		w := verboseOut
+		if w == nil {
+			w = os.Stderr
+		}
+		fmt.Fprintf(w, "* "+format+"\n", a...)
+	}
+}
+
+// verboseOut is where verbosef writes (nil: stderr; tests set it).
+var verboseOut io.Writer
+
 func initConfig() {
 	var err error
 	cfg, err = config.Load(tokenOverride)

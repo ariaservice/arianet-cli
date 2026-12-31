@@ -1673,7 +1673,7 @@ last hour), --contains filters by text, --follow keeps printing new lines until 
 	f.BoolVarP(&follow, "follow", "f", false, "keep printing new lines until interrupted")
 	f.BoolVar(&live, "live", false, "the running instances' latest lines of --service (default web)")
 	f.IntVar(&tail, "tail", 500, "with --live: lines per instance")
-	cmd.AddCommand(s.logsDownloadCmd())
+	cmd.AddCommand(s.logsDownloadCmd(), s.logsRetentionCmd())
 	return cmd
 }
 

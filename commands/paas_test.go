@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -150,6 +151,13 @@ func newPaaSFake(t *testing.T) *paasFake {
 		case r.Method == http.MethodGet && path == "/apps/shop/log-drains":
 			answer(200, `{"data":[{"id":1,"name":"dd","kind":"http","url":"https://intake.example.com","headers":["DD-API-KEY"],
 				"services":["web"],"enabled":false,"sent_lines":1234,"last_ok_at":"2026-12-30T10:00:00Z","last_error":"502 from destination"}]}`)
+		case path == "/apps/shop/log-retention":
+			days := "7"
+			if r.Method == http.MethodPut {
+				days = "90"
+			}
+			answer(200, `{"data":{"days":`+days+`,"plan_days":7,"extended":`+strconv.FormatBool(days != "7")+`,"since":null,"choices":[7,30,90],"available":true,`+
+				`"price_per_gb_hour":166,"price_per_gb_month":121180,"currency":"IRR","stored_bytes":0,"billed_bytes":3221225472,"monthly_cost":363540}}`)
 		case r.Method == http.MethodPost && strings.HasSuffix(path, "/log-drains/dd/test"):
 			answer(200, `{"data":{"delivered":true}}`)
 		case path == "/apps/shop/logs/download":

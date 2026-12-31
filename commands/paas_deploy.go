@@ -41,7 +41,7 @@ var paasProjectFiles = []string{"arianet.yaml", "arianet.yml", "docker-compose.y
 var paasAlwaysIgnored = []string{".git", "node_modules", "vendor", ".env", ".env.*", ".arianet", ".DS_Store"}
 
 // paasWait bounds a deploy's build and start; paasPoll is the pause between
-// reads of a build (tests shorten both).
+// reads of a build on a server without event streams (tests shorten both).
 var (
 	paasWait = 30 * time.Minute
 	paasPoll = 2 * time.Second
@@ -614,7 +614,19 @@ func skippedReason(b paasBuild) string {
 	return "nothing was built."
 }
 
+// followBuild prints a build's output and returns its final state: over
+// the app's event stream, or by reading it again on a server without one.
 func (s *paas) followBuild(cc *api.CloudClient, app string, b paasBuild, deadline time.Time) (paasBuild, error) {
+	got, err := streamBuild(cc, app, b, deadline)
+	if !api.IsNoStream(err) {
+		return got, err
+	}
+	noStreamFallback("the build", err)
+	return pollBuild(cc, app, b, deadline)
+}
+
+// pollBuild is followBuild for a server without event streams.
+func pollBuild(cc *api.CloudClient, app string, b paasBuild, deadline time.Time) (paasBuild, error) {
 	printed := 0
 	id := strconv.FormatInt(b.ID, 10)
 	for {
@@ -647,8 +659,40 @@ func (s *paas) followBuild(cc *api.CloudClient, app string, b paasBuild, deadlin
 	}
 }
 
-// waitRunning waits until no service is building or deploying.
+// waitRunning waits until no service is building or deploying: the app
+// read once, then its event stream until the services settle, then read
+// once more for the answer.
 func (s *paas) waitRunning(cc *api.CloudClient, app string, deadline time.Time) (*paasApp, error) {
+	var a paasApp
+	if _, err := paasGet(cc, appPath(app), nil, &a); err != nil {
+		return nil, paasAPIError(err)
+	}
+	settled := true
+	for _, sv := range a.Services {
+		switch sv.Status {
+		case "building", "released", "deploying", "failed":
+			settled = false
+		}
+	}
+	if settled {
+		return &a, nil
+	}
+	err := streamRunning(cc, app, a.Services, deadline)
+	if api.IsNoStream(err) {
+		noStreamFallback("the services", err)
+		return pollRunning(cc, app, deadline)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, err := paasGet(cc, appPath(app), nil, &a); err != nil {
+		return nil, paasAPIError(err)
+	}
+	return &a, nil
+}
+
+// pollRunning is waitRunning for a server without event streams.
+func pollRunning(cc *api.CloudClient, app string, deadline time.Time) (*paasApp, error) {
 	shown := ""
 	for {
 		var a paasApp

@@ -1346,8 +1346,11 @@ func (s *paas) releasesCmd() *cobra.Command {
 			if err := cc.Get(servicePath(app, service)+"/releases", nil, &raw); err != nil {
 				return paasAPIError(err)
 			}
+			if !jsonMode() {
+				raw = releaseRollbackColumn(raw)
+			}
 			printAnswer(raw, []col{{header: "ID", key: "id"}, {header: "Live", key: "live"}, {header: "Build", key: "build_id"},
-				{header: "Image", key: "image_ref"}, {header: "Created", key: "created_at"}})
+				{header: "Image", key: "image_ref"}, {header: "Rollback", key: "rollback"}, {header: "Created", key: "created_at"}})
 			return nil
 		},
 	}
@@ -1355,12 +1358,52 @@ func (s *paas) releasesCmd() *cobra.Command {
 	return cmd
 }
 
+// releaseRollbackColumn adds a "rollback" field to each release for the table: what a
+// rollback to it can restore. A release whose image the retention deleted can no longer
+// be rolled back to; one made before settings were kept with releases restores code only.
+func releaseRollbackColumn(raw json.RawMessage) json.RawMessage {
+	var env map[string]any
+	if json.Unmarshal(raw, &env) != nil {
+		return raw
+	}
+	items, ok := env["data"].([]any)
+	if !ok {
+		return raw
+	}
+	for _, it := range items {
+		r, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		modes, _ := r["rollback_modes"].([]any)
+		switch {
+		case r["live"] == true:
+			r["rollback"] = "-"
+		case r["image_pruned"] == true:
+			r["rollback"] = "no longer possible (image pruned)"
+		case len(modes) > 1:
+			r["rollback"] = "code, or code + settings (--with-settings)"
+		default:
+			r["rollback"] = "code"
+		}
+	}
+	out, err := json.Marshal(env)
+	if err != nil {
+		return raw
+	}
+	return out
+}
+
 func (s *paas) rollbackCmd() *cobra.Command {
 	var service string
-	var yes bool
+	var yes, withSettings bool
 	cmd := &cobra.Command{
 		Use: "rollback <release-id>", Short: "Run one of a service's earlier releases again",
-		Example: "  arianet paas releases\n  arianet paas rollback 41 --service web", Args: cobra.ExactArgs(1),
+		Long: "Run one of a service's earlier releases again. By default only its code (image) comes back and the\n" +
+			"service keeps its current settings. With --with-settings the settings the release ran with come back too:\n" +
+			"variables, size, instances and autoscale, health check, start command and port; quota, budget and plan\n" +
+			"are checked again. A release whose image was pruned by the image retention cannot be rolled back to.",
+		Example: "  arianet paas releases\n  arianet paas rollback 41 --service web\n  arianet paas rollback 41 --with-settings", Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if _, err := strconv.ParseInt(args[0], 10, 64); err != nil {
 				return fmt.Errorf("release id %q is not a number (arianet paas releases)", args[0])
@@ -1369,7 +1412,13 @@ func (s *paas) rollbackCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if !yes && !confirm(fmt.Sprintf("Roll service %s of %s back to release #%s?", service, app, args[0])) {
+			what := "code only, current settings kept"
+			var body any
+			if withSettings {
+				what = "code and the release's settings"
+				body = map[string]any{"mode": "code_and_settings"}
+			}
+			if !yes && !confirm(fmt.Sprintf("Roll service %s of %s back to release #%s (%s)?", service, app, args[0], what)) {
 				printer.Info("Cancelled.")
 				return nil
 			}
@@ -1377,7 +1426,7 @@ func (s *paas) rollbackCmd() *cobra.Command {
 			if err != nil {
 				return nil
 			}
-			raw, err := paasSend(cc, "POST", servicePath(app, service)+"/releases/"+args[0]+"/rollback", nil, nil)
+			raw, err := paasSend(cc, "POST", servicePath(app, service)+"/releases/"+args[0]+"/rollback", body, nil)
 			if err != nil {
 				return paasAPIError(err)
 			}
@@ -1385,11 +1434,12 @@ func (s *paas) rollbackCmd() *cobra.Command {
 				printRawJSON(raw)
 				return nil
 			}
-			printer.Success(fmt.Sprintf("Service %s is rolling back to release #%s.", service, args[0]))
+			printer.Success(fmt.Sprintf("Service %s is rolling back to release #%s (%s).", service, args[0], what))
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&service, "service", "web", "the service")
+	cmd.Flags().BoolVar(&withSettings, "with-settings", false, "also restore the settings the release ran with (variables, size, instances, health check, command, port)")
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "skip the confirmation prompt")
 	return cmd
 }

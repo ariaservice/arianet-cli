@@ -746,7 +746,7 @@ arianet paas domains list | add <host> | verify <host> | dns-check <host> | auto
 arianet paas domains add '*.shop.example.com'          # wildcard: every name one level under it (records added by hand)
 arianet paas templates list | show <slug>
 arianet paas costs [--all]
-arianet paas releases [--service web] | rollback <release-id> [--service web]
+arianet paas releases [--service web] | rollback <release-id> [--service web] [--with-settings]   # --with-settings: also the release's variables, size, instances, health check, command, port
 arianet paas builds list [--service web] | log <build-id> | cancel <build-id>
 arianet paas deploys [app] [--service web] [--limit 20]       # deploy timeline: stages, durations, why one failed
 arianet paas events [app] [--service web] [--limit 50] [--before <id>]

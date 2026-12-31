@@ -341,6 +341,7 @@ func TestPaaSRequests(t *testing.T) {
 		{[]string{"costs", "--all"}, []string{"GET /apps/costs"}},
 		{[]string{"releases", "--app", "shop"}, []string{"GET /apps/shop/services/web/releases"}},
 		{[]string{"rollback", "40", "--app", "shop", "--yes"}, []string{"POST /apps/shop/services/web/releases/40/rollback"}},
+		{[]string{"rollback", "40", "--app", "shop", "--with-settings", "--yes"}, []string{"POST /apps/shop/services/web/releases/40/rollback map[mode:code_and_settings]"}},
 		{[]string{"builds", "list", "--app", "shop", "--service", "web"}, []string{"GET /apps/shop/builds?service=web"}},
 		{[]string{"builds", "log", "17", "--app", "shop"}, []string{"GET /apps/shop/builds/17/log"}},
 		{[]string{"builds", "cancel", "17", "--app", "shop"}, []string{"POST /apps/shop/builds/17/cancel"}},
@@ -833,5 +834,26 @@ func TestPaaSRepositoryCommitStatus(t *testing.T) {
 	}
 	if _, err := runErrCaptured(t, newPaaSCmd(), "repository", "update", "--app", "shop"); err == nil || !strings.Contains(err.Error(), "nothing to change") {
 		t.Errorf("update without flags: err = %v", err)
+	}
+}
+
+func TestReleaseRollbackColumn(t *testing.T) {
+	raw := json.RawMessage(`{"data":[{"id":5,"live":true,"rollback_modes":["code","code_and_settings"]},` +
+		`{"id":4,"live":false,"rollback_modes":["code","code_and_settings"]},{"id":3,"live":false,"rollback_modes":["code"]},` +
+		`{"id":2,"live":false,"image_pruned":true,"rollback_modes":[]}]}`)
+	var out struct {
+		Data []struct {
+			ID       int    `json:"id"`
+			Rollback string `json:"rollback"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(releaseRollbackColumn(raw), &out); err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]string{5: "-", 4: "code, or code + settings (--with-settings)", 3: "code", 2: "no longer possible (image pruned)"}
+	for _, r := range out.Data {
+		if r.Rollback != want[r.ID] {
+			t.Errorf("release %d: rollback %q, want %q", r.ID, r.Rollback, want[r.ID])
+		}
 	}
 }

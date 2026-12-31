@@ -838,17 +838,25 @@ func TestPaaSRepositoryCommitStatus(t *testing.T) {
 }
 
 func TestReleaseRollbackColumn(t *testing.T) {
-	raw := json.RawMessage(`{"data":[{"id":5,"live":true,"rollback_modes":["code","code_and_settings"]},` +
+	raw := json.RawMessage(`{"data":[{"id":5,"live":true,"image_ref":"registry.apps.internal/apps/7@sha256:88f41c2f0011223344556677","rollback_modes":["code","code_and_settings"]},` +
 		`{"id":4,"live":false,"rollback_modes":["code","code_and_settings"]},{"id":3,"live":false,"rollback_modes":["code"]},` +
 		`{"id":2,"live":false,"image_pruned":true,"rollback_modes":[]}]}`)
 	var out struct {
 		Data []struct {
 			ID       int    `json:"id"`
 			Rollback string `json:"rollback"`
+			Digest   string `json:"digest"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(releaseRollbackColumn(raw), &out); err != nil {
+	shown := releaseRollbackColumn(raw)
+	if strings.Contains(string(shown), "registry.apps.internal") {
+		t.Fatalf("the internal registry is shown: %s", shown)
+	}
+	if err := json.Unmarshal(shown, &out); err != nil {
 		t.Fatal(err)
+	}
+	if out.Data[0].Digest != "sha256:88f41c2f0011…" {
+		t.Errorf("digest %q", out.Data[0].Digest)
 	}
 	want := map[int]string{5: "-", 4: "code, or code + settings (--with-settings)", 3: "code", 2: "no longer possible (image pruned)"}
 	for _, r := range out.Data {

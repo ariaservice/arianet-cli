@@ -1350,7 +1350,7 @@ func (s *paas) releasesCmd() *cobra.Command {
 				raw = releaseRollbackColumn(raw)
 			}
 			printAnswer(raw, []col{{header: "ID", key: "id"}, {header: "Live", key: "live"}, {header: "Build", key: "build_id"},
-				{header: "Image", key: "image_ref"}, {header: "Rollback", key: "rollback"}, {header: "Created", key: "created_at"}})
+				{header: "Digest", key: "digest"}, {header: "Rollback", key: "rollback"}, {header: "Created", key: "created_at"}})
 			return nil
 		},
 	}
@@ -1358,9 +1358,11 @@ func (s *paas) releasesCmd() *cobra.Command {
 	return cmd
 }
 
-// releaseRollbackColumn adds a "rollback" field to each release for the table: what a
-// rollback to it can restore. A release whose image the retention deleted can no longer
-// be rolled back to; one made before settings were kept with releases restores code only.
+// releaseRollbackColumn prepares the releases for the table: "digest" is the image's
+// short digest (sha256:88f41c2f…), never a registry reference (an older API answered the
+// full internal reference in image_ref), and "rollback" what a rollback to the release can
+// restore. A release whose image the retention deleted can no longer be rolled back to;
+// one made before settings were kept with releases restores code only.
 func releaseRollbackColumn(raw json.RawMessage) json.RawMessage {
 	var env map[string]any
 	if json.Unmarshal(raw, &env) != nil {
@@ -1375,6 +1377,21 @@ func releaseRollbackColumn(raw json.RawMessage) json.RawMessage {
 		if !ok {
 			continue
 		}
+		digest, _ := r["digest"].(string)
+		if digest == "" {
+			ref, _ := r["image_ref"].(string)
+			if i := strings.LastIndex(ref, "@"); i >= 0 {
+				ref = ref[i+1:]
+			}
+			if strings.HasPrefix(ref, "sha256:") {
+				digest = ref
+			}
+		}
+		if len(digest) > len("sha256:")+12 {
+			digest = digest[:len("sha256:")+12] + "…"
+		}
+		r["digest"] = digest
+		delete(r, "image_ref")
 		modes, _ := r["rollback_modes"].([]any)
 		switch {
 		case r["live"] == true:

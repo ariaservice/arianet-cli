@@ -48,6 +48,8 @@ func TestStreamNoStreamAnswers(t *testing.T) {
 		{404, "text/plain", "404 page not found", true},
 		{404, "application/json", `{"error":"No such app.","code":"not_found"}`, false},
 		{403, "application/json", `{"error":"forbidden","code":"forbidden"}`, false},
+		// Every stream of the token open: follow by reading again, do not fail.
+		{429, "application/json", `{"error":"This API token has too many event streams open.","code":"too_many_streams"}`, true},
 	} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", c.ct)

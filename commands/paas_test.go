@@ -207,7 +207,7 @@ func newPaaSFake(t *testing.T) *paasFake {
 			answer(200, `{"data":[{"key":"redis","name":{"fa":"ردیس","en":"Redis"},"summary":{"fa":"","en":"Cache"},"role":"cache",
 				"from_service":false,"sizes":[{"key":"small","cpu_millis":250,"memory_mb":256,"monthly":900000,"fits":true},
 				{"key":"large","cpu_millis":1000,"memory_mb":1024,"monthly":3600000,"fits":true}]}]}`)
-		case strings.HasSuffix(path, "/components/plan") || strings.HasSuffix(path, "/components"):
+		case strings.HasSuffix(path, "/components/plan") || strings.HasSuffix(path, "/components") || strings.HasSuffix(path, "/wire"):
 			answer(200, `{"data":{"service":`+strings.TrimSuffix(paasSvcJSON, "}")+`,"next":null},
 				"wire":[{"service":"web","vars":[{"name":"REDIS_URL","value":null,"secret":true,"replaces":false}],"redeployed":true,"pending":false}],
 				"estimate":`+paasEstimateJSON+`,"warnings":[]}}`)
@@ -644,6 +644,10 @@ func TestPaaSMoreRequests(t *testing.T) {
 			"POST /apps/shop/components map[addon:redis redeploy:true resources:map[cpu_millis:1000 memory_mb:1024] wire:[web worker]]"}},
 		{[]string{"addons", "add", "cron", "--app", "shop", "--from", "web", "--command", "run", "--schedule", "* * * * *", "--dry-run"}, []string{
 			"POST /apps/shop/components/plan map[addon:cron command:run from:web schedule:* * * * *]"}},
+		{[]string{"addons", "wire", "db", "--app", "shop", "--to", "web,worker", "--value", "DB_URL=mysql://${addon.DB_HOST}", "--redeploy"}, []string{
+			"POST /apps/shop/services/db/wire map[redeploy:true wire:[web worker] wire_values:map[DB_URL:mysql://${addon.DB_HOST}]]"}},
+		{[]string{"addons", "wire", "cache", "--app", "shop", "--to", "web", "--dry-run"}, []string{
+			"POST /apps/shop/services/cache/wire map[dry_run:true wire:[web]]"}},
 		{[]string{"domains", "dns-check", "www.example.com", "--app", "shop"}, []string{"POST /apps/shop/domains/www.example.com/dns/check"}},
 		{[]string{"domains", "auto-dns", "www.example.com", "--app", "shop", "--yes"}, []string{"POST /apps/shop/domains/www.example.com/dns/auto"}},
 		{[]string{"scale", "--app", "shop", "--cpu", "1000", "--dry-run"}, []string{

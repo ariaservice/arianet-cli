@@ -1135,7 +1135,109 @@ arianet paas services delete <name>.`,
 	f.BoolVar(&redeploy, "redeploy", false, "restart the wired services now so they read the variables")
 	f.BoolVar(&dryRun, "dry-run", false, "only show what would be added and its price")
 	f.BoolVarP(&yes, "yes", "y", false, "add without showing the plan and asking")
-	return subgroup("addons", "Add a database, cache, worker or cron job to an app that exists", []string{"addon", "components"}, list, add)
+	return subgroup("addons", "Add a database, cache, worker or cron job to an app that exists", []string{"addon", "components"}, list, add,
+		s.addonsWireCmd())
+}
+
+// addonsWireCmd wires a database or cache the app has into more services
+// (POST /apps/{app}/services/{service}/wire).
+func (s *paas) addonsWireCmd() *cobra.Command {
+	var to, values []string
+	var redeploy, dryRun bool
+	cmd := &cobra.Command{
+		Use:   "wire <database-or-cache>",
+		Short: "Set the variables of a database or cache the app has on more services (one created after it)",
+		Long: `Set the variables of a database or cache the app already has (added as an add-on or by a template)
+on more of its services, e.g. a worker or web service created after it. They are set as references
+(${{db.MARIADB_PASSWORD}}), so a changed password or host reaches them. --redeploy restarts them now,
+else they read them at their next release. --value adds a variable in your program's own shape over
+the add-on's variables (${addon.NAME}). --dry-run only shows what would be set.`,
+		Example: `  arianet paas addons wire db --to web --redeploy
+  arianet paas addons wire cache --to web,worker
+  arianet paas addons wire postgres --to web --value 'DB_URL=postgres://${addon.DB_USERNAME}@${addon.DB_HOST}/${addon.DB_DATABASE}'`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			app, err := s.resolveApp(nil)
+			if err != nil {
+				return err
+			}
+			var targets []string
+			for _, w := range to {
+				for _, t := range strings.Split(w, ",") {
+					if t = strings.TrimSpace(t); t != "" {
+						targets = append(targets, t)
+					}
+				}
+			}
+			if len(targets) == 0 {
+				return fmt.Errorf("name the services that get its variables with --to")
+			}
+			body := map[string]any{"wire": targets}
+			if len(values) > 0 {
+				wv := map[string]string{}
+				for _, kv := range values {
+					k, v, ok := strings.Cut(kv, "=")
+					if !ok || k == "" {
+						return fmt.Errorf("--value takes NAME=template, got %q", kv)
+					}
+					wv[k] = v
+				}
+				body["wire_values"] = wv
+			}
+			if redeploy {
+				body["redeploy"] = true
+			}
+			if dryRun {
+				body["dry_run"] = true
+			}
+			cc, err := s.client()
+			if err != nil {
+				return nil
+			}
+			var r paasComponentResult
+			raw, err := paasSend(cc, "POST", appPath(app)+"/services/"+url.PathEscape(args[0])+"/wire", body, &r)
+			if err != nil {
+				return paasAPIError(err)
+			}
+			if jsonMode() {
+				printRawJSON(raw)
+				return nil
+			}
+			verb := "Wired"
+			if dryRun {
+				verb = "Would wire"
+			}
+			fmt.Printf("%s %s:\n", verb, args[0])
+			for _, w := range r.Wire {
+				names := []string{}
+				for _, v := range w.Vars {
+					n := v.Name
+					if v.Replaces {
+						n += " (replaces)"
+					}
+					names = append(names, n)
+				}
+				state := ""
+				switch {
+				case w.Redeployed:
+					state = "; redeployed"
+				case w.Pending:
+					state = "; read at its next release (arianet paas redeploy --service " + w.Service + ")"
+				}
+				fmt.Printf("  %s gets %s%s\n", w.Service, strings.Join(names, ", "), state)
+			}
+			for _, w := range r.Warnings {
+				printer.Warn(w)
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringArrayVar(&to, "to", nil, "services that get its variables (repeatable or comma separated)")
+	f.StringArrayVar(&values, "value", nil, "NAME=template over the add-on's variables (${addon.NAME}), repeatable")
+	f.BoolVar(&redeploy, "redeploy", false, "restart the wired services now so they read the variables")
+	f.BoolVar(&dryRun, "dry-run", false, "only show what would be set")
+	return cmd
 }
 
 // ─── automatic DNS for a custom domain ───────────────────────────────────────

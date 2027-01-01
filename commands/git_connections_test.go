@@ -34,6 +34,7 @@ type gitConnFake struct {
 	lists    []string // GET /git/connections answers in turn (the last repeats)
 	inUse    bool     // DELETE without confirm answers 409
 	repoHook bool     // the repository answer's webhook_registered
+	emptyApp bool     // GET /apps/shop answers an app without services
 }
 
 func (f *gitConnFake) take() []string {
@@ -98,6 +99,13 @@ func newGitConnFake(t *testing.T, output string) *gitConnFake {
 				"web_url":"https://github.com/acme/shop","can_connect":true}],"next_page":2}`)
 		case path == "/git/connections/17/branches":
 			answer(200, `{"branches":[{"name":"main","default":true},{"name":"dev","default":false}]}`)
+		case r.Method == http.MethodGet && path == "/apps/shop" && f.emptyApp:
+			answer(200, `{"data":{"id":1,"name":"shop","status":"active","url":"https://shop.paas.arianet.app","services":[]}}`)
+		case r.Method == http.MethodPost && path == "/apps/shop/services":
+			f.emptyApp = false
+			answer(201, `{"data":{"id":3,"name":"web","kind":"web","status":"created","cpu_millis":500,"memory_mb":512}}`)
+		case r.Method == http.MethodGet && path == "/apps/shop":
+			answer(200, `{"data":{"id":1,"name":"shop","status":"active","url":"https://shop.paas.arianet.app","services":[{"id":3,"name":"web","kind":"web","status":"running"}]}}`)
 		case r.Method == http.MethodPut && path == "/apps/shop/services/web/repository":
 			answer(200, fmt.Sprintf(`{"data":{"repo_url":"https://github.com/acme/shop","branch":"main","auto_deploy":true,"private":false,
 				"token_hint":null,"webhook":{"url":"https://baas.example/apps/v1/hooks/k","secret":"whsec"},"git_account":{"id":17,"provider":"github","login":"octo","status":"active"},
@@ -323,7 +331,7 @@ func TestPaaSRepositoryConnectWithAGitConnection(t *testing.T) {
 	f.repoHook = true
 	out := runCaptured(t, newPaaSCmd(), "repository", "connect", "--app", "shop", "--git-connection", "17", "--repo", "acme/shop", "--branch", "main")
 	got := f.take()
-	if len(got) != 1 || got[0] != "PUT /apps/shop/services/web/repository map[branch:main git_account_id:17 repo:acme/shop]" {
+	if len(got) != 2 || got[0] != "GET /apps/shop" || got[1] != "PUT /apps/shop/services/web/repository map[branch:main git_account_id:17 repo:acme/shop]" {
 		t.Errorf("sent %q", got)
 	}
 	if !strings.Contains(out, "#17 github octo") || !strings.Contains(out, "registered on the repository by Arianet") || strings.Contains(out, "whsec") {
@@ -333,7 +341,7 @@ func TestPaaSRepositoryConnectWithAGitConnection(t *testing.T) {
 	// Not registered by the service: the manual webhook step is shown.
 	f.repoHook = false
 	out = runCaptured(t, newPaaSCmd(), "repository", "connect", "--app", "shop", "--url", "https://github.com/acme/shop")
-	if got := f.take(); len(got) != 1 || got[0] != "PUT /apps/shop/services/web/repository map[repo_url:https://github.com/acme/shop]" {
+	if got := f.take(); len(got) != 2 || got[1] != "PUT /apps/shop/services/web/repository map[repo_url:https://github.com/acme/shop]" {
 		t.Errorf("sent %q", got)
 	}
 	if !strings.Contains(out, "add a webhook") || !strings.Contains(out, "whsec") {

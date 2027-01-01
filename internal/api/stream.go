@@ -77,6 +77,10 @@ func (cc *CloudClient) Stream(ctx context.Context, path string, q url.Values, la
 		return nil, fmt.Errorf("%w (answered %s)", ErrNoStream, ct)
 	case resp.StatusCode == http.StatusNotImplemented, resp.StatusCode == http.StatusMethodNotAllowed:
 		return nil, fmt.Errorf("%w (answered %d)", ErrNoStream, resp.StatusCode)
+	case resp.StatusCode == http.StatusTooManyRequests:
+		// Every event stream of the token is in use (the panel's tabs, another
+		// deploy): the command follows by reading again instead of failing.
+		return nil, fmt.Errorf("%w (answered 429: every event stream of this token is open)", ErrNoStream)
 	case resp.StatusCode == http.StatusNotFound && !hasErrorCode(raw):
 		// No such route (an older install), not a resource that is not found.
 		return nil, fmt.Errorf("%w (answered 404)", ErrNoStream)

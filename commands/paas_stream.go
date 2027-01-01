@@ -144,7 +144,7 @@ func streamRunning(cc *api.CloudClient, app string, services []paasService, dead
 	busy := func() string {
 		for _, name := range sortedKeys(status) {
 			switch status[name] {
-			case "building", "released", "deploying":
+			case "created", "queued", "building", "released", "deploying":
 				return name + " is " + status[name]
 			}
 		}

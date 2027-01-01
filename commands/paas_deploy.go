@@ -670,7 +670,7 @@ func (s *paas) waitRunning(cc *api.CloudClient, app string, deadline time.Time) 
 	settled := true
 	for _, sv := range a.Services {
 		switch sv.Status {
-		case "building", "released", "deploying", "failed":
+		case "created", "queued", "building", "released", "deploying", "failed":
 			settled = false
 		}
 	}
@@ -702,7 +702,7 @@ func pollRunning(cc *api.CloudClient, app string, deadline time.Time) (*paasApp,
 		busy := ""
 		for _, sv := range a.Services {
 			switch sv.Status {
-			case "building", "released", "deploying":
+			case "created", "queued", "building", "released", "deploying":
 				busy = sv.Name + " is " + sv.Status
 			case "failed":
 				var inst struct {

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ariaservice/arianet-cli/internal/api"
 	"github.com/ariaservice/arianet-cli/internal/printer"
 	"github.com/spf13/cobra"
 )
@@ -187,7 +188,10 @@ service runs. Needs the baas:apps:manage scope (and git:connections:use for --gi
 			}
 			cc, err := s.client()
 			if err != nil {
-				return nil
+				return err
+			}
+			if err := s.ensureSourceService(cc, app, service); err != nil {
+				return err
 			}
 			var r paasRepository
 			raw, err := paasSend(cc, "PUT", servicePath(app, service)+"/repository", body, &r)
@@ -380,4 +384,32 @@ func (s *paas) buildFromGit(app, service, ref string, noWait bool) error {
 	}
 	printer.Info("Build #" + strconv.FormatInt(b.ID, 10) + " of " + service + " started from git.")
 	return s.finish(cc, app, map[string]paasBuild{service: b}, noWait)
+}
+
+// ensureSourceService creates the service a repository is connected to when
+// the app has none by that name (a new, empty app: connect answered "Not
+// found"): a web service built from source, or a worker when the app already
+// has a web service, as deploy does.
+func (s *paas) ensureSourceService(cc *api.CloudClient, app, service string) error {
+	var a paasApp
+	if _, err := paasGet(cc, appPath(app), nil, &a); err != nil {
+		return paasAPIError(err)
+	}
+	kind := "web"
+	for _, sv := range a.Services {
+		if sv.Name == service {
+			return nil
+		}
+		if sv.Kind == "web" {
+			kind = "worker"
+		}
+	}
+	var sv paasService
+	if _, err := paasSend(cc, "POST", appPath(app)+"/services", map[string]any{"name": service, "kind": kind, "build": map[string]any{"builder": "auto"}}, &sv); err != nil {
+		return paasAPIError(err)
+	}
+	if !jsonMode() {
+		printer.Success(fmt.Sprintf("Service %s (%s) created: %s, %s.", sv.Name, sv.Kind, paasCPU(sv.CPUMillis), paasMem(sv.MemoryMB)))
+	}
+	return nil
 }

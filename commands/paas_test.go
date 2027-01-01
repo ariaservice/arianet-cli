@@ -824,10 +824,25 @@ func TestPaaSGitFeaturesPrints(t *testing.T) {
 	}
 }
 
+func TestPaaSRepositoryConnectCreatesTheServiceOfANewApp(t *testing.T) {
+	f := newGitConnFake(t, "table")
+	f.emptyApp = true
+	out := runCaptured(t, newPaaSCmd(), "repository", "connect", "--app", "shop", "--git-connection", "17", "--repo", "acme/shop")
+	got := f.take()
+	want := []string{"GET /apps/shop", "POST /apps/shop/services map[build:map[builder:auto] kind:web name:web]",
+		"PUT /apps/shop/services/web/repository map[git_account_id:17 repo:acme/shop]"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("sent\n got: %q\nwant: %q", got, want)
+	}
+	if !strings.Contains(out, "Service web (web) created") {
+		t.Errorf("output:\n%s", out)
+	}
+}
+
 func TestPaaSRepositoryCommitStatus(t *testing.T) {
 	f := newGitConnFake(t, "table")
 	runCaptured(t, newPaaSCmd(), "repository", "connect", "--app", "shop", "--git-connection", "17", "--repo", "acme/shop", "--commit-status=false")
-	if got := f.take(); len(got) != 1 || got[0] != "PUT /apps/shop/services/web/repository map[commit_status:false git_account_id:17 repo:acme/shop]" {
+	if got := f.take(); len(got) != 2 || got[1] != "PUT /apps/shop/services/web/repository map[commit_status:false git_account_id:17 repo:acme/shop]" {
 		t.Errorf("connect sent %q", got)
 	}
 	out := runCaptured(t, newPaaSCmd(), "repository", "update", "--app", "shop", "--commit-status=false")

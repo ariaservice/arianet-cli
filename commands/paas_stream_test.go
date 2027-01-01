@@ -162,6 +162,31 @@ func TestPaaSWaitRunningFollowsTheServices(t *testing.T) {
 	}
 }
 
+// A template's services start "created" (their images still to import): the
+// deploy waits for them instead of printing the URL at once (2027-01-01).
+func TestPaaSWaitRunningWaitsForCreatedServices(t *testing.T) {
+	f := newPaaSFake(t)
+	f.services = `[` + strings.Replace(paasSvcJSON, `"status":"running"`, `"status":"created"`, 1) + `]`
+	sc := &sseScript{conns: [][][3]string{{
+		{"5.0", "service.status", `{"service":"web","status":"building","previous":"created"}`},
+		{"6.0", "service.status", `{"service":"web","status":"running","previous":"deploying"}`},
+	}}}
+	sc2 := sc.serve(t)
+	f.stream = func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.services = "[" + paasSvcJSON + "]"
+		f.mu.Unlock()
+		sc2(w, r)
+	}
+	a, err := (&paas{}).waitRunning(mustPaaSClient(t), "shop", time.Now().Add(time.Minute))
+	if err != nil || a == nil || a.Services[0].Status != "running" {
+		t.Fatalf("waitRunning = %+v, %v", a, err)
+	}
+	if got := f.take(); strings.Join(got, "\n") != "GET /apps/shop\nGET /apps/shop/stream\nGET /apps/shop" {
+		t.Errorf("a created service is waited for over the stream, requests: %q", got)
+	}
+}
+
 func TestPaaSLogsFollowStreams(t *testing.T) {
 	f := newPaaSFake(t)
 	t1 := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
